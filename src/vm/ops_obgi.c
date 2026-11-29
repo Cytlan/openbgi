@@ -42,7 +42,7 @@
 #include "bgi/input.h"
 #include "bgi/core.h"
 
-#define OBGI_VERSION 3 // the level of the extension family: raised whenever instructions are added (3: "C8 31", "C8 32")
+#define OBGI_VERSION 4 // the level of the extension family: raised whenever instructions are added (4: "C8 04", "C8 05")
 
 // raise a script error on thread t with a formatted MSG_* text; does not return
 #define GFX_ERROR(o, t, ...)        \
@@ -95,6 +95,33 @@ static int Opcode_Obgi_TextEncoding(OpenBGI_t* o, Thread_t* t) // C8 02: mode �
 static int Opcode_Obgi_TextWordWrap(OpenBGI_t* o, Thread_t* t) // C8 03: on →
 {
 	Text_SetWordWrap(o, (int)Thread_Pop(t));
+	return 0;
+}
+
+/* proportional text in every message window: with `on`, "91 88" places
+ * the glyphs of a window's font by their own widths whatever the game's
+ * programs ask for there.  For a translation into a language whose text
+ * is unreadable in the cells of a fixed pitch, when the programs cannot
+ * be changed.  It holds for the fonts set from then on. */
+static int Opcode_Obgi_ForceProportionalFont(OpenBGI_t* o, Thread_t* t) // C8 04: on →
+{
+	o->font.forceProportional = Thread_Pop(t) != 0;
+	return 0;
+}
+
+/* open the face `replacement` wherever the game names the face `name`:
+ * its windows' text, the text it draws into pictures.  The two font
+ * numbers every game starts with are named "ＭＳ ゴシック" and "ＭＳ 明朝";
+ * replacing those reaches a game that registers no face of its own.  A
+ * null pointer or an empty name as the replacement ends it.  Fonts that
+ * are open keep their face, so this belongs before the first text. */
+static int Opcode_Obgi_ReplaceFont(OpenBGI_t* o, Thread_t* t) // C8 05: name, replacement →
+{
+	const char* with = (const char*)PopPtr(o, t);
+	const char* name = (const char*)PopPtr(o, t);
+	if(!name)
+		GFX_ERROR(o, t, MSG_BAD_POINTER, 0u);
+	FontNames_Replace(o, name, with);
 	return 0;
 }
 
@@ -593,6 +620,8 @@ void Vm_OptableObgiInit(OpenBGI_t* o)
 		{0x0A, Opcode_Obgi_TextFit, GEN_FIRST, GEN_LAST},
 		{0x0B, Opcode_Obgi_TextWidth, GEN_FIRST, GEN_LAST},
 		{0x0C, Opcode_Obgi_TextScrollPos, GEN_FIRST, GEN_LAST},
+		{0x04, Opcode_Obgi_ForceProportionalFont, GEN_FIRST, GEN_LAST},
+		{0x05, Opcode_Obgi_ReplaceFont, GEN_FIRST, GEN_LAST},
 		{0x20, Opcode_Obgi_DirOpen, GEN_FIRST, GEN_LAST},
 		{0x21, Opcode_Obgi_DirCount, GEN_FIRST, GEN_LAST},
 		{0x22, Opcode_Obgi_DirEntry, GEN_FIRST, GEN_LAST},

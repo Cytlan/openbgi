@@ -76,6 +76,7 @@ void FontNames_Free(OpenBGI_t* o)
 	o->font.fontNameCount = 0;
 	FontFiles_Free(o);
 	FontFallbacks_Free(o);
+	FontNames_ClearReplaced(o);
 }
 
 // register the two built-in faces as numbers 0 and 1 once
@@ -280,7 +281,77 @@ static void FontFallbacks_Free(OpenBGI_t* o)
 	}
 }
 
-/* the face to open: `face` itself when it is installed; else its
+/* "C8 05": the face to open wherever the scripts name `face`.  The names
+ * are kept as UTF-8 (the one asked for with its ASCII letters in lower
+ * case: face names are compared without regard to it), so that a
+ * replacement set before the text encoding changes still holds. */
+typedef struct FontReplace
+{
+	char* face;               // the face the scripts ask for
+	char* withUtf8;           // the face to open in its place ..
+	char* withSjis;           // .. as the scripts' Shift-JIS spell it
+	struct FontReplace* next; // a list, newest first
+} FontReplace_t;
+
+void FontNames_Replace(OpenBGI_t* o, const char* face, const char* with)
+{
+	FontReplace_t **at, *r;
+	char utf[0x200], other[0x200];
+	Sjis_ToUtf8(face, utf, sizeof utf, o->enc.textUtf8);
+	LowerAscii(utf);
+	for(at = (FontReplace_t**)&o->font.fontReplaced; *at; at = &(*at)->next)
+		if(strcmp((*at)->face, utf) == 0)
+			break;
+	r = *at;
+	if(r)
+	{ // set again, or no longer replaced
+		*at = r->next;
+		BGI_Free(r->face);
+		BGI_Free(r->withUtf8);
+		BGI_Free(r->withSjis);
+		BGI_Free(r);
+	}
+	if(!with || !with[0])
+		return;
+	r = (FontReplace_t*)BGI_Alloc(sizeof *r);
+	r->face = BGI_Strdup(utf);
+	Sjis_ToUtf8(with, other, sizeof other, o->enc.textUtf8);
+	r->withUtf8 = BGI_Strdup(other);
+	Sjis_FromUtf8(r->withUtf8, other, sizeof other);
+	r->withSjis = BGI_Strdup(other);
+	r->next = (FontReplace_t*)o->font.fontReplaced;
+	o->font.fontReplaced = r;
+}
+
+void FontNames_ClearReplaced(OpenBGI_t* o)
+{
+	while(o->font.fontReplaced)
+	{
+		FontReplace_t* r = (FontReplace_t*)o->font.fontReplaced;
+		o->font.fontReplaced = r->next;
+		BGI_Free(r->face);
+		BGI_Free(r->withUtf8);
+		BGI_Free(r->withSjis);
+		BGI_Free(r);
+	}
+}
+
+const char* FontNames_Replaced(OpenBGI_t* o, const char* face)
+{
+	FontReplace_t* r;
+	char utf[0x200];
+	if(!o->font.fontReplaced)
+		return face;
+	Sjis_ToUtf8(face, utf, sizeof utf, o->enc.textUtf8);
+	LowerAscii(utf);
+	for(r = (FontReplace_t*)o->font.fontReplaced; r; r = r->next)
+		if(strcmp(r->face, utf) == 0)
+			return o->enc.textUtf8 ? r->withUtf8 : r->withSjis;
+	return face;
+}
+
+/* the face to open: what replaces `face` ("C8 05") in its place, and then
+ * for that face - `face` itself when it is installed; else its
  * fallback when one is set and installed; else the font built into the
  * binary of its class (without one: the same design at the other pitch,
  * then the other design at the same pitch, then whatever there is); else
@@ -292,6 +363,7 @@ const char* FontNames_Resolve(OpenBGI_t* o, const char* face)
 	const char* fallback = NULL;
 	static const int kOrder[4] = {0, EMBFONT_PGOTHIC, EMBFONT_MINCHO, EMBFONT_PGOTHIC | EMBFONT_MINCHO}; // xor'ed onto the class
 	int cls, i, any = 0;
+	face = FontNames_Replaced(o, face);
 	Embedded_Init(o);
 	for(i = 0; i < EMBFONT_CLASSES; i++)
 		any |= o->font.embeddedUtf8[i][0] != 0;

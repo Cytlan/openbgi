@@ -48,3 +48,15 @@ compiled again at the first start of 1.1.
   listed as data. 1.1 lists it as code.
 - The games of these engines that ran in 1.0 use neither instruction
   in the programs they run. They play as before.
+
+## New in 1.1
+
+Nothing here has to be done. A mod may use it.
+
+| Addition | Page |
+|---|---|
+| The patch program `obgi._bp`: a patch sets the engine up without changing the game's programs | [obgi.md](obgi.md#the-patch-program) |
+| `obgi.replace_font`, `obgi.force_proportional_font` | [obgi.md](obgi.md#fonts) |
+| The engine version 1.685 (Subarashiki Hibi 15th) | [programs.md](programs.md) |
+
+`obgi.version()` answers 4 in 1.1.

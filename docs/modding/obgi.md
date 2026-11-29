@@ -1,9 +1,11 @@
 # OpenBGI's own instructions (`obgi`, "C8 xx")
 
 Instructions the original engine does not have: UTF-8 text, right-to-left
-text, word wrap, scrolling messages, and what a program needs to list
-and start games. A game's programs call them when they are rebuilt for
-OpenBGI.
+text, word wrap, scrolling messages, replaced fonts, and what a program
+needs to list and start games. A game's programs call them when they
+are rebuilt for OpenBGI. A patch that leaves the game's programs alone
+calls them from a program of its own, `obgi._bp`
+([below](#the-patch-program)).
 
 - They exist in every engine profile, with the same numbers.
 - In a source: `obgi.text_scroll(1, 150);`
@@ -14,10 +16,12 @@ OpenBGI.
 
 | Code | Name | Arguments -> result | Does |
 |---|---|---|---|
-| `C8 00` | `obgi.version` | -> level | The level of the extensions: 3 |
+| `C8 00` | `obgi.version` | -> level | The level of the extensions: 4 |
 | `C8 01` | `obgi.text_direction` | mode | Layout of rich text |
 | `C8 02` | `obgi.text_encoding` | mode | Encoding of every string: 0 Shift-JIS, 1 UTF-8 |
 | `C8 03` | `obgi.text_word_wrap` | on | Break lines between words |
+| `C8 04` | `obgi.force_proportional_font` | on | Every message window places its text proportionally |
+| `C8 05` | `obgi.replace_font` | name, replacement | Open another font wherever the game names this one |
 | `C8 08` | `obgi.text_scroll` | on, msPerLine | A message longer than its window scrolls |
 | `C8 09` | `obgi.text_scroll_arrows` | bmpUp, upX, upY, bmpDown, downX, downY | Pictures and places of the scroll arrows |
 | `C8 0A` | `obgi.text_fit` | h, dst, src, lines, maxBytes, rubyOn, hang -> used | How much of a string fills so many lines |
@@ -43,6 +47,7 @@ instruction of a later level:
 | 1 | `C8 00` to `C8 0C` |
 | 2 | `C8 20` to `C8 30` |
 | 3 | `C8 31`, `C8 32` |
+| 4 | `C8 04`, `C8 05`; the patch program `obgi._bp` |
 
 OpenBGI 1.0 is level 2. In 1.0 the family began with the byte `EF`:
 [migrating.md](migrating.md).
@@ -59,6 +64,77 @@ compiled as UTF-8 (`openbgi bpc -u`, `openbgi scn -c -u`, or
 
 In UTF-8 mode, a code from U+FF01 to U+FFFF that has no picture and no
 cell in the game's glyph sheet is drawn from the font.
+
+## Fonts
+
+    obgi.replace_font("ＭＳ ゴシック", "Noto Sans");
+    obgi.force_proportional_font(1);
+
+`replace_font(name, replacement)` opens the font `replacement`
+wherever the game names the font `name`: the text of its windows and
+the text it draws into pictures.
+
+- Every game starts with two fonts: number 0 is `ＭＳ ゴシック`
+  (MS Gothic), number 1 is `ＭＳ 明朝` (MS Mincho). Both names are
+  written with full-width letters. A game that registers no font of
+  its own uses these two.
+- Names match without regard to upper and lower case of ASCII letters.
+- The replacement is a font of the system, or one the game has added
+  from a file (`ext0.font_add_file`, "B0 C2").
+- A replacement that is not installed is stood in for like any missing
+  font.
+- An empty replacement, or 0, ends the replacing of `name`.
+- A font that is open keeps its face. Call `replace_font` before the
+  first text is drawn.
+
+`force_proportional_font(1)` makes every message window place the
+glyphs of its font by their own widths. The game's programs ask for
+fixed cells or for proportional placement when they set a window's
+font ("91 88"); with the switch on, what they ask for is ignored.
+
+- Use it for a language that is unreadable in fixed cells.
+- It holds for the fonts set from then on. `0` switches it off.
+
+## The patch program
+
+A game's programs cannot always be changed. A translation may only
+replace scenes and pictures. `obgi._bp` is a program of the patch's
+own that sets the engine up before the game starts.
+
+1. Write the source. Name the game's engine profile in it
+   (`openbgi --detect GAME` prints the profile):
+
+       #engine 1.685
+       start() {
+           obgi.text_encoding(1);
+           obgi.replace_font("ＭＳ ゴシック", "Noto Sans");
+           obgi.force_proportional_font(1);
+           return 0;
+       }
+
+2. Compile it: `openbgi bpc obgi.bpc -o obgi._bp`
+   ([programs.md](programs.md)).
+3. Put `obgi._bp` into the game's folder, or into a folder `Patch`
+   inside the game's folder. In a patch zip
+   ([patches.md](patches.md)) these are the root of the zip and its
+   folder `Patch`.
+
+| Rule | Detail |
+|---|---|
+| Where it is looked for | `obgi._bp` in the game's folder, then `Patch/obgi._bp`. Nowhere else, and never in an archive |
+| When it runs | Before `ipl._bp` is loaded, at every start and every restart of the game |
+| How it runs | To its end, on a thread of its own |
+| What it must not do | Wait, end its turn (`sys.yield`), or ask for a box. Each is an error that stops the start |
+| What it may do | Call instructions that return at once: the `obgi` switches, `sys81.set_text_encoding`, registering fonts |
+
+- What the game's own boot program sets later wins over what the patch
+  program set.
+- `replace_font` and `force_proportional_font` are cleared at every
+  restart of the game. The patch program then runs again.
+- A file `obgi._bp` that is not a program is an error.
+- OpenBGI does not run changed copies of a game's `BGI.exe`. A
+  translation that changes the executable needs a patch program that
+  does what the changed executable does.
 
 ## Text direction
 

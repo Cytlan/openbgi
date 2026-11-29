@@ -35,12 +35,14 @@
 #include "bgi/wait.h"
 #include "bgi/error.h"
 #include "bgi/file.h"
+#include "bgi/fs.h"
 #include "bgi/sys.h"
 #include "bgi/msg.h"
 #include "bgi/engine.h"
 #include "bgi/input.h"
 #include "bgi/display.h"
 #include "bgi/gfx.h"
+#include "bgi/gfx/bmpops.h" // FontNames_ClearReplaced
 #include "bgi/panel.h"
 #include "bgi/sysobj.h"
 #include "bgi/sound.h"
@@ -136,6 +138,8 @@ uint32_t SpawnThread(OpenBGI_t* o, const char* arc, const char* name, uint32_t s
 void Vm_ResetSubsystems(OpenBGI_t* o)
 {
 	SemMgr_Clear(o->sysobj.semMgr);
+	FontNames_ClearReplaced(o); // what the patch program set: it runs again before this boot
+	o->font.forceProportional = 0;
 	Set_CloseMode(o, 1);
 	SetStyleChangeKeys(o, 0, 0);
 	Display_Enable(o, 1);
@@ -174,10 +178,107 @@ void Vm_ResetSubsystems(OpenBGI_t* o)
 	Wait_SetPresentMode(o, 1, 0);
 }
 
-// body of the first try block: create the boot thread (a stack of 0x1000 entries, the profile's code and data sizes)
+static void Vm_Unhold(OpenBGI_t* o);
+
+#define PATCH_PROGRAM       "obgi._bp"
+#define PATCH_PROGRAM_STEPS 10000000 // instructions: a program that has not ended by then never will
+
+/* The patch program: "obgi._bp" as a loose file in the game's folder, or
+ * in its folder "Patch" - in no archive and nowhere else.  A translation
+ * sets the engine up with it for what the game's own programs cannot be
+ * made to ask for (docs/modding/obgi.md).  It runs here, before the boot
+ * program is loaded, on a thread of its own and to its end; the settings
+ * it made are the engine's when the game starts.  There are no frames yet
+ * to wait in: an instruction that waits, ends its turn or asks for a box
+ * is a script error, as is a file that is no program and a program that
+ * does not end.  The file layer reads it, so a patch laid over the game
+ * (--patch) can bring it.  OpenBGI's own launcher has none. */
+// the file, read whole (free() it), with its path for the log; NULL when the game has none
+static uint8_t* PatchProgram_Load(OpenBGI_t* o, char* path, size_t n, uint32_t* size)
+{
+	uint8_t* image;
+	snprintf(path, n, "%s%s", o->files.baseDir, PATCH_PROGRAM);
+	image = Fs_LoadFile(o, path, size);
+	if(image)
+		return image;
+	snprintf(path, n, "%sPatch\\%s", o->files.baseDir, PATCH_PROGRAM);
+	return Fs_LoadFile(o, path, size);
+}
+
+// load the program into thread t and run it to its end
+static void PatchProgram_Run(OpenBGI_t* o, Thread_t* t, const uint8_t* image, uint32_t size)
+{
+	char msg[0x200];
+	uint32_t steps = 0;
+	ProgramHeader_t h;
+	int rc = 0;
+	memset(&h, 0, sizeof h);
+	if(size >= sizeof h)
+		memcpy(&h, image, sizeof h);
+	if(h.codeSize == 0 || h.codeOffset < sizeof h || h.codeOffset > size || h.codeSize > size - h.codeOffset ||
+		Thread_LoadModule(o, t, image, PATCH_PROGRAM) == 0x80000000u)
+	{
+		snprintf(msg, sizeof msg, MSG_OBGI_BAD_FILE, PATCH_PROGRAM);
+		ScriptError(o, msg, t);
+	}
+	o->vm.sched.cur = t;
+	while(rc == 0 && steps++ < PATCH_PROGRAM_STEPS)
+	{
+		uint8_t op = Thread_FetchOp(t);
+		if(o->trace.vmTraceOn)
+			Vm_TraceBefore(o, t, op);
+		if(!o->vm.optablemain[op])
+		{
+			sprintf(msg, MSG_UNDEFINED_OP, op);
+			ScriptError(o, msg, t);
+		}
+		rc = o->vm.optablemain[op](o, t);
+		if(o->trace.vmTraceOn)
+			Vm_TraceAfter(o, t);
+		if((rc != 0 && rc != 4) || o->req.pending || o->vm.holder)
+		{ // it waits, or has asked the host: what it held goes, and so does the question
+			if(o->vm.holder)
+				Vm_Unhold(o);
+			Request_Clear(o);
+			Thread_SetIP(t, Thread_CurOpIP(t)); // (the error names this instruction)
+			ScriptError(o, MSG_OBGI_WAITS, t);
+		}
+	}
+	if(rc != 4)
+		ScriptError(o, MSG_OBGI_ENDLESS, t);
+}
+
+// its thread and its file go: it has ended, or an error left it (Vm_Boot)
+static void PatchProgram_Drop(OpenBGI_t* o)
+{
+	if(o->vm.patchThread)
+		Thread_KillChild(o, o->vm.rootThread, o->vm.patchThread);
+	free(o->vm.patchImage);
+	o->vm.patchThread = NULL;
+	o->vm.patchImage = NULL;
+}
+
+static void Vm_RunPatchProgram(OpenBGI_t* o)
+{
+	char path[0x400];
+	uint32_t size = 0;
+	if(o->files.builtinName)
+		return;
+	o->vm.patchImage = PatchProgram_Load(o, path, sizeof path, &size);
+	if(!o->vm.patchImage)
+		return;
+	o->vm.patchThread = Thread_SpawnChild(o, o->vm.rootThread, 0x1000, 0x40000, 0x40000);
+	Dbg_Log(o, "the patch program %s runs", path);
+	PatchProgram_Run(o, o->vm.patchThread, o->vm.patchImage, size);
+	PatchProgram_Drop(o);
+	o->vm.sched.cur = NULL;
+}
+
+// body of the first try block: the patch program, then create the boot thread (a stack of 0x1000 entries, the profile's code and data sizes)
 static void Vm_BootThread(OpenBGI_t* o)
 {
 	char arc[0x104], name[0x104];
+	Vm_RunPatchProgram(o);
 	GetBootProgram(o, arc, name);
 	o->vm.sched.bootOk = SpawnThread(o, arc, name, 0x1000, o->engine.profile->bootCode, o->engine.profile->bootData, o->vm.rootThread) != 0;
 }
@@ -414,12 +515,14 @@ static int Vm_Boot(OpenBGI_t* o)
 		{
 			o->vm.booting = 0;
 			Vm_TempDrop(o);
+			PatchProgram_Drop(o); // (it runs again with the boot)
 			Retry_Begin(o, &o->vm.bootRetry);
 			return 2;
 		}
 		else
 		{
 			Vm_TempDrop(o);
+			PatchProgram_Drop(o);
 			o->vm.sched.bootOk = 0; // catch (...)
 		}
 		o->vm.booting = 0;

@@ -142,6 +142,9 @@ int FontNames_AddFileFromArc(OpenBGI_t* o, const char* arc, const char* file);  
 void FontNames_SetFallback(OpenBGI_t* o, const char* face, const char* fallback); // "B0 C7" (1.535 on)
 void FontNames_Free(OpenBGI_t* o);                                                // the registered faces' names, all of them (OpenBGI_Delete)
 const char* FontNames_Resolve(OpenBGI_t* o, const char* face);                    // the face, or what to open in its place when it is not installed
+void FontNames_Replace(OpenBGI_t* o, const char* face, const char* with);         // "C8 05": open `with` wherever `face` is named; NULL or "": no longer
+void FontNames_ClearReplaced(OpenBGI_t* o);                                       // .. none is replaced (a boot)
+const char* FontNames_Replaced(OpenBGI_t* o, const char* face);                   // the face that takes the place of `face`, in the text encoding; `face` when none does
 /* a font (its file's data, which stays as it is for the engine's life) to
  * open in place of the faces of its class (`cls`: EMBFONT_GOTHIC,
  * _MINCHO, _PGOTHIC or _PMINCHO of embfonts.h) that are not installed, as

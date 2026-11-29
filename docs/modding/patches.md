@@ -13,6 +13,7 @@ The root of the patch is the game's folder.
 | A file with the name of one of the game's files (`data01000.arc`, `sysprg.arc`, `movie.mpg`) | It is read instead of the game's file |
 | A file with the name of an archive entry (`title._bp`, `_01`), in the engine's own format | It is read instead of that entry: a loose file wins over an archive |
 | A new file | It is there as if it were in the game's folder |
+| `obgi._bp`, in the root or in a folder `Patch` | It runs before the game starts and sets the engine up: the text encoding, replaced fonts ([obgi.md](obgi.md#the-patch-program)) |
 
 - Names match without regard to upper and lower case.
 - A zip that holds everything inside one top folder is read from inside
@@ -59,3 +60,6 @@ into a cache folder first.
   for that.
 - Use OpenBGI's own instructions ([obgi.md](obgi.md)) and still run on
   the original engine.
+- Bring a changed `BGI.exe`. OpenBGI runs no executables. What a
+  translation changed in the executable goes into a patch program
+  ([obgi.md](obgi.md#the-patch-program)).

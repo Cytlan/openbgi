@@ -18,6 +18,12 @@
  *             engine starts it, its box reaches the host with its text,
  *             the run goes on once the box is answered and ends with the
  *             program; the exit code is 0
+ *   patch   - the patch program ("C:\obgi._bp", or "C:\Patch\obgi._bp")
+ *             runs before the boot program: the boot program's box
+ *             shows a text the patch program put into the global
+ *             memory; one that waits, asks for a box or does not end,
+ *             and a file that is no program, end the run with a message
+ *             that names it, before the game shows anything
  *   reload  - the same engine started again and again, and new ones: each
  *             run goes as the first; a start over a run that is still
  *             up, a second stop and a delete without a stop leave
@@ -287,6 +293,94 @@ static void TestGame(void)
 	OpenBGI_Delete(o);
 }
 
+/* a program at `path`: the 16-byte header and the code, whose last
+ * instruction has to end the thread ("17") */
+static void PutProgram(const char* path, const uint8_t* code, uint32_t n)
+{
+	uint8_t* d = gFile[gFileCount].data;
+	snprintf(gFile[gFileCount].path, sizeof gFile[gFileCount].path, "%s", path);
+	memset(d, 0, 16);
+	d[0] = 16;
+	d[4] = (uint8_t)n;
+	memcpy(d + 16, code, n);
+	gFile[gFileCount].size = 16 + n;
+	gFileCount++;
+}
+
+// one run of the game with the files there are: the first message's text into `msg`, the frames it took
+static int RunGame(char* msg, size_t n)
+{
+	OpenBGI_Host_t host = Host();
+	OpenBGI_t* o;
+	uint32_t kinds = 0;
+	int frames;
+	host.files = &kFiles;
+	o = OpenBGI_New(&host);
+	msg[0] = 0;
+	CHECK(o != NULL);
+	if(!o)
+		return 0;
+	frames = Run(o, OpenBGI_Start(o, ""), 1, &kinds, msg, n, 2000);
+	OpenBGI_Stop(o);
+	OpenBGI_Delete(o);
+	return frames;
+}
+
+static void TestPatch(void)
+{
+	/* the patch program: 4 KB of global memory ("80 70" with 0; its
+	 * answer stays on the stack), and "patched" written to offset 0x100
+	 * of it ("0B": the bytes in the instruction through the pointer) */
+	static const uint8_t kPatch[] = {0x00, 0x00, 0x80, 0x70, 0x02, 0x00, 0x01, 0x00, 0x00, 0x0b, 0x08, 'p', 'a', 't', 'c', 'h', 'e', 'd', 0, 0x17};
+	// the boot program that goes with it: a box with the text at that offset
+	static const uint8_t kBoot[] = {0x02, 0x00, 0x01, 0x00, 0x00, 0xb0, 0x80, 0x17};
+	static const uint8_t kWaits[] = {0x80, 0x5f, 0x17};                                // "80 5F": the turn ends
+	static const uint8_t kBox[] = {0x05, 0x06, 0x00, 0xb0, 0x80, 0x17, 'n', 'o', 0}; // a box of its own
+	static const uint8_t kOn[] = {0x06, 0x00, 0x00, 0x14};                            // a jump to itself: it never ends
+	char msg[0x200];
+	int frames;
+	printf("patch\n");
+	// in the game's folder: it has run, to its end, when the boot program starts
+	gFileCount = 0;
+	PutProgram("ipl._bp", kBoot, sizeof kBoot);
+	PutProgram("obgi._bp", kPatch, sizeof kPatch);
+	frames = RunGame(msg, sizeof msg);
+	CHECK(frames > 0 && frames < 2000 && strcmp(msg, "patched") == 0);
+	// the same from the folder "Patch"
+	gFileCount = 1;
+	PutProgram("Patch\\obgi._bp", kPatch, sizeof kPatch);
+	RunGame(msg, sizeof msg);
+	CHECK(strcmp(msg, "patched") == 0);
+	// with one in both places the game's folder has it: this one waits, which a patch program cannot
+	PutProgram("obgi._bp", kWaits, sizeof kWaits);
+	frames = RunGame(msg, sizeof msg);
+	CHECK(frames < 2000 && strstr(msg, "obgi._bp") != NULL);
+	/* a patch program that waits, asks for a box or does not end, and a
+	 * file that is none: the run ends with the message that says so, and
+	 * the game's own box never comes */
+	gFileCount = 0;
+	PutBootProgram("ipl has started");
+	RunGame(msg, sizeof msg);
+	CHECK(strcmp(msg, "ipl has started") == 0);
+	PutProgram("obgi._bp", kWaits, sizeof kWaits);
+	frames = RunGame(msg, sizeof msg);
+	CHECK(frames < 2000 && strstr(msg, "obgi._bp") != NULL && strstr(msg, "ipl has started") == NULL);
+	gFileCount = 1;
+	PutProgram("obgi._bp", kBox, sizeof kBox);
+	frames = RunGame(msg, sizeof msg);
+	CHECK(frames < 2000 && strstr(msg, "obgi._bp") != NULL && strstr(msg, "ipl has started") == NULL);
+	gFileCount = 1;
+	PutProgram("obgi._bp", kOn, sizeof kOn);
+	frames = RunGame(msg, sizeof msg);
+	CHECK(frames < 2000 && strstr(msg, "obgi._bp") != NULL && strstr(msg, "ipl has started") == NULL);
+	gFileCount = 1;
+	PutProgram("obgi._bp", (const uint8_t*)"junk", 4);
+	gFile[1].data[0] = 0x7f; // (a header that points out of the file)
+	frames = RunGame(msg, sizeof msg);
+	CHECK(frames < 2000 && strstr(msg, "obgi._bp") != NULL && strstr(msg, "ipl has started") == NULL);
+	gFileCount = 0;
+}
+
 // frames until the run asks for something (at most `max`), the request taken but not answered; the frames run, -1 when it asked nothing
 static int RunToRequest(OpenBGI_t* o, int rc, int max)
 {
@@ -505,6 +599,7 @@ int main(void)
 {
 	TestNothing();
 	TestGame();
+	TestPatch();
 	TestReload();
 	TestSizes();
 	if(gFails)

@@ -994,6 +994,8 @@ int Opcode_Gfx1_WindowSetFont(OpenBGI_t* o, Thread_t* t) // 91 88: h, fontNo, si
 	int widthPct = (int)Thread_Pop(t), size = (int)Thread_Pop(t), fontNo = (int)Thread_Pop(t);
 	uint32_t h = Thread_Pop(t);
 	CheckFontNo(o, fontNo, t);
+	if(o->font.forceProportional)
+		prop = 1; // "C8 04", a patch's wish
 	switch(GfxCall_WindowSetFont(o, h, fontNo, size, widthPct, bold, prop, rubyReserve))
 	{
 		case 1: GFX_ERROR(o, t, MSG_FONT_SIZE_INVALID, size); break;

@@ -686,6 +686,8 @@ const AsmOpName_t kAsmOpNames[] = {
 	{OBGI_BYTE, 0x01, GEN_FIRST, GEN_LAST, "text_direction"},
 	{OBGI_BYTE, 0x02, GEN_FIRST, GEN_LAST, "text_encoding"},
 	{OBGI_BYTE, 0x03, GEN_FIRST, GEN_LAST, "text_word_wrap"},
+	{OBGI_BYTE, 0x04, GEN_FIRST, GEN_LAST, "force_proportional_font"},
+	{OBGI_BYTE, 0x05, GEN_FIRST, GEN_LAST, "replace_font"},
 	{OBGI_BYTE, 0x08, GEN_FIRST, GEN_LAST, "text_scroll"},
 	{OBGI_BYTE, 0x09, GEN_FIRST, GEN_LAST, "text_scroll_arrows"},
 	{OBGI_BYTE, 0x0a, GEN_FIRST, GEN_LAST, "text_fit"},

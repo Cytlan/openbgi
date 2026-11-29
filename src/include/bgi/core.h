@@ -299,6 +299,8 @@ struct OpenBGI
 		int runEnded;                   // the run is over: the list emptied without a reboot, or a boot failed
 		// the pass that waits (not in the original, whose waits were inside the instruction)
 		struct Thread* holder;   // the thread whose WaitStep holds the engine: no other thread runs
+		struct Thread* patchThread; // the thread of the patch program "obgi._bp" while it runs, before the boot (sched.c)
+		uint8_t* patchImage;        // .. and its file
 		struct Thread* resumeAt; // the thread the pass goes on with; NULL when no pass waits
 		int servicesDue;         // the pass is over, its services wait for a box to be answered
 		int inPoll;              // a wait is polled (a disc prompt there cannot start its instruction over)
@@ -738,6 +740,8 @@ struct OpenBGI
 		int embeddedReady;
 		struct FontFile* fontFiles;
 		struct FontFallback* fontFallbacks;
+		struct FontReplace* fontReplaced; // "C8 05": the faces opened in the place of others
+		int forceProportional;            // "C8 04": every message window places its text proportionally
 	} font;
 
 	// the text engine (src/gfx/text/)

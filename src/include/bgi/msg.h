@@ -221,6 +221,22 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_UNDEF_OBGI_EN "Undefined OpenBGI extension instruction $C8%02X encountered"
 #define MSG_UNDEF_OBGI MSG_SELECT(MSG_UNDEF_OBGI_JA, MSG_UNDEF_OBGI_EN)
 
+// the patch program "obgi._bp" (src/vm/sched.c)
+// %s はプログラムファイルではありません
+#define MSG_OBGI_BAD_FILE_JA "%s \202\315\203v\203\215\203O\203\211\203\200\203t\203@\203C\203\213\202\305\202\315\202\240\202\350\202\334\202\271\202\361"
+#define MSG_OBGI_BAD_FILE_EN "%s is not a program file"
+#define MSG_OBGI_BAD_FILE MSG_SELECT(MSG_OBGI_BAD_FILE_JA, MSG_OBGI_BAD_FILE_EN)
+
+// obgi._bp では待機やメッセージボックスを使用できません
+#define MSG_OBGI_WAITS_JA "obgi._bp \202\305\202\315\221\322\213@\202\342\203\201\203b\203Z\201[\203W\203{\203b\203N\203X\202\360\216g\227p\202\305\202\253\202\334\202\271\202\361"
+#define MSG_OBGI_WAITS_EN "obgi._bp can neither wait nor show a box: it runs before the game starts"
+#define MSG_OBGI_WAITS MSG_SELECT(MSG_OBGI_WAITS_JA, MSG_OBGI_WAITS_EN)
+
+// obgi._bp が終了しません
+#define MSG_OBGI_ENDLESS_JA "obgi._bp \202\252\217I\227\271\202\265\202\334\202\271\202\361"
+#define MSG_OBGI_ENDLESS_EN "obgi._bp does not come to an end"
+#define MSG_OBGI_ENDLESS MSG_SELECT(MSG_OBGI_ENDLESS_JA, MSG_OBGI_ENDLESS_EN)
+
 // 生成されたスレッドのコード領域のサイズが不足しているので、プログラム [ %s : %s ] を読み込むことができません
 #define MSG_THREAD_CODE_FULL_JA "\220\266\220\254\202\263\202\352\202\275\203X\203\214\203b\203h\202\314\203R\201[\203h\227\314\210\346\202\314\203T\203C\203Y\202\252\225s\221\253\202\265\202\304\202\242\202\351\202\314\202\305\201A\203v\203\215\203O\203\211\203\200 [ %s : %s ] \202\360\223\307\202\335\215\236\202\336\202\261\202\306\202\252\202\305\202\253\202\334\202\271\202\361"
 #define MSG_THREAD_CODE_FULL_EN "The code area of the created thread is too small, so the program [ %s : %s ] cannot be loaded"

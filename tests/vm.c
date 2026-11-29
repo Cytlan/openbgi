@@ -71,6 +71,7 @@
 #include "bgi/strutil.h"
 #include "bgi/input.h"
 #include "bgi/gfx/text.h"
+#include "bgi/gfx/bmpops.h"
 #include "host/os.h"
 #include "bgi/version.h"
 #include "bgi/file.h"
@@ -806,6 +807,9 @@ static void TestErrors(OpenBGI_t* o)
 	}
 }
 
+static int Raises(OpenBGI_t* o, Asm_t* a);
+static uint32_t DataPtr(OpenBGI_t* o, uint32_t off);
+
 /* The "C8 xx" family (src/vm/ops_obgi.c, docs/modding/obgi.md): "C8 00" pushes
  * the level of the extensions; the switches take their arguments off the
  * stack, push nothing, and land in the text engine's variables - a
@@ -823,7 +827,7 @@ static void TestExtensions(OpenBGI_t* o)
 	a.len = 0;
 	Op(&a, OBGI_BYTE);
 	A8(&a, 0x00); // obgi.version
-	CHECK(Eval(o, &a) == 3);
+	CHECK(Eval(o, &a) == 4);
 	for(mode = 0; mode < 5; mode++)
 	{
 		a.len = 0;
@@ -873,6 +877,64 @@ static void TestExtensions(OpenBGI_t* o)
 	PushI8(&a, 7);
 	CHECK(Eval(o, &a) == 7);
 	CHECK(o->text.textWordWrap == 0 && o->text.textScroll == 0 && o->text.textScrollMs == 200);
+	/* obgi.replace_font: the face opened where another is named - whatever
+	 * the case of its ASCII letters, in either text encoding, the name the
+	 * engine itself holds for font number 0 included - until it is set to
+	 * nothing; and obgi.force_proportional_font */
+	{
+		static const char kGothicUtf8[] = "\xef\xbc\xad\xef\xbc\xb3 \xe3\x82\xb4\xe3\x82\xb7\xe3\x83\x83\xe3\x82\xaf"; // ＭＳ ゴシック
+		char* d = (char*)gT->data;
+		int i;
+		strcpy(d + 0x300, "MS Gothic");
+		strcpy(d + 0x320, "Courier New");
+		strcpy(d + 0x340, FontNameByNo(o, 0)); // "ＭＳ ゴシック" as Shift-JIS
+		strcpy(d + 0x360, "Mikachan");
+		d[0x380] = 0;
+		for(i = 0; i < 2; i++)
+		{
+			a.len = 0;
+			PushI32(&a, DataPtr(o, i ? 0x340 : 0x300));
+			PushI32(&a, DataPtr(o, i ? 0x360 : 0x320));
+			Op(&a, OBGI_BYTE);
+			A8(&a, 0x05);
+			PushI8(&a, 7);
+			CHECK(Eval(o, &a) == 7);
+		}
+		CHECK(strcmp(FontNames_Replaced(o, "MS Gothic"), "Courier New") == 0 && strcmp(FontNames_Replaced(o, "ms gOTHIC"), "Courier New") == 0);
+		CHECK(strcmp(FontNames_Replaced(o, "MS Mincho"), "MS Mincho") == 0);
+		CHECK(strcmp(FontNames_Replaced(o, FontNameByNo(o, 0)), "Mikachan") == 0 && strcmp(FontNames_Replaced(o, FontNameByNo(o, 1)), FontNameByNo(o, 1)) == 0);
+		CHECK(strcmp(FontNames_Resolve(o, "MS Mincho"), "Courier New") != 0);
+		Text_SetEncoding(o, 1); // the scripts' text is UTF-8 from here on: the same faces by their UTF-8 names
+		CHECK(strcmp(FontNames_Replaced(o, kGothicUtf8), "Mikachan") == 0 && strcmp(FontNames_Replaced(o, FontNameByNo(o, 0)), "Mikachan") == 0);
+		Text_SetEncoding(o, 0);
+		a.len = 0;
+		PushI32(&a, DataPtr(o, 0x300));
+		PushI32(&a, DataPtr(o, 0x380)); // an empty name: no longer replaced
+		Op(&a, OBGI_BYTE);
+		A8(&a, 0x05);
+		PushI32(&a, DataPtr(o, 0x340));
+		PushI32(&a, 0); // a null pointer: the same
+		Op(&a, OBGI_BYTE);
+		A8(&a, 0x05);
+		PushI8(&a, 7);
+		CHECK(Eval(o, &a) == 7);
+		CHECK(strcmp(FontNames_Replaced(o, "MS Gothic"), "MS Gothic") == 0 && o->font.fontReplaced == NULL);
+		a.len = 0;
+		PushI32(&a, 0); // the face to replace has to be named
+		PushI32(&a, DataPtr(o, 0x320));
+		Op(&a, OBGI_BYTE);
+		A8(&a, 0x05);
+		CHECK(Raises(o, &a));
+		for(i = 1; i >= 0; i--)
+		{
+			a.len = 0;
+			PushI8(&a, i ? 5 : 0);
+			Op(&a, OBGI_BYTE);
+			A8(&a, 0x04);
+			PushI8(&a, 7);
+			CHECK(Eval(o, &a) == 7 && o->font.forceProportional == i);
+		}
+	}
 	a.len = 0;
 	Op(&a, OBGI_BYTE);
 	A8(&a, 0x7f); // no such instruction in the family
