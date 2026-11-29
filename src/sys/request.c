@@ -176,6 +176,31 @@ int Request_Pending(OpenBGI_t* o)
 	return o->req.pending;
 }
 
+uint32_t Request_Mark(OpenBGI_t* o)
+{
+	return o->req.serial;
+}
+
+int Request_DropSince(OpenBGI_t* o, uint32_t mark)
+{
+	uint32_t span = o->req.serial - mark; // the ids given since: mark + 1 .. serial (0 is skipped at the wrap)
+	int i, n = 0;
+	for(i = 0; i < REQUEST_MAX; i++)
+	{
+		Request_t* r = &o->req.items[i];
+		if(r->state == REQUEST_FREE || r->q.id - mark - 1 >= span)
+			continue;
+		if(r->state != REQUEST_DONE)
+		{
+			o->req.pending--;
+			Request_TreatEnd(o, r); // (its box never opened: the clock and the cursor as they were)
+		}
+		Request_Free(o, r);
+		n++;
+	}
+	return n;
+}
+
 void Request_Clear(OpenBGI_t* o)
 {
 	int i;

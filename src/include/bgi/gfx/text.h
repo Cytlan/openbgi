@@ -99,6 +99,7 @@ void Text_SetRubyFont(OpenBGI_t* o, const char* face, int size, int widthPct, in
 #define TEXT_FUNC_MAX 12
 uint32_t Text_SetFunction(OpenBGI_t* o, uint32_t func, int32_t param);
 int Text_SetScaleDivisor(OpenBGI_t* o, int32_t v); // "91 99" (1.529 on): 1 ok, 0 bad
+int Text_PropGap(OpenBGI_t* o, const Glyph_t* g, int cellW); // the gap of a proportionally placed glyph (the rich layout, Text_Measure)
 // "91 98": the parameters of the rich output; 0 ok, 0x80000001 bad sizePct, 0x80000002 bad indent
 int Text_SetRichParams(OpenBGI_t* o, int charDelay, int fadeSteps, int pitch, int sizePct, int indent, int hangBrackets);
 int32_t Text_GetIndent(OpenBGI_t* o);

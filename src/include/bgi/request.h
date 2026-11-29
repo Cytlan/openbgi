@@ -71,6 +71,8 @@ int Request_Take(OpenBGI_t* o, uint32_t id, int* result);
 void Request_Forget(OpenBGI_t* o, uint32_t id); // the answer is not wanted: the request goes when it arrives
 int Request_Pending(OpenBGI_t* o);              // requests made and not yet answered
 void Request_Clear(OpenBGI_t* o);               // the engine's shutdown: every request goes, answered or not
+uint32_t Request_Mark(OpenBGI_t* o);            // a mark for Request_DropSince: the requests made so far are before it
+int Request_DropSince(OpenBGI_t* o, uint32_t mark); // the requests made since the mark go unasked; how many there were
 /* The oldest request drawn in the frame that is not up yet: it is up
  * then (answered with OpenBGI_Answer), *out its description; 0 when there
  * is none. */

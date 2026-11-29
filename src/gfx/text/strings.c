@@ -64,7 +64,7 @@ int Text_Measure(OpenBGI_t* o, int32_t out[3], const char* str, int font, int pr
 
 /* the measure with the font given (the markup's temporary fonts have no
  * handle).  Proportional text advances by the ink width plus the glyph's
- * gap (Font_GapFor2); fixed-pitch text by the full (half for a single-byte
+ * gap (Text_PropGap); fixed-pitch text by the full (half for a single-byte
  * character) glyph width plus o->text.charPitch, plus the font's "91 0F"
  * extra width from 1.529 on.  Always 1. */
 int Text_MeasureInfo(OpenBGI_t* o, int32_t out[3], const char* str, const FontInfo_t* fi, int proportional)
@@ -89,7 +89,7 @@ int Text_MeasureInfo(OpenBGI_t* o, int32_t out[3], const char* str, const FontIn
 		if(proportional)
 		{
 			Bmp_CropGlyph(&view, &g);
-			gap = Font_GapFor2(&g, glyphW);
+			gap = Text_PropGap(o, &g, glyphW);
 			total += view.w + gap;
 			if(first)
 			{

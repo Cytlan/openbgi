@@ -309,6 +309,20 @@ static void TestRoute(void)
 	CHECK(Inframe_Up(o));
 	Key(o, 0x0d);
 	CHECK(!Inframe_Up(o) && Request_Pending(o) == 0);
+	{
+		/* what was asked since a mark goes unasked, what was asked before it stays
+		 * (the patch program obgi._bp: its own box is an error, one of the start is not) */
+		uint32_t before = Request_Box(o, "early", "c", OPENBGI_MB_OK, REQUEST_TREAT_NONE), mark = Request_Mark(o), later;
+		CHECK(Request_DropSince(o, mark) == 0 && Request_Pending(o) == 1);
+		later = Request_Box(o, "late", "c", OPENBGI_MB_OK, REQUEST_TREAT_NONE);
+		CHECK(later && Request_Mark(o) != mark && Request_Pending(o) == 2);
+		CHECK(Request_DropSince(o, mark) == 1 && Request_Pending(o) == 1 && Request_Mark(o) == later);
+		Frame(o);
+		CHECK(Inframe_Up(o));
+		Key(o, 0x0d);
+		CHECK(!Inframe_Up(o) && Request_Pending(o) == 0);
+		(void)before;
+	}
 	OpenBGI_Delete(o);
 
 	o = New(0, 400, 300, PM_RGB32);

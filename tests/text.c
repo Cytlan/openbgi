@@ -553,6 +553,56 @@ static void UseRepositoryFont(OpenBGI_t* o)
 		free(data);
 }
 
+/* Two rules of the later engines.  With UTF-8 text a string that is not
+ * UTF-8 is still read as Shift-JIS (a game's own programs under a
+ * translation that switched the encoding), and from 1.529 on the gap of a
+ * proportionally placed glyph is the cell's width over the divisor of
+ * "91 99", the same for a narrow glyph and a wide one. */
+static void TestLaterRules(OpenBGI_t* o)
+{
+	static const char arrow[] = "\x81\xa5";                      // ▼ in Shift-JIS: no UTF-8
+	static const char kana[] = "\xb1\x82\xa0";                  // half-width ｱ, then あ, in Shift-JIS
+	static const char mixed[] = "\xe6\x97\xa5 \x81\xa5";      // 日 in UTF-8, a space, then ▼ in Shift-JIS
+	static const char spanish[] = "ma\xc3\xb1""ana \xe2\x96\xbc"; // mañana ▼ in UTF-8
+	Glyph_t narrow, wide;
+	uint32_t code = 0;
+	int recip = o->text.textScaleRecip;
+
+	printf("later rules\n");
+	Text_SetEncoding(o, TEXT_UTF8);
+	CHECK(TextGetChar(o, &code, arrow) == 2 && code == 0x25bc);
+	CHECK(TextCharLen(o, arrow) == 2 && TextIsWide(o, code, 2));
+	CHECK(TextGetChar(o, &code, kana) == 1 && code == 0xff71 && !TextIsWide(o, code, 1));
+	CHECK(TextGetChar(o, &code, kana + 1) == 2 && code == 0x3042);
+	// a string of both is no UTF-8 as a whole: the original reads all of it as Shift-JIS, and so does each place here
+	CHECK(TextGetChar(o, &code, mixed) == 2 && TextGetChar(o, &code, mixed + 4) == 2 && code == 0x25bc);
+	// UTF-8 stays what it was, and plain ASCII too
+	CHECK(TextGetChar(o, &code, spanish + 2) == 2 && code == 0xf1);
+	CHECK(TextGetChar(o, &code, spanish + 8) == 3 && code == 0x25bc);
+	CHECK(TextGetChar(o, &code, "a") == 1 && code == 'a');
+	Text_SetEncoding(o, TEXT_SJIS);
+	CHECK(TextGetChar(o, &code, arrow) == 2 && code == 0x81a5);
+	CHECK(TextGetChar(o, &code, spanish + 2) == 1 && code == 0xc3); // (no UTF-8 without the switch: a difference from the original)
+
+	memset(&narrow, 0, sizeof narrow);
+	memset(&wide, 0, sizeof wide);
+	narrow.left = 7;
+	narrow.right = 9; // an "i" of three columns
+	wide.right = 15;
+	CHECK(recip == 10922); // a sixth, until a program says otherwise
+	Engine_SelectProfile(o, "1.494");
+	CHECK(Text_PropGap(o, &narrow, 34) == Font_GapFor2(&narrow, 34) && Text_PropGap(o, &narrow, 34) > Text_PropGap(o, &wide, 34));
+	Engine_SelectProfile(o, "1.529");
+	CHECK(Text_PropGap(o, &narrow, 34) == 5 && Text_PropGap(o, &wide, 34) == 5 && Text_PropGap(o, &wide, 24) == 3);
+	Engine_SelectProfile(o, "1.685");
+	CHECK(Text_PropGap(o, &narrow, 34) == 5);
+	CHECK(Text_SetScaleDivisor(o, 4) == 1 && Text_PropGap(o, &narrow, 34) == 8); // 34 / 4, by a reciprocal rounded up
+	CHECK(Text_SetScaleDivisor(o, 0) == 1 && Text_PropGap(o, &narrow, 34) == 0);
+	CHECK(Text_SetScaleDivisor(o, -1) == 0);
+	o->text.textScaleRecip = recip;
+	Engine_SelectProfile(o, "1.69/444");
+}
+
 int main(void)
 {
 	OpenBGI_t* o = OpenBGI_New(OS_Host()); // the engine whose code the test runs
@@ -565,6 +615,7 @@ int main(void)
 	TestRuby(o);
 	TestMarkup(o);
 	TestLayoutExtensions(o);
+	TestLaterRules(o);
 	OS_Shutdown();
 	if(gFails)
 	{

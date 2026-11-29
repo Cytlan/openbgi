@@ -777,7 +777,7 @@ struct OpenBGI
 		int32_t textFunc[TEXT_FUNC_MAX];      // [0] = function 0, [1 + n] = function 0x80000000 + n
 		int32_t textLastPos[2];               // "92 9B" 0x100: the pen after the last layout into a bitmap
 		uint32_t textLastColour;              // "92 9B" 0x101: the colour in effect at its end
-		int32_t textScaleRecip;               // "91 99": 16.16 reciprocal of the divisor
+		int32_t textScaleRecip;               // "91 99": 16.16 reciprocal of the proportional gap's divisor (a sixth)
 		// src/gfx/text/ruby.c
 		char rubyFace[0x100];                                // empty = the base font's face
 		int32_t rubySizeFixed, rubyWidthPct, rubyDx, rubyDy; // size and width (0 = derived), offset in pixels

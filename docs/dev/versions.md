@@ -128,7 +128,7 @@ hash to the table when it is wrong.
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; 26-bit pointer layout |
 | 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)); both gone in 1.494 |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
-| 1.529 | `81` gets 21 opcodes; `66`; priorities 0 .. 0xFFFF; second database layout |
+| 1.529 | `81` gets 21 opcodes; `66`; priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`) |
 | 1.535 | The `D0` family; dynamic blocks from pools; clock can stop while inactive (`81 68`) |
 | 1.547 | Kept script errors (`81 6A`, `81 6B`); a game's own pad keys (`81 1B`) |
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
@@ -137,10 +137,10 @@ hash to the table when it is wrong.
 | 1.616 | `80 EC..EF` dropped; database "BURIKO GDB 3.00" |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls |
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31` |
-| 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`); `.bss` files |
+| 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`), and every string is judged by its bytes; `.bss` files |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target |
-| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; 42 new family opcodes, six dropped |
+| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped |
 
 Rules that follow:
 
@@ -173,6 +173,25 @@ that have no handler.
 | `77` (1.685) | The debugging window's counters read 0. No handler in the older generations |
 | `91 0A` (1.685) | A switch of the 64-bit build's picture routines: answered, nothing changes. No handler in the older generations |
 | 1.685 | 217 opcodes have no handler. The programs of Subarashiki Hibi 15th use none of them |
+| `91 99` with 0 (1.667 on) | The original then places a glyph by the font's own widths. Here the glyphs get no gap |
+| UTF-8 strings without `81 00` (1.653 on) | The original reads a UTF-8 string as UTF-8 in either mode. Here only after `81 00` or `obgi.text_encoding(1)` |
+
+## Text: two rules by version
+
+| Rule | Up to | From |
+|---|---|---|
+| Gap of a proportionally placed glyph (rich layout and its measure) | 1.494: by the glyph's ink width, wide for a narrow glyph (`Font_GapFor2`) | 1.529: glyph cell width divided by the divisor of `91 99`. The divisor is 6 until a program sets another (`Text_PropGap`) |
+| Width of a space in proportional text | 1.669: half the font size | 1.685: the font's own advance of the space |
+| Encoding of a string | 1.640: Shift-JIS | 1.653: judged by its bytes for every string (`TextSniff`). No byte above 0x7F: single bytes. Well-formed UTF-8: UTF-8. Else Shift-JIS |
+
+- A glyph's advance in proportional text is its ink width, plus the
+  gap, plus the character pitch. Half the gap lies before the ink.
+- The engines 1.529 to 1.662 were not read for the gap rule beyond
+  1.529 itself. 1.667 and 1.685 were read.
+- The space rule was read in 1.685 only. Earlier builds may have it.
+- OpenBGI judges a string from the character it is reading, not from
+  the string's start. The result differs only for a string that mixes
+  both encodings.
 
 The full list of opcodes by version: [opcodes.md](opcodes.md).
 

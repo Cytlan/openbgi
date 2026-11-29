@@ -19,7 +19,7 @@
  * Measures used throughout:
  *   size      the font's pixel size (also the line height without spacing)
  *   glyphW    size * widthPct / 100: the advance of a full-width glyph
- *   gap       proportional slack after a glyph (Font_GapFor2)
+ *   gap       proportional slack after a glyph (Text_PropGap)
  *   pitch     o->text.charPitch, extra pixels after every fixed-width glyph
  *   sdx, sdy  shadow offset in pixels (style[1] / style[2] percent of size)
  *   hangSize  the width reserved on the right for overhanging punctuation

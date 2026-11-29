@@ -232,14 +232,28 @@ uint32_t Text_SetFunction(OpenBGI_t* o, uint32_t func, int32_t param)
 	return 0;
 }
 
-/* "91 99" of 1.529 on: a divisor the later text engines apply to glyph
- * measures through its 16.16 reciprocal (x * recip >> 16); 0 turns it off.
- * 1 ok, 0 for a negative value.  The reciprocal is only stored here: no
- * measure of this engine applies it. */
+/* "91 99" of 1.529 on: the divisor of the gap between proportionally
+ * placed glyphs (Text_PropGap), kept as its 16.16 reciprocal; six until a
+ * program sets another.  1 ok, 0 for a negative value.  With 0 the engines
+ * from 1.667 on (earlier ones were not read for it) place a glyph by the
+ * font's own widths instead; here 0 leaves no gap. */
 int Text_SetScaleDivisor(OpenBGI_t* o, int32_t v)
 {
 	if(v < 0)
 		return 0;
 	o->text.textScaleRecip = v ? (int32_t)((0x10000u + (uint32_t)v - 1) / (uint32_t)v) : 0;
 	return 1;
+}
+
+/* The blank added to the ink of a proportionally placed glyph in the rich
+ * layout and its measure, half before the glyph and the rest after it.
+ * Up to 1.494 it depends on the glyph (Font_GapFor2: wide for a narrow
+ * one).  From 1.529 on it is the same for every glyph of a font: the
+ * glyph cell's width (`cellW`: size by width percent) over the divisor of
+ * "91 99", a sixth of it by default. */
+int Text_PropGap(OpenBGI_t* o, const Glyph_t* g, int cellW)
+{
+	if(o->engine.profile->gen < GEN_1_529)
+		return Font_GapFor2(g, cellW);
+	return (int)((o->text.textScaleRecip * cellW) >> 16);
 }

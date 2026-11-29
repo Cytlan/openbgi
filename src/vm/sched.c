@@ -224,6 +224,10 @@ static void PatchProgram_Run(OpenBGI_t* o, Thread_t* t, const uint8_t* image, ui
 	o->vm.sched.cur = t;
 	while(rc == 0 && steps++ < PATCH_PROGRAM_STEPS)
 	{
+		/* what the engine was asked or held by before this instruction is
+		 * not the program's doing (a box of the start, the debugger) */
+		uint32_t asked = Request_Mark(o);
+		Thread_t* held = o->vm.holder;
 		uint8_t op = Thread_FetchOp(t);
 		if(o->trace.vmTraceOn)
 			Vm_TraceBefore(o, t, op);
@@ -235,11 +239,11 @@ static void PatchProgram_Run(OpenBGI_t* o, Thread_t* t, const uint8_t* image, ui
 		rc = o->vm.optablemain[op](o, t);
 		if(o->trace.vmTraceOn)
 			Vm_TraceAfter(o, t);
-		if((rc != 0 && rc != 4) || o->req.pending || o->vm.holder)
-		{ // it waits, or has asked the host: what it held goes, and so does the question
-			if(o->vm.holder)
+		if((rc != 0 && rc != 4) || Request_Mark(o) != asked || (o->vm.holder && o->vm.holder != held))
+		{ // it waits, or has asked the host: what it held goes, and so does its question
+			if(o->vm.holder && o->vm.holder != held)
 				Vm_Unhold(o);
-			Request_Clear(o);
+			Request_DropSince(o, asked);
 			Thread_SetIP(t, Thread_CurOpIP(t)); // (the error names this instruction)
 			ScriptError(o, MSG_OBGI_WAITS, t);
 		}

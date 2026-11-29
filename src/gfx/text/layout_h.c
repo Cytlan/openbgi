@@ -225,7 +225,7 @@ int Text_LayoutCoreH(OpenBGI_t* o, RichState_t* rich, int32_t* outLines, const c
 		if(proportional)
 		{
 			Bmp_CropGlyph(&view, &g);
-			gap = Font_GapFor2(&g, cw);
+			gap = Text_PropGap(o, &g, cw);
 			width = view.w;
 		}
 		else

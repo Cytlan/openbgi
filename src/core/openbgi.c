@@ -109,6 +109,7 @@ static void StartingValues(OpenBGI_t* o)
 	o->text.rubyCharDelay = 25;
 	o->text.rubyFadeSteps = 30;
 	o->text.rubySizePct = 40;
+	o->text.textScaleRecip = 10922; // a sixth ("91 99")
 	memcpy(o->text.textFunc, kTextFunc, sizeof kTextFunc);
 	o->text.rubyBold = -1;
 	o->text.rubyShadow = -1;

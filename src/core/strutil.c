@@ -289,10 +289,25 @@ int TextGetCharMode(uint32_t* out, int* wide, const char* s, uint32_t mode)
 	return len;
 }
 
-// the character at s in the current encoding: its code and byte length
+/* The character at s: its code in the current code space and its byte
+ * length.  With UTF-8 text ("81 00") the original's text functions still
+ * judge every string by its bytes (TextSniff) and read one that is not
+ * UTF-8 as Shift-JIS: the programs of a game that a translation switched
+ * to UTF-8 keep their own Shift-JIS strings.  Here the character asks from
+ * where it stands, since these functions are handed places inside a string
+ * too: what follows it decides, as far as TextSniff looks.  A Shift-JIS
+ * character comes back as its code point (TextTableChar). */
 int TextGetChar(OpenBGI_t* o, uint32_t* out, const char* s)
 {
-	return TextGetCharMode(out, NULL, s, o->enc.textUtf8 ? TEXT_UTF8 : TEXT_SJIS);
+	if(!o->enc.textUtf8)
+		return TextGetCharMode(out, NULL, s, TEXT_SJIS);
+	if((uint8_t)s[0] >= 0x80 && TextSniff(s) == TEXT_SJIS)
+	{
+		const char* p = s;
+		*out = TextTableChar(o, &p);
+		return (int)(p - s);
+	}
+	return TextGetCharMode(out, NULL, s, TEXT_UTF8);
 }
 
 // the byte length of the character at s in the current encoding

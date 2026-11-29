@@ -56,11 +56,15 @@ OpenBGI 1.0 is level 2. In 1.0 the family began with the byte `EF`:
 
     obgi.text_encoding(1);      // every string from here on is UTF-8
 
-Put it at the very start of the boot program (`ipl._bp`). Nothing
-converts strings: all programs and all scenes of the game must then be
-compiled as UTF-8 (`openbgi bpc -u`, `openbgi scn -c -u`, or
-`#encoding utf-8` in the source). The engines from 1.653 on have
-`81 00` for the same purpose.
+Put it at the very start of the boot program (`ipl._bp`), or into the
+patch program. Compile the programs and scenes you change as UTF-8
+(`openbgi bpc -u`, `openbgi scn -c -u`, or `#encoding utf-8` in the
+source). The engines from 1.653 on have `81 00` for the same purpose.
+
+- Text that is drawn is judged string by string. A string that is not
+  UTF-8 is read as Shift-JIS. The game's own programs can therefore
+  stay as they are: a translation may replace the scenes only.
+- A string that mixes both encodings is read as Shift-JIS.
 
 In UTF-8 mode, a code from U+FF01 to U+FFFF that has no picture and no
 cell in the game's glyph sheet is drawn from the font.
@@ -94,6 +98,12 @@ font ("91 88"); with the switch on, what they ask for is ignored.
 
 - Use it for a language that is unreadable in fixed cells.
 - It holds for the fonts set from then on. `0` switches it off.
+- A glyph then takes the width of its ink plus a gap. From engine
+  1.529 on the gap is a sixth of the font's cell width, the same for
+  every glyph. A font whose letters all have the same advance is
+  spaced by its ink too.
+- A space is as wide as the font makes it (engine 1.685), or half the
+  font size (earlier engines).
 
 ## The patch program
 

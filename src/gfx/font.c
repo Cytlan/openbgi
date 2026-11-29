@@ -180,6 +180,12 @@ static void FontRaster_Render(OpenBGI_t* o, FontRaster_t* f, Glyph_t* g, uint8_t
 		g->top = 0;
 		g->right = size / 2 - 1;
 		g->bottom = size - 1;
+		if(o->engine.profile->gen >= GEN_1_685)
+		{ // 1.685: as wide as the font makes it (the sum of its ABC widths), which a proportional font makes narrower
+			int adv = Typeface_Advance(f->os, str, len) / o->font.aaScale;
+			if(adv > 0)
+				g->right = (adv < cw ? adv : cw) - 1;
+		}
 		return;
 	}
 

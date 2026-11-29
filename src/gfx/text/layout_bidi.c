@@ -125,7 +125,7 @@ static void BuildGlyph(OpenBGI_t* o, BidiCtx_t* x, BidiChar_t* ch, int delay)
 		// as the left-to-right layout: the ink with its gap split to both sides
 		int gap;
 		Bmp_CropGlyph(&view, &g);
-		gap = Font_GapFor2(&g, x->glyphW);
+		gap = Text_PropGap(o, &g, x->glyphW);
 		width = view.w;
 		ch->dx = gap >> 1;
 		ch->advance = width + gap;

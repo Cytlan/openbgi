@@ -141,7 +141,7 @@ int FontCache_OpenExtra(OpenBGI_t* o, FontCache_t* c, int* handle, const char* n
  * 0/1 mask */
 void Font_PaintGlyph(OpenBGI_t* o, Bmp_t* cell, Glyph_t* g, int code, FontRaster_t* font, uint32_t colour);
 int Font_GapFor(const Glyph_t* g, int size);    // proportional gap (the bitmap manager's text, the plain output)
-int Font_GapFor2(const Glyph_t* g, int size);   // proportional gap (the rich layout and Text_Measure)
+int Font_GapFor2(const Glyph_t* g, int size);   // proportional gap (the rich layout and Text_Measure, up to 1.494: Text_PropGap)
 int Font_Percent(int a, int pct);               // a * pct / 100
 void Bmp_CropGlyph(Bmp_t* b, const Glyph_t* g); // narrow the view to the columns left..right
 
