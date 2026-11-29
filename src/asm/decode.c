@@ -185,11 +185,42 @@ int Asm_LookupName(const char* name, size_t len, EngineGen_t gen, int* fam, int*
  * assembler encodes with the same table).  An opcode without inline
  * operands gives "".  The conditional jump "15" of 1.667+ has a second
  * operand only when the condition has bit 3: the '?' stands for that
- * optional rel16. */
+ * optional rel16.  The instructions from E2 on are those of 1.685. */
 const char* Asm_OperandFormats(int op, EngineGen_t gen)
 {
 	switch(op)
 	{
+		case 0x03: return "p";
+		case 0x0d: return "x";
+		case 0x0e: return "nx";
+		case 0x13: return "r";
+		case 0x36: return "ks";
+		case 0x37: return "krs";
+		case 0x3e: return "q";
+		case 0x3f: return "qs";
+		case 0xe2:
+		case 0xe3: return "l";
+		case 0xe4:
+		case 0xe5:
+		case 0xe6:
+		case 0xe7: return "Lx";
+		case 0xe8: return "L";
+		case 0xe9: return "Lu";
+		case 0xea: return "Lus";
+		case 0xec: return "s";
+		case 0xed: return "ns";
+		case 0xee: return "r";
+		case 0xef: return "w";
+		case 0xf0: return "wLs";
+		case 0xf1: return "nLs";
+		case 0xf2: return "nuLs";
+		case 0xf4: return "nwLh";
+		case 0xf5: return "nnhLh";
+		case 0xf7: return "Luh";
+		case 0xf8: return "wnh";
+		case 0xf9: return "nhnh";
+		case 0xfa: return "wLh";
+		case 0xfb: return "nLh";
 		case 0x00: return "b";
 		case 0x01: return "h";
 		case 0x02: return "w";
@@ -206,12 +237,12 @@ const char* Asm_OperandFormats(int op, EngineGen_t gen)
 		case 0x19:
 		case 0x1d:
 		case 0x1e: return "L";
-		case 0x12: return "S";
+		case 0x12: return "s";
 		case 0x18: return "w";
 		case 0x1a:
 		case 0x1b: return "Ls";
 		case 0x1c: return "Lb";
-		case 0x1f:
+		case 0x1f: return "x";
 		case 0x2c:
 		case 0x2d:
 		case 0x2e:
@@ -239,8 +270,11 @@ static enum AsmOperandKind KindOfCode(char c)
 		case 'k': return ASM_OPD_COND;
 		case 'L': return ASM_OPD_LOCAL16;
 		case 's': return ASM_OPD_SLEB;
-		case 'S': return ASM_OPD_SLEBREL;
 		case 'r': return ASM_OPD_REL16;
+		case 'u': return ASM_OPD_UIMM16;
+		case 'x': return ASM_OPD_SLEBSZ;
+		case 'p': return ASM_OPD_PUSHES;
+		case 'l': return ASM_OPD_LOCALS;
 		default: return ASM_OPD_NONE;
 	}
 }
@@ -288,6 +322,7 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 	out->op = area[p++];
 	// 7F is the nop of the builds up to 1.662 and a family dispatcher from 1.667 on;
 	// under "any" it is read as the one-byte instruction
+	// (a byte from 0x80 on that is no family is a base instruction of 1.685: E2 .. FB)
 	if(out->op >= 0x80 ? Asm_FamilyName(out->op) != NULL : (out->op == 0x7f && gen != GEN_COUNT && gen >= GEN_1_667))
 	{
 		out->fam = out->op;
@@ -303,8 +338,8 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 		out->len = p - off;
 		return 1;
 	}
-	if(out->op >= 0x80 || !Defined(0, out->op, gen))
-		return 0; // an unknown family byte, or a base opcode the generation lacks
+	if(!Defined(0, out->op, gen))
+		return 0; // a base opcode the generation lacks (an unknown family byte is one)
 	fmt = Asm_OperandFormats(out->op, gen);
 	for(i = 0; fmt[i]; i++)
 	{
@@ -331,8 +366,11 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 			case ASM_OPD_DATAREL:
 			case ASM_OPD_CODEREL:
 			case ASM_OPD_LOCAL16:
+			case ASM_OPD_UIMM16:
 			case ASM_OPD_REL16: need = 2; break;
 			case ASM_OPD_IMM32: need = 4; break;
+			case ASM_OPD_PUSHES:
+			case ASM_OPD_LOCALS:
 			case ASM_OPD_BYTES: need = 1; break; // the count byte; the bytes are checked below
 			default: need = 0; break;            // the varints check their own length
 		}
@@ -349,6 +387,7 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 			case ASM_OPD_CODEREL:
 			case ASM_OPD_REL16: v = (int16_t)(area[p] | (area[p + 1] << 8)); break;
 			case ASM_OPD_LOCAL:
+			case ASM_OPD_UIMM16:
 			case ASM_OPD_LOCAL16: v = area[p] | (area[p + 1] << 8); break; // unsigned
 			case ASM_OPD_IMM32: v = (uint32_t)(area[p] | (area[p + 1] << 8) | (area[p + 2] << 16) | ((uint32_t)area[p + 3] << 24)); break;
 			case ASM_OPD_BYTES:
@@ -360,10 +399,37 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 				need = 1 + n;
 				break;
 			case ASM_OPD_SLEB:
-			case ASM_OPD_SLEBREL:
+			case ASM_OPD_SLEBSZ:
 				if(!ReadSleb(area + p, size - p, &v, &n))
 					return 0;
 				need = n;
+				break;
+			case ASM_OPD_PUSHES:
+				v = area[p];
+				out->bytes = area + p + 1;
+				if(v & 0x80)
+					need = 1 + ((v & 0x7c) ? 0 : (1u << (v & 3)));
+				else
+				{
+					int64_t e;
+					int j;
+					need = 1;
+					for(j = 0; j <= (int)v; j++)
+					{
+						if(!ReadSleb(area + p + need, size - p - need, &e, &n))
+							return 0;
+						need += n;
+					}
+				}
+				if(p + need > size)
+					return 0;
+				break;
+			case ASM_OPD_LOCALS:
+				v = area[p];
+				out->bytes = area + p + 1;
+				need = 1 + 2 * ((uint32_t)v + 1);
+				if(p + need > size)
+					return 0;
 				break;
 			default: return 0;
 		}
@@ -371,8 +437,7 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 		out->v[out->count] = v;
 		out->count++;
 		p += need;
-		// the 16-bit relative operands count from the opcode's own offset, the
-		// LEB128 one from the end of the instruction (which is where p is now)
+		// the relative operands count from the opcode's own offset
 		if(k == ASM_OPD_CODEREL || k == ASM_OPD_REL16)
 		{
 			out->target = (uint32_t)((int64_t)off + v);
@@ -383,14 +448,58 @@ int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen
 			out->target = (uint32_t)((int64_t)off + v);
 			out->targetKind = 2;
 		}
-		else if(k == ASM_OPD_SLEBREL)
-		{
-			out->target = (uint32_t)((int64_t)p + v);
-			out->targetKind = 1;
-		}
 	}
 	out->len = p - off;
 	return 1;
+}
+
+int Asm_ListValue(const AsmInsn_t* in, int i, int64_t* out)
+{
+	const uint8_t* p = in->bytes;
+	int64_t k = in->v[0];
+	int j;
+	if(in->count < 1 || i < 0 || !p)
+		return 0;
+	if(in->kinds[0] == ASM_OPD_LOCALS)
+	{
+		if(i > (int)k)
+			return 0;
+		*out = p[2 * i] | (p[2 * i + 1] << 8);
+		return 1;
+	}
+	if(in->kinds[0] != ASM_OPD_PUSHES)
+		return 0;
+	if(k & 0x80)
+	{ // one value of 1, 2, 4 or 8 bytes, sign-extended; of the 8 bytes the machine pushes the low four
+		if(i > 0 || (k & 0x7c))
+			return 0;
+		switch(k & 3)
+		{
+			case 0: *out = (int8_t)p[0]; break;
+			case 1: *out = (int16_t)(p[0] | (p[1] << 8)); break;
+			case 2: *out = (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24)); break;
+			default:
+			{
+				uint64_t u = 0;
+				for(j = 7; j >= 0; j--)
+					u = u << 8 | p[j];
+				*out = (int64_t)u;
+				break;
+			}
+		}
+		return 1;
+	}
+	if(i > (int)k)
+		return 0;
+	for(j = 0;; j++)
+	{
+		uint32_t n;
+		if(!ReadSleb(p, 10, out, &n)) // (Asm_Decode has checked that the list is whole)
+			return 0;
+		if(j == i)
+			return 1;
+		p += n;
+	}
 }
 
 // the length in bytes of the instruction at `off`; 0 when it does not decode
@@ -430,6 +539,12 @@ static const char* RoundTripName(int fam, int op, EngineGen_t gen)
  * and returns the full length. */
 size_t Asm_Format(const AsmInsn_t* in, EngineGen_t gen, char* buf, size_t n)
 {
+	return Asm_FormatLabel(in, gen, NULL, buf, n);
+}
+
+// the same with `label` (when not NULL) in the place of a relative target's offset
+size_t Asm_FormatLabel(const AsmInsn_t* in, EngineGen_t gen, const char* label, char* buf, size_t n)
+{
 	const char* name = RoundTripName(in->fam, in->op, gen);
 	size_t off = 0;
 	int i;
@@ -448,7 +563,9 @@ size_t Asm_Format(const AsmInsn_t* in, EngineGen_t gen, char* buf, size_t n)
 			PUT("%s.0x%02x", Asm_FamilyName(in->fam), in->op);
 		return off; // a family instruction has no operands
 	}
-	if(name)
+	if(in->op == 0x03 && in->count && (in->v[0] & 0x80))
+		PUT("push_raw"); // "03" with one value of a given width: the assembler's own word for it (as.c)
+	else if(name)
 		PUT("%s", name);
 	else
 		PUT("0x%02x", in->op); // a bare number is the base opcode itself
@@ -463,11 +580,35 @@ size_t Asm_Format(const AsmInsn_t* in, EngineGen_t gen, char* buf, size_t n)
 			case ASM_OPD_SLEB: PUT("%lld", (long long)v); break;
 			case ASM_OPD_IMM32: PUT("0x%lx", (unsigned long)(uint32_t)v); break;
 			case ASM_OPD_LOCAL: PUT("0x%lx", (unsigned long)v); break;
+			case ASM_OPD_UIMM16: PUT("0x%lx", (unsigned long)v); break;
 			case ASM_OPD_LOCAL16: PUT("0x%lx, %d", (unsigned long)(v & 0x3fff), (int)(v >> 14)); break; // offset, size code
+			case ASM_OPD_SLEBSZ: PUT("%lld, %d", (long long)(v >> 2), (int)(v & 3)); break;                // value, size code
 			case ASM_OPD_DATAREL:
 			case ASM_OPD_CODEREL:
 			case ASM_OPD_REL16:
-			case ASM_OPD_SLEBREL: PUT("0x%lx", (unsigned long)in->target); break;
+				if(label)
+					PUT("%s", label);
+				else
+					PUT("0x%lx", (unsigned long)in->target);
+				break;
+			case ASM_OPD_PUSHES:
+			case ASM_OPD_LOCALS:
+			{ // the values, or the local references as "offset, size" each; the sized form of "03" is push_raw
+				int64_t e;
+				int k;
+				if(in->kinds[i] == ASM_OPD_PUSHES && (v & 0x80))
+					PUT("0x%02x", (int)v);
+				for(k = 0; Asm_ListValue(in, k, &e); k++)
+				{
+					if(k || (v & 0x80))
+						PUT(", ");
+					if(in->kinds[i] == ASM_OPD_LOCALS)
+						PUT("0x%lx, %d", (unsigned long)(e & 0x3fff), (int)(e >> 14));
+					else
+						PUT("%lld", (long long)e);
+				}
+				break;
+			}
 			case ASM_OPD_SIZE:
 			case ASM_OPD_COUNT:
 			case ASM_OPD_COND: PUT("%d", (int)v); break;

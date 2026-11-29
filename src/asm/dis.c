@@ -84,13 +84,13 @@ static int64_t CodePointer(const Dis_t* d, uint32_t v)
 	return -1;
 }
 
-/* 1 when the instruction ends its flow: "14" jmp, "17" ret, "12" jmp_rel,
+/* 1 when the instruction ends its flow: "14" jmp, "17" ret, "13" jmp_rel,
  * or a system call the thread never returns from.  A conditional jump
  * falls through, so it does not. */
 static int EndsFlow(const AsmInsn_t* in)
 {
 	if(in->fam == 0)
-		return in->op == 0x14 || in->op == 0x17 || in->op == 0x12;
+		return in->op == 0x14 || in->op == 0x17 || in->op == 0x13;
 	if(in->fam == 0x80)
 		return in->op == 0x45 || in->op == 0x6a || in->op == 0x6b; // exit_thread, quit, reboot
 	return 0;
@@ -149,8 +149,8 @@ static void Follow(Dis_t* d, uint32_t off)
 		}
 		else if(in.targetKind == 1)
 		{
-			// a push_code_off ("06") followed by a call ("16") names a subroutine
-			int isCall = in.fam == 0 && in.op == 0x06 && off + in.len < d->size && d->area[off + in.len] == 0x16;
+			// a push_code_off ("06") followed by a call ("16") names a subroutine, as does call_rel ("EE")
+			int isCall = in.fam == 0 && ((in.op == 0x06 && off + in.len < d->size && d->area[off + in.len] == 0x16) || in.op == 0xee);
 			d->label[in.target] |= isCall ? L_CALL : L_JUMP;
 			Push(d, in.target);
 		}
@@ -161,6 +161,14 @@ static void Follow(Dis_t* d, uint32_t off)
 			int64_t p = CodePointer(d, (uint32_t)in.v[0]);
 			if(p >= 0)
 				d->label[p] |= L_DATA;
+		}
+		if(in.fam == 0 && in.op == 0x03)
+		{ // push_n: the same for each value
+			int64_t e;
+			int k;
+			for(k = 0; Asm_ListValue(&in, k, &e); k++)
+				if(CodePointer(d, (uint32_t)e) >= 0)
+					d->label[CodePointer(d, (uint32_t)e)] |= L_DATA;
 		}
 		if(EndsFlow(&in))
 			return;
@@ -405,11 +413,7 @@ static void WriteCode(Dis_t* d, uint32_t off, const AsmInsn_t* in)
 	if(in->targetKind)
 	{ // the operand that is a target is printed as its label
 		Label(d, in->target, lbl, sizeof lbl);
-		Mnemonic(d, in, mn, sizeof mn);
-		if(in->fam == 0 && (in->op == 0x15 || in->op == 0x3b) && in->count == 2)
-			snprintf(text, sizeof text, "%s %d, %s", mn, (int)in->v[0], lbl); // jcc / jcmp: the condition first
-		else
-			snprintf(text, sizeof text, "%s %s", mn, lbl);
+		Asm_FormatLabel(in, d->gen, lbl, text, sizeof text);
 	}
 	else if(in->fam == 0 && (in->op == 0x02 || in->op == 0x18) && CodePointer(d, (uint32_t)in->v[0]) >= 0 &&
 		d->kind[CodePointer(d, (uint32_t)in->v[0])] != K_INSIDE)

@@ -33,7 +33,7 @@
 
 #include <ctype.h>
 
-#define MAX_OPERANDS 64 // per statement (a `.db` list or a `store_inline`)
+#define MAX_OPERANDS 520 // per statement (a `.db` list, a `store_inline`, the 256 local references of "E2")
 
 // ---- expressions ----------------------------------------------------------------------------
 
@@ -86,11 +86,12 @@ typedef struct Stmt
 	StmtKind_t kind;
 	int line;                    // the source line, for messages
 	int fam, op;                 // ST_INSN / ST_JUMP: the instruction (fam 0: base)
-	Operand_t opd[MAX_OPERANDS]; // the operands in source order
-	int count;                   // the number of operands
+	Operand_t* opd;              // the operands in source order (room for `cap`, grown by Opd)
+	int count, cap;              // the number of operands
 	uint32_t off;                // the statement's offset in the area, assigned by the sizing passes
 	uint32_t size;               // the current encoding's size in bytes
 	int wide;                    // ST_PUSH: the immediate's size in bytes grown so far (1, 2, 4)
+	int raw;                     // ST_INSN: 1 for `push_raw`, "03" with one value of a given width
 	int sleb;                    // not used: the varint operands are re-measured in every pass
 } Stmt_t;
 
@@ -424,6 +425,21 @@ static Stmt_t* NewStmt(As_t* a)
 	return s;
 }
 
+// operand i of a statement, with room made for it (the new ones empty)
+static Operand_t* Opd(Stmt_t* s, int i)
+{
+	if(i >= s->cap)
+	{
+		int cap = s->cap ? s->cap * 4 : 4;
+		while(cap <= i)
+			cap *= 4;
+		s->opd = (Operand_t*)realloc(s->opd, (size_t)cap * sizeof *s->opd);
+		memset(s->opd + s->cap, 0, (size_t)(cap - s->cap) * sizeof *s->opd);
+		s->cap = cap;
+	}
+	return &s->opd[i];
+}
+
 /* the operand list after a mnemonic or directive into `s`: expressions
  * and string literals separated by commas, up to the end of the line or a
  * comment.  1 on success (an empty list is fine), 0 after an error. */
@@ -440,7 +456,7 @@ static int ParseOperands(OpenBGI_t* o, As_t* a, Lex_t* l, Stmt_t* s)
 			Error(a, l->line, "too many operands");
 			return 0;
 		}
-		opnd = &s->opd[s->count];
+		opnd = Opd(s, s->count);
 		if(*l->p == '"')
 		{
 			if(!ParseString(o, a, l, &opnd->bytes, &opnd->len))
@@ -509,7 +525,7 @@ static void ParseLine(OpenBGI_t* o, As_t* a, const char* text, size_t len)
 			{             // a label is a statement of its own so that the passes can place it
 				st = NewStmt(a);
 				st->kind = ST_NONE;
-				st->opd[0].expr = NewExpr(EX_SYM);
+				Opd(st, 0)->expr = NewExpr(EX_SYM);
 				st->opd[0].expr->sym = sym->name; // shared with the symbol, not freed with the statement
 				st->count = 1;
 			}
@@ -608,6 +624,15 @@ static void ParseLine(OpenBGI_t* o, As_t* a, const char* text, size_t len)
 		}
 		return;
 	}
+	if(n == 8 && memcmp(s, "push_raw", 8) == 0 && (a->gen == GEN_COUNT || OpSet_Has(OPFAM_MAIN, 0x03, a->gen)))
+	{ // push_raw K[, V]: "03" with the count byte as written (bit 7 set) and one value of the width it names
+		st->kind = ST_INSN;
+		st->op = 0x03;
+		st->raw = 1;
+		if(!ParseOperands(o, a, &l, st))
+			a->count--;
+		return;
+	}
 	if(!Asm_LookupName(s, n, a->gen, &st->fam, &st->op))
 	{
 		Error(a, a->line, "unknown mnemonic %.*s", (int)n, s);
@@ -672,22 +697,9 @@ static void Emit32(As_t* a, int64_t v)
 	Emit(a, b, 4);
 }
 
-/* the number of bytes the signed LEB128 of a value takes: 7 bits per byte
- * until the rest is all sign bits and the last byte's bit 6 shows the sign */
-static uint32_t SlebLen(int64_t v)
-{
-	uint32_t n = 0;
-	for(;;)
-	{
-		uint8_t b = (uint8_t)(v & 0x7f);
-		v >>= 7;
-		n++;
-		if((v == 0 && !(b & 0x40)) || (v == -1 && (b & 0x40)))
-			return n;
-	}
-}
-
-// append a value as a signed LEB128 of the length SlebLen gives (bit 7 of every byte but the last set)
+/* append a value as a signed LEB128: 7 bits per byte (bit 7 of every byte
+ * but the last set) until the rest is all sign bits and the last byte's
+ * bit 6 shows the sign */
 static void EmitSleb(As_t* a, int64_t v)
 {
 	for(;;)
@@ -708,9 +720,11 @@ static void EmitSleb(As_t* a, int64_t v)
  * a string of letters, one per operand: b s8, h s16, w u32, n u16 local
  * offset, c / j s16 data / code target from the opcode's offset, z size
  * code, i inline bytes, q count, k condition, L local reference (two
- * source operands: offset and size code), s signed LEB128, S signed
- * LEB128 code target from the end of the instruction, r s16 code target;
- * '?' the optional target of "15" in 1.667+ */
+ * source operands: offset and size code), s signed LEB128, r s16 code
+ * target, u u16, x signed LEB128 with a size code in its low bits (two
+ * source operands: value and size code), p the values of "03" (every
+ * remaining operand), l the local references of "E2" / "E3" (every
+ * remaining operand, two each); '?' the optional target of "15" in 1.667+ */
 
 static int Fits(int64_t v, int64_t lo, int64_t hi)
 {
@@ -751,7 +765,7 @@ static void EncodeInsn(As_t* a, Stmt_t* s, int fam, int op, Operand_t* opd, int 
 {
 	const char* fmt;
 	int i, oi = 0;
-	uint32_t opIP = s->off, p;
+	uint32_t opIP = s->off;
 	if(fam)
 	{
 		Emit8(a, fam);
@@ -761,7 +775,6 @@ static void EncodeInsn(As_t* a, Stmt_t* s, int fam, int op, Operand_t* opd, int 
 		return;
 	}
 	Emit8(a, op);
-	p = opIP + 1; // the offset of the next operand, for the end-relative 'S'
 	fmt = Asm_OperandFormats(op, a->gen);
 	for(i = 0; fmt[i]; i++)
 	{
@@ -775,6 +788,52 @@ static void EncodeInsn(As_t* a, Stmt_t* s, int fam, int op, Operand_t* opd, int 
 			if(!(cc & 8))
 				break;
 			c = 'r';
+		}
+		if(c == 'p' || c == 'l')
+		{ // every remaining operand: the values "03" pushes, or the local references of "E2" / "E3"
+			int k, per = c == 'l' ? 2 : 1, items = (count - oi) / per;
+			if(c == 'p' && s->raw)
+			{ // push_raw K[, V]
+				int64_t kk = 0;
+				uint32_t w;
+				if(oi < count && !opd[oi].isString)
+					Eval(a, opd[oi].expr, s->line, final, &kk);
+				oi++;
+				w = (kk & 0x7c) ? 0 : (1u << (kk & 3));
+				if(final && (!Fits(kk, 0x80, 0xff) || count - oi != (w ? 1 : 0)))
+					Error(a, s->line, "push_raw takes a count byte from 0x80 and the value it calls for");
+				Emit8(a, kk);
+				v = 0;
+				if(w && oi < count && !opd[oi].isString)
+					Eval(a, opd[oi].expr, s->line, final, &v);
+				for(k = 0; k < (int)w; k++)
+					Emit8(a, v >> (8 * k));
+				oi = count;
+				break;
+			}
+			if(final && (items < 1 || items > (c == 'l' ? 256 : 128) || (count - oi) % per))
+				Error(a, s->line, c == 'l' ? "1 to 256 local references, an offset and a size code each" : "1 to 128 values");
+			Emit8(a, items - 1);
+			for(k = 0; k < items; k++)
+			{
+				int64_t e[2] = {0, 0};
+				int j;
+				for(j = 0; j < per; j++, oi++)
+					if(opd[oi].isString)
+						Error(a, s->line, "a string is not a valid operand here");
+					else
+						Eval(a, opd[oi].expr, s->line, final, &e[j]);
+				if(c == 'p')
+					EmitSleb(a, e[0]);
+				else
+				{
+					if(final && (!Fits(e[0], 0, 0x3fff) || !Fits(e[1], 0, 3)))
+						Error(a, s->line, "local reference out of range");
+					Emit16(a, (e[0] & 0x3fff) | (e[1] << 14));
+				}
+			}
+			oi = count;
+			break;
 		}
 		if(c == 'i')
 		{ // store_inline: every remaining operand, a string as its bytes, an expression as one byte
@@ -826,25 +885,21 @@ static void EncodeInsn(As_t* a, Stmt_t* s, int fam, int op, Operand_t* opd, int 
 				if(final && !Fits(v, -128, 255))
 					Error(a, s->line, "value %lld does not fit a byte", (long long)v);
 				Emit8(a, v);
-				p += 1;
 				break;
 			case 'h':
 				if(final && !Fits(v, -32768, 65535))
 					Error(a, s->line, "value %lld does not fit 16 bits", (long long)v);
 				Emit16(a, v);
-				p += 2;
 				break;
 			case 'w':
 				if(final && !Fits(v, -2147483648LL, 4294967295LL))
 					Error(a, s->line, "value %lld does not fit 32 bits", (long long)v);
 				Emit32(a, v);
-				p += 4;
 				break;
 			case 'n':
 				if(final && !Fits(v, 0, 65535))
 					Error(a, s->line, "local offset %lld does not fit 16 bits", (long long)v);
 				Emit16(a, v);
-				p += 2;
 				break;
 			case 'c':
 			case 'j':
@@ -854,21 +909,18 @@ static void EncodeInsn(As_t* a, Stmt_t* s, int fam, int op, Operand_t* opd, int 
 				if(final && !Fits(rel, -32768, 32767))
 					Error(a, s->line, "target 0x%llx is out of the 16-bit range from 0x%x", (long long)v, (unsigned)opIP);
 				Emit16(a, rel);
-				p += 2;
 				break;
 			}
 			case 'z':
 				if(final && !Fits(v, 0, 2))
 					Warn(a, s->line, "size code %lld is not 0, 1 or 2", (long long)v); // a warning: emitted as written
 				Emit8(a, v);
-				p += 1;
 				break;
 			case 'q':
 			case 'k':
 				if(final && !Fits(v, 0, 255))
 					Error(a, s->line, "value %lld does not fit a byte", (long long)v);
 				Emit8(a, v);
-				p += 1;
 				break;
 			case 'L':
 				// a local reference: two source operands, the offset (bits 0..13) and the size code (14..15)
@@ -883,28 +935,27 @@ static void EncodeInsn(As_t* a, Stmt_t* s, int fam, int op, Operand_t* opd, int 
 				if(final && (!Fits(v, 0, 0x3fff) || !Fits(v2, 0, 3)))
 					Error(a, s->line, "local reference out of range");
 				Emit16(a, (v & 0x3fff) | (v2 << 14));
-				p += 2;
 				break;
-			case 's':
-				EmitSleb(a, v);
-				p += SlebLen(v);
+			case 's': EmitSleb(a, v); break;
+			case 'u':
+				if(final && !Fits(v, 0, 65535))
+					Error(a, s->line, "value %lld does not fit 16 bits", (long long)v);
+				Emit16(a, v);
 				break;
-			case 'S':
-			{ // relative to the end of the instruction, whose length depends on the operand itself
-				uint32_t len = 1;
-				int64_t rel;
-				int tries;
-				for(tries = 0; tries < 6; tries++)
+			case 'x':
+				// a value with a size code: two source operands, the value and the size code (bits 0..1)
+				if(oi >= count || opd[oi].isString)
 				{
-					rel = v - (int64_t)(p + len);
-					if(SlebLen(rel) == len)
-						break;
-					len = SlebLen(rel);
+					if(final)
+						Error(a, s->line, "the value needs a size code after it");
+					v2 = 0;
 				}
-				EmitSleb(a, rel);
-				p += len;
+				else if(!Eval(a, opd[oi++].expr, s->line, final, &v2))
+					v2 = 0;
+				if(final && !Fits(v2, 0, 3))
+					Error(a, s->line, "size code %lld is not 0 .. 3", (long long)v2);
+				EmitSleb(a, v * 4 + (v2 & 3));
 				break;
-			}
 			default: break;
 		}
 	}
@@ -1132,6 +1183,7 @@ done:
 				FreeExpr(st->opd[k].expr);
 			free(st->opd[k].bytes);
 		}
+		free(st->opd);
 	}
 	free(a.stmts);
 	while(a.symbols)

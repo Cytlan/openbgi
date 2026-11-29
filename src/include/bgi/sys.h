@@ -99,6 +99,7 @@ int FileAcc_Seek(OpenBGI_t* o, int32_t* status, uint32_t handle, uint32_t pos); 
 void FileAcc_CloseAll(OpenBGI_t* o);                                                            // at engine exit
 
 // a pool of the dynamic memory's fixed-size slots (1.535 on; src/core/dynmem.c)
+#define DYN_POOLS 6 // five up to 1.669, six in 1.685
 typedef struct DynPool
 {
 	uint32_t count, bits, maxSize, firstTag; // slots; offset bits per slot; largest block, bytes; first tag

@@ -110,7 +110,11 @@ static void TestDefaults(OpenBGI_t* o)
 	CHECK(Engine_SaveGamesJson(o, gPath) && Engine_LoadGamesJson(o, gPath) == n && !o->engine.moviesPlayer);
 	CHECK(Engine_ProfileCount(o) == GEN_COUNT && strcmp(o->engine.profile->name, "1.58") == 0); // the selection survives a reload
 	CHECK(ProfileNamed(o, "1.64") != NULL && ProfileNamed(o, "1.64")->dynCount == 192 && ProfileNamed(o, "1.64")->heapLimit == 0x1000000);
-	CHECK(Engine_GameAt(o, n - 1, &g) && strcmp(g.product, "HarukaAonoHanayomeni") == 0 && strcmp(g.profile, "1.669") == 0);
+	CHECK(Engine_GameAt(o, n - 2, &g) && strcmp(g.product, "HarukaAonoHanayomeni") == 0 && strcmp(g.profile, "1.669") == 0);
+	CHECK(Engine_GameAt(o, n - 1, &g) && strcmp(g.product, "Subarashikihibi15th") == 0 && strcmp(g.profile, "1.685") == 0);
+	// 1.685: 28-bit offsets, the dynamic blocks from tag 4, a quarter of a gigabyte of local heap
+	CHECK(ProfileNamed(o, "1.685") != NULL && ProfileNamed(o, "1.685")->tagShift == 28 && ProfileNamed(o, "1.685")->dynFirst == 4 &&
+		ProfileNamed(o, "1.685")->heapLimit == 0x10000000);
 }
 
 static void TestProfiles(OpenBGI_t* o)

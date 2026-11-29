@@ -306,6 +306,26 @@ archive. `-b` adds the instruction bytes, `-O` the offsets. `-e any`
 Short forms: `push V` picks the size; `jmp L`, `call L` and `jcc C, L`
 push the target first.
 
+The engines from 1.667 on have instructions that stand for a sequence
+of these. A listing writes their operands in the order of the bytes:
+
+| Operand | Written as |
+|---|---|
+| A local with its size | `offset, size`: `push_local 0x8, 2` |
+| A number with a size | `value, size`: `store_imm 1, 2` |
+| A code target | A label: `jcmp 131, loc_00b4`, `call_rel sub_0120` |
+| The numbers of `push_n` | A list of 1 to 128: `push_n 13, 1280, 960` |
+| The locals of `store_locals`, `push_locals` | A list of 1 to 256 pairs: `push_locals 0x688, 2, 0x690, 2` |
+
+- `add_fp N` makes room for a function's locals and gives it back
+  (`add_fp -N`).
+- `push_raw K, V` is `push_n` with one value of a fixed width: K is
+  0x80 for 1 byte, 0x81 for 2, 0x82 for 4, 0x83 for 8.
+- The table of these instructions:
+  [../dev/versions.md](../dev/versions.md#the-combined-base-instructions).
+- `openbgi bpc -D` writes a function that uses them as an `__asm`
+  block. The source still compiles to the same file.
+
 | Directive | Meaning |
 |---|---|
 | `.engine NAME` | The engine profile |
@@ -316,5 +336,5 @@ push the target first.
 Strings are UTF-8 in the listing and Shift-JIS in the file; `\xNN`
 inserts a byte.
 
-The instruction set per engine version and the 1.667 instructions:
+The instruction set per engine version:
 [../dev/versions.md](../dev/versions.md).

@@ -134,17 +134,17 @@ static void TestProduct(OpenBGI_t* o)
 	 * there, and nothing outside the analysis's tables is touched - a
 	 * build watched for memory errors (SAN=address) sees it otherwise */
 	DetectSet_Init(&s);
-	CHECK(AddListing(o, &s, "ipl._bp", "\tjmp_rel done\ndone:\n\tret\n", GEN_1_667, 1));
+	CHECK(AddListing(o, &s, "ipl._bp", "\tpush_i8 1\n\tjcc 8, done\ndone:\n\tret\n", GEN_1_667, 1));
 	{
 		uint8_t* d = s.progs[0].data;
 		uint32_t i, at = 0;
-		for(i = 0; i + 3 <= s.progs[0].size; i++)
-			if(d[i] == 0x12 && d[i + 1] == 0x00 && d[i + 2] == 0x17)
+		for(i = 0; i + 5 <= s.progs[0].size; i++)
+			if(d[i] == 0x15 && d[i + 1] == 0x08 && d[i + 2] == 0x04 && d[i + 3] == 0x00 && d[i + 4] == 0x17)
 				at = i; // the last one: the code
 		CHECK(at != 0);
 		if(at)
 		{
-			d[at + 1] = 0x3f; // 63 bytes past the instruction's end
+			d[at + 3] = 0x7f; // 0x7f04 bytes on
 			CHECK(!Detect_ProductName(d, s.progs[0].size, found, sizeof found));
 			Detect_Game(o, &s, NULL, "", &r); // (whatever it finds: it comes back)
 		}

@@ -451,7 +451,57 @@ void Vm_Optable92Init(OpenBGI_t* o);
 void Vm_OptableA0Init(OpenBGI_t* o);
 void Vm_OptableB0Init(OpenBGI_t* o);
 void Vm_OptableC0Init(OpenBGI_t* o);
-void Vm_OptableEFInit(OpenBGI_t* o);             // ops_obgi.c: the OpenBGI extensions
+void Vm_OptableObgiInit(OpenBGI_t* o);             // ops_obgi.c: the OpenBGI extensions
+
+// the combined base instructions of 1.667 and 1.685 (ops_super.c), registered in the main table
+int Opcode_AddFp(OpenBGI_t* o, struct Thread* t);
+int Opcode_JmpRel(OpenBGI_t* o, struct Thread* t);
+int Opcode_Jcc_667(OpenBGI_t* o, struct Thread* t);
+int Opcode_Jcmp(OpenBGI_t* o, struct Thread* t);
+int Opcode_JcmpImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_CallRel(OpenBGI_t* o, struct Thread* t);
+int Opcode_CallAbs(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushN(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushLocals(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushLocalAdd(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushLocalIndex(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushLocalShl(OpenBGI_t* o, struct Thread* t);
+int Opcode_MulLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_DivLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_AddImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_MulImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_MuladdImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_DivImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_ShiftImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_CmpImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushIndexAbs(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushIndex(OpenBGI_t* o, struct Thread* t);
+int Opcode_LoadAbs(OpenBGI_t* o, struct Thread* t);
+int Opcode_LoadRel(OpenBGI_t* o, struct Thread* t);
+int Opcode_LoadLocalRel(OpenBGI_t* o, struct Thread* t);
+int Opcode_LoadLocalIndex(OpenBGI_t* o, struct Thread* t);
+int Opcode_PushAtLocalIndex(OpenBGI_t* o, struct Thread* t);
+int Opcode_LoadIndexAbs(OpenBGI_t* o, struct Thread* t);
+int Opcode_LoadIndexLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreLocals(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_SetLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreOp(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreOpImm(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreLocalAdd(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreLocalIndex(OpenBGI_t* o, struct Thread* t);
+int Opcode_SelectLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreAtLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_StoreImmAtLocal(OpenBGI_t* o, struct Thread* t);
+int Opcode_SetAbsAdd(OpenBGI_t* o, struct Thread* t);
+int Opcode_SetLocalAdd(OpenBGI_t* o, struct Thread* t);
+int Opcode_SetAtLocalAdd(OpenBGI_t* o, struct Thread* t);
+int Opcode_SetLocalIndexAbs(OpenBGI_t* o, struct Thread* t);
+int Opcode_SetLocalIndex(OpenBGI_t* o, struct Thread* t);
+int Opcode_Copy(OpenBGI_t* o, struct Thread* t);
+int Opcode_CopyLocal(OpenBGI_t* o, struct Thread* t);
 int Opcode_Sys_Yield(OpenBGI_t* o, Thread_t* t); // "80 5F": end the turn (scheduler code 1); in the original also the base wait class's poll
 
 // user-defined instructions "FF xx" (userop.c)

@@ -46,16 +46,20 @@ static void Display_ClientSize(OpenBGI_t* o, int picW, int picH, int* w, int* h)
 // Install the generation's size table (start-up, once the engine profile is known).
 void Display_InitSizeTable(OpenBGI_t* o)
 {
-	static const int w158[8] = {320, 640, 800, 1024, 0, 0, 0, 0}; // 1.58 .. 1.66: four modes
-	static const int h158[8] = {240, 480, 600, 768, 0, 0, 0, 0};
-	static const int w169[8] = {320, 640, 800, 1024, 1152, 1280, 1600, 0}; // 1.69
-	static const int h169[8] = {240, 480, 600, 768, 864, 960, 1200, 0};
-	static const int w494[8] = {320, 640, 800, 1024, 1024, 1024, 1280, 1920}; // 1.492 .. 1.654
-	static const int h494[8] = {240, 480, 600, 768, 576, 600, 720, 1080};
-	static const int w659[8] = {320, 640, 800, 1024, 1024, 1280, 1280, 1920}; // 1.659 on
-	static const int h659[8] = {240, 480, 600, 768, 576, 960, 720, 1440};
+	static const int w158[DISPLAY_SIZES] = {320, 640, 800, 1024, 0, 0, 0, 0}; // 1.58 .. 1.66: four modes
+	static const int h158[DISPLAY_SIZES] = {240, 480, 600, 768, 0, 0, 0, 0};
+	static const int w169[DISPLAY_SIZES] = {320, 640, 800, 1024, 1152, 1280, 1600, 0}; // 1.69
+	static const int h169[DISPLAY_SIZES] = {240, 480, 600, 768, 864, 960, 1200, 0};
+	static const int w494[DISPLAY_SIZES] = {320, 640, 800, 1024, 1024, 1024, 1280, 1920}; // 1.492 .. 1.654
+	static const int h494[DISPLAY_SIZES] = {240, 480, 600, 768, 576, 600, 720, 1080};
+	static const int w659[DISPLAY_SIZES] = {320, 640, 800, 1024, 1024, 1280, 1280, 1920}; // 1.659 on
+	static const int h659[DISPLAY_SIZES] = {240, 480, 600, 768, 576, 960, 720, 1440};
+	static const int w685[DISPLAY_SIZES] = {320, 640, 800, 1024, 1024, 1280, 1280, 1920, 1920, 2560, 2560, 3840, 3840, 1600, 1366, 960}; // 1.685: sixteen
+	static const int h685[DISPLAY_SIZES] = {240, 480, 600, 768, 576, 960, 720, 1440, 1080, 1920, 1440, 2880, 2160, 900, 768, 540};
 	const int *w = w169, *h = h169;
-	if(o->engine.profile->gen <= GEN_1_66)
+	if(o->engine.profile->gen >= GEN_1_685)
+		w = w685, h = h685;
+	else if(o->engine.profile->gen <= GEN_1_66)
 		w = w158, h = h158;
 	else if(o->engine.profile->gen >= GEN_1_659)
 		w = w659, h = h659;
@@ -65,10 +69,17 @@ void Display_InitSizeTable(OpenBGI_t* o)
 	memcpy(o->display.screenHeights, h, sizeof o->display.screenHeights);
 }
 
+// the number of entries the generation's size table has: four up to 1.66, eight up to 1.669, sixteen in 1.685
+int Display_SizeCount(OpenBGI_t* o)
+{
+	EngineGen_t gen = o->engine.profile->gen;
+	return gen >= GEN_1_685 ? 16 : gen >= GEN_1_492 ? 8 : 4;
+}
+
 // "81 60" (1.492 on): redefine a size entry; 0 ok, 1 bad index, 2 bad size.
 int Display_SetSizeEntry(OpenBGI_t* o, int idx, int w, int h)
 {
-	if((unsigned)idx >= 8)
+	if((unsigned)idx >= (unsigned)Display_SizeCount(o))
 		return 1;
 	if(w <= 0 || h <= 0)
 		return 2;
@@ -138,7 +149,7 @@ void Display_CentredWindowPos(OpenBGI_t* o, int w, int h, int* x, int* y)
  * always 0 on a 4:3 screen. */
 int CanFullscreen(OpenBGI_t* o, int sizeIdx)
 {
-	if(o->display.aspectClass == 0 || sizeIdx >= 7)
+	if(o->display.aspectClass == 0 || sizeIdx + 1 >= (o->engine.profile->gen >= GEN_1_685 ? 16 : 8)) // (four entries: the rest are zero)
 		return 0;
 	// the next entry must be a larger mode (the 1.492+ tables are not sorted)
 	if(o->display.screenWidths[sizeIdx + 1] <= o->display.screenWidths[sizeIdx] || o->display.screenHeights[sizeIdx + 1] <= o->display.screenHeights[sizeIdx])

@@ -109,11 +109,15 @@ enum AsmOperandKind
 	ASM_OPD_COND,     // u8 condition ("15", "3B")
 	ASM_OPD_LOCAL16,  // 1.667+: bits 0..13 the offset below the frame pointer, 14..15 the size code
 	ASM_OPD_SLEB,     // 1.667+: a signed LEB128 immediate
-	ASM_OPD_SLEBREL,  // 1.667+: a signed LEB128 offset from the end of the instruction: a code target ("12")
-	ASM_OPD_REL16     // 1.667+: s16 from the opcode's own offset: a code target ("3B", "15" with cc & 8)
+	ASM_OPD_REL16,    // 1.667+: s16 from the opcode's own offset: a code target ("13", "3B", "15" with cc & 8)
+	ASM_OPD_UIMM16,   // 1.685: u16, an offset added to a pointer ("E9")
+	ASM_OPD_SLEBSZ,   // 1.685: a signed LEB128 whose bits 0..1 are a size code and the rest the value ("0D")
+	ASM_OPD_PUSHES,   // 1.685: the operands of "03": a count byte k and k + 1 signed LEB128 values, or with
+	                  //        k & 0x80 one value of 1, 2, 4 or 8 bytes (k & 3) - none when k & 0x7C
+	ASM_OPD_LOCALS    // 1.685: a count byte n and n + 1 local references as LOCAL16 ("E2", "E3")
 };
 
-#define ASM_MAX_OPERANDS 3 // no instruction has more ("1A" / "1B": a local reference and an immediate)
+#define ASM_MAX_OPERANDS 5 // no instruction has more ("F5")
 
 // one decoded instruction (Asm_Decode)
 typedef struct AsmInsn
@@ -127,7 +131,8 @@ typedef struct AsmInsn
 	int64_t v[ASM_MAX_OPERANDS];     // the operand values as read (sign-extended where signed; BYTES: the count)
 	uint32_t target;                 // the resolved offset of a CODEREL / DATAREL / SLEBREL / REL16 operand
 	int targetKind;                  // 0 none, 1 code, 2 data
-	const uint8_t* bytes;            // ASM_OPD_BYTES: the inline bytes (a pointer into the area)
+	const uint8_t* bytes;            // ASM_OPD_BYTES: the inline bytes (a pointer into the area);
+	                                 // PUSHES, LOCALS: what follows the count byte (Asm_ListValue reads it)
 	int foreign;                     // 1: a family instruction another build defines, not this generation
 } AsmInsn_t;
 
@@ -140,6 +145,10 @@ typedef struct AsmInsn
  * area.  The targets of relative operands are resolved to area offsets
  * but not range checked. */
 int Asm_Decode(const uint8_t* area, uint32_t size, uint32_t off, EngineGen_t gen, AsmInsn_t* out);
+/* Element i of the list of a PUSHES or LOCALS instruction (v[0] is the
+ * count byte): the value pushed, or the local reference as the 16-bit
+ * word.  1 with the element; 0 when the list has no element i. */
+int Asm_ListValue(const AsmInsn_t* in, int i, int64_t* out);
 /* The inline operands of a base opcode, a letter each in code order (""
  * for none); src/asm/as.c lists the letters.  The decoder and the
  * assembler both go by it. */
@@ -155,6 +164,8 @@ uint32_t Asm_InsnLength(const uint8_t* area, uint32_t size, uint32_t off, Engine
  * `n` bytes into `buf` (truncating like snprintf) and returns the length
  * of the full text. */
 size_t Asm_Format(const AsmInsn_t* in, EngineGen_t gen, char* buf, size_t n);
+// the same with `label` (when not NULL) written in the place of a relative target's offset
+size_t Asm_FormatLabel(const AsmInsn_t* in, EngineGen_t gen, const char* label, char* buf, size_t n);
 
 // ---- string literals (strlit.c) ------------------------------------------------------------------
 

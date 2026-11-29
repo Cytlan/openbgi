@@ -1136,7 +1136,7 @@ static int Opcode_Sys_SetDisplayMode(OpenBGI_t* o, Thread_t* t) // 80 60: sizeId
 	uint32_t fullscreen = Thread_Pop(t), pixelMode = Thread_Pop(t), sizeIdx = Thread_Pop(t);
 	if(pixelMode >= 2)
 		ScriptError(o, MSG_BAD_PIXEL_MODE, t);
-	if(sizeIdx >= (o->engine.profile->gen >= GEN_1_492 ? 8u : 4u)) // the size table has eight entries from 1.492 on, four before
+	if(sizeIdx >= (uint32_t)Display_SizeCount(o)) // the size table: four entries, eight from 1.492 on, sixteen in 1.685
 		ScriptError(o, MSG_BAD_SCREEN_SIZE, t);
 	SetDisplayMode(o, (int)sizeIdx, (int)pixelMode, (int)fullscreen);
 	return 0;

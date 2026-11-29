@@ -50,6 +50,18 @@
  * A flag of that build's frame presentation: when set, the frame is
  * presented even without a pending request.  Stored only; the display
  * here has no counterpart. */
+/* a switch of the 64-bit build's picture routines.  The original knows
+ * the keys 0x1220000 and 0x80111600 and answers 1 for them, 0 for any
+ * other; neither has something to switch here. */
+static int Opcode_Gfx1_SetPictureSwitch(OpenBGI_t* o, Thread_t* t) // 91 0A (1.685): key, value → ok
+{
+	uint32_t key;
+	Thread_Pop(t);
+	key = Thread_Pop(t);
+	Thread_Push(t, key == 0x1220000u || key == 0x80111600u);
+	return 0;
+}
+
 static int Opcode_Gfx1_SetPresentAlways(OpenBGI_t* o, Thread_t* t)
 {
 	o->ops.presentAlways = (int)Thread_Pop(t);
@@ -1360,6 +1372,7 @@ void Vm_Optable91Init(OpenBGI_t* o)
 {
 	static const OpEntry_t ops[] = {
 		{0x00, Opcode_Gfx1_SetPresentAlways, GEN_1_653, GEN_LAST},
+		{0x0A, Opcode_Gfx1_SetPictureSwitch, GEN_1_685, GEN_LAST},
 		{0x06, Opcode_Gfx1_SetGlobalOffset, GEN_1_616, GEN_LAST},
 		{0x55, Opcode_Gfx1_SpriteLinkMask, GEN_1_529, GEN_LAST},
 		{0x09, Opcode_Gfx1_SetSizeLimitSelect, GEN_1_653, GEN_LAST},

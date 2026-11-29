@@ -50,18 +50,9 @@ static const uint32_t kStdKeys[STDKEY_COUNT][16] = {
 	{0x09},       // bit 30 Tab
 };
 
-// the dynamic memory's pools (1.535 on): slots, offset bits per slot, largest block, first tag
-static const DynPool_t kDynPools[5] = {
-	{0x10000, 12, 0x1000, 0x10, NULL, NULL},
-	{0x1000, 16, 0x10000, 0x14, NULL, NULL},
-	{0x100, 20, 0x100000, 0x18, NULL, NULL},
-	{0x10, 24, 0x1000000, 0x1c, NULL, NULL},
-	{0x20, 26, 0x4000000, 0x20, NULL, NULL},
-};
-
 // the picture sizes of the size index ("80 61"), the last entry unused
-static const int kScreenWidths[8] = {320, 640, 800, 1024, 1152, 1280, 1600, 0};
-static const int kScreenHeights[8] = {240, 480, 600, 768, 864, 960, 1200, 0};
+static const int kScreenWidths[DISPLAY_SIZES] = {320, 640, 800, 1024, 1152, 1280, 1600, 0};
+static const int kScreenHeights[DISPLAY_SIZES] = {240, 480, 600, 768, 864, 960, 1200, 0};
 
 // the parameters of the text functions ("91 9A"): function 0 on, 0x80000001 0x10000, 0x80000007 on
 static const int32_t kTextFunc[TEXT_FUNC_MAX] = {1, 0, 0x10000, 0, 0, 0, 0, 0, 1, 0, 0, 0};
@@ -75,7 +66,6 @@ static void StartingValues(OpenBGI_t* o)
 	o->util.randSeed = 1;
 	o->util.hashKey = 0x3039;
 	o->enc.kinsokuMode = -1; // not built yet
-	memcpy(o->mem.dynPools, kDynPools, sizeof kDynPools);
 
 	strcpy(o->files.bootArc, "system.arc");
 	strcpy(o->files.bootFile, "ipl._bp");

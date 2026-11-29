@@ -1186,6 +1186,676 @@ static uint32_t Call(OpenBGI_t* o, uint32_t fam, uint32_t op, const uint32_t* ar
 	return Eval(o, &a);
 }
 
+// ---- the combined instructions of 1.667 and 1.685 (src/vm/ops_super.c) ---------
+
+// append a signed LEB128
+static void ASleb(Asm_t* a, int64_t v)
+{
+	for(;;)
+	{
+		uint8_t b = (uint8_t)(v & 0x7f);
+		v >>= 7;
+		if((v == 0 && !(b & 0x40)) || (v == -1 && (b & 0x40)))
+		{
+			A8(a, b);
+			return;
+		}
+		A8(a, b | 0x80);
+	}
+}
+
+// a number with a size code in its low bits
+static void ASized(Asm_t* a, int32_t v, int sz)
+{
+	ASleb(a, (int64_t)v * 4 + sz);
+}
+
+// a local reference: the offset below the frame pointer and the size code
+static void ALocal(Asm_t* a, uint32_t off, int sz)
+{
+	A16(a, off | ((uint32_t)sz << 14));
+}
+
+// a program that begins with room for 0x100 bytes of locals ("12")
+static void Frame(Asm_t* a)
+{
+	a->len = 0;
+	A8(a, 0x12);
+	ASleb(a, 0x100);
+}
+
+// "0E": the number into the local at `off`, as the size says
+static void SetLocal(Asm_t* a, uint32_t off, int32_t v, int sz)
+{
+	A8(a, 0x0e);
+	A16(a, off);
+	ASized(a, v, sz);
+}
+
+// "19": push a local
+static void PushLocal(Asm_t* a, uint32_t off, int sz)
+{
+	A8(a, 0x19);
+	ALocal(a, off, sz);
+}
+
+// "03": push the n numbers
+static void PushN(Asm_t* a, const int32_t* v, int n)
+{
+	int i;
+	A8(a, 0x03);
+	A8(a, (uint32_t)(n - 1));
+	for(i = 0; i < n; i++)
+		ASleb(a, v[i]);
+}
+
+// the address of the local at `off` in a frame of Frame, as the program sees it
+static uint32_t LocalPtr(OpenBGI_t* o, uint32_t off)
+{
+	return DataPtr(o, 0x100 - off);
+}
+
+/* The instructions that stand for a sequence of base instructions.  1.685
+ * has all of them, 1.667 the first ones, and the two differ in what a
+ * division by zero gives.  A failure means a program of Subarashiki Hibi
+ * 15th (1.685), or one of the 1.667 and 1.669 games compiled the new way,
+ * computes something else than under the original. */
+static void TestCombined(OpenBGI_t* o)
+{
+	Asm_t a;
+	static const int32_t three[3] = {7, -300, 100000};
+	static const int32_t two[2] = {40, 2};
+	uint32_t cc;
+	int i;
+	printf("combined instructions\n");
+	CHECK(Engine_SelectProfile(o, "1.685"));
+	Vm_TablesInit(o);
+	// "12" moves the frame pointer, "0E" sets a local, "19" pushes one: the three sizes, signed
+	Frame(&a);
+	SetLocal(&a, 8, 123456, 2);
+	PushLocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == 123456);
+	Frame(&a);
+	SetLocal(&a, 8, 0x1ff80, 2);
+	PushLocal(&a, 8, 1);
+	CHECK(Eval(o, &a) == 0xffffff80u);
+	Frame(&a);
+	SetLocal(&a, 8, 0x1ff80, 2);
+	PushLocal(&a, 8, 0);
+	CHECK(Eval(o, &a) == 0xffffff80u);
+	Frame(&a);
+	SetLocal(&a, 8, -1, 2);
+	SetLocal(&a, 8, 0x12, 0); // a byte: the rest of the local stays
+	PushLocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == 0xffffff12u);
+	// "03": several numbers at once, in the order given; and its one-value forms
+	a.len = 0;
+	PushN(&a, three, 3);
+	Op(&a, 0x21); // 7, -300 - 100000
+	Op(&a, 0x21);
+	CHECK(Eval(o, &a) == (uint32_t)(7 - (-300 - 100000)));
+	a.len = 0;
+	A8(&a, 0x03);
+	A8(&a, 0x80);
+	A8(&a, 0xfe);
+	CHECK(Eval(o, &a) == 0xfffffffeu);
+	a.len = 0;
+	A8(&a, 0x03);
+	A8(&a, 0x81);
+	A16(&a, 0x8001);
+	CHECK(Eval(o, &a) == 0xffff8001u);
+	a.len = 0;
+	A8(&a, 0x03);
+	A8(&a, 0x82);
+	A32(&a, 0x89abcdef);
+	CHECK(Eval(o, &a) == 0x89abcdefu);
+	a.len = 0;
+	A8(&a, 0x03);
+	A8(&a, 0x83);
+	A32(&a, 0x11223344);
+	A32(&a, 0x55667788); // the high half is read over
+	CHECK(Eval(o, &a) == 0x11223344u);
+	a.len = 0;
+	PushI8(&a, 5);
+	A8(&a, 0x03);
+	A8(&a, 0x84); // pushes nothing, has no value
+	CHECK(Eval(o, &a) == 5);
+	// "E2" pops into locals, the top into the first; "E3" pushes locals in their order
+	Frame(&a);
+	PushN(&a, three, 3);
+	A8(&a, 0xe2);
+	A8(&a, 2);
+	ALocal(&a, 4, 2);
+	ALocal(&a, 8, 2);
+	ALocal(&a, 12, 2);
+	A8(&a, 0xe3);
+	A8(&a, 1);
+	ALocal(&a, 4, 2);
+	ALocal(&a, 12, 2);
+	Op(&a, 0x21);
+	CHECK(Eval(o, &a) == 100000 - 7);
+	// "0F" pops into a local
+	Frame(&a);
+	PushI8(&a, 9);
+	A8(&a, 0x0f);
+	ALocal(&a, 8, 2);
+	PushLocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == 9);
+	// the arithmetic with a local or a number in the instruction
+	Frame(&a);
+	SetLocal(&a, 8, 100, 2);
+	A8(&a, 0x1a); // local + n
+	ALocal(&a, 8, 2);
+	ASleb(&a, -30);
+	CHECK(Eval(o, &a) == 70);
+	Frame(&a);
+	SetLocal(&a, 8, 100, 2);
+	PushI8(&a, 5);
+	A8(&a, 0x1b); // local * n + v
+	ALocal(&a, 8, 2);
+	ASleb(&a, 12);
+	CHECK(Eval(o, &a) == 1205);
+	Frame(&a);
+	SetLocal(&a, 8, -64, 2);
+	A8(&a, 0x1c); // local << 3
+	ALocal(&a, 8, 2);
+	A8(&a, 3);
+	CHECK(Eval(o, &a) == (uint32_t)-512);
+	Frame(&a);
+	SetLocal(&a, 8, -64, 2);
+	A8(&a, 0x1c); // local >> 3, the sign kept
+	ALocal(&a, 8, 2);
+	A8(&a, 0xfd);
+	CHECK(Eval(o, &a) == (uint32_t)-8);
+	Frame(&a);
+	SetLocal(&a, 8, 7, 2);
+	PushI8(&a, -6);
+	A8(&a, 0x1d); // local * v
+	ALocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == (uint32_t)-42);
+	Frame(&a);
+	SetLocal(&a, 8, 7, 2);
+	PushI8(&a, -50);
+	A8(&a, 0x1e); // v / local
+	ALocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == (uint32_t)-7);
+	Frame(&a);
+	SetLocal(&a, 8, 0, 2);
+	PushI8(&a, 50);
+	A8(&a, 0x1e);
+	ALocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == 0x80000000u); // 1.685: a zero divisor
+	a.len = 0;
+	PushI8(&a, 50);
+	A8(&a, 0x2c);
+	ASleb(&a, -1000);
+	CHECK(Eval(o, &a) == (uint32_t)-950);
+	a.len = 0;
+	PushI8(&a, 50);
+	A8(&a, 0x2d);
+	ASleb(&a, 1000);
+	CHECK(Eval(o, &a) == 50000);
+	a.len = 0;
+	PushN(&a, two, 2);
+	A8(&a, 0x2e); // top * n + the one below
+	ASleb(&a, 9);
+	CHECK(Eval(o, &a) == 58);
+	a.len = 0;
+	PushI8(&a, -50);
+	A8(&a, 0x2f);
+	ASleb(&a, 7);
+	CHECK(Eval(o, &a) == (uint32_t)-7);
+	a.len = 0;
+	PushI8(&a, -50);
+	A8(&a, 0x2f);
+	ASleb(&a, 0);
+	CHECK(Eval(o, &a) == 0x80000000u);
+	a.len = 0;
+	PushN(&a, two, 2);
+	Op(&a, 0x23);
+	CHECK(Eval(o, &a) == 20);
+	a.len = 0;
+	PushI8(&a, 40);
+	PushI8(&a, 0);
+	Op(&a, 0x23); // the base division gives the same in 1.685
+	CHECK(Eval(o, &a) == 0x80000000u);
+	a.len = 0;
+	PushI8(&a, 40);
+	PushI8(&a, 0);
+	Op(&a, 0x24);
+	CHECK(Eval(o, &a) == 0x80000000u);
+	a.len = 0;
+	PushI8(&a, -64);
+	A8(&a, 0x3c);
+	A8(&a, 0xfc); // >> 4
+	CHECK(Eval(o, &a) == (uint32_t)-4);
+	a.len = 0;
+	PushI8(&a, 3);
+	A8(&a, 0x3c);
+	A8(&a, 4);
+	CHECK(Eval(o, &a) == 48);
+	// "36": every comparison of 5 with 9, and of 5 with 5
+	{
+		static const uint32_t with9[11] = {0, 1, 1, 1, 0, 0, 5 & 9, 5 | 9, 1, 1, 0};
+		static const uint32_t with5[11] = {1, 0, 0, 1, 1, 0, 5, 5, 1, 1, 0};
+		for(cc = 0; cc < 11; cc++)
+		{
+			a.len = 0;
+			PushI8(&a, 5);
+			A8(&a, 0x36);
+			A8(&a, cc);
+			ASleb(&a, 9);
+			CHECK(Eval(o, &a) == with9[cc]);
+			a.len = 0;
+			PushI8(&a, 5);
+			A8(&a, 0x36);
+			A8(&a, cc);
+			ASleb(&a, 5);
+			CHECK(Eval(o, &a) == with5[cc]);
+		}
+	}
+	/* the jumps.  Each program pushes 1 when the jump is taken and 2 when
+	 * not: "3B" and "37" jump when the comparison does NOT hold, and with
+	 * bit 7 of the condition when it does; "15" with bit 3 has its target
+	 * in the instruction; "13" always jumps. */
+	for(i = 0; i < 8; i++)
+	{
+		int imm = i & 1, held = (i & 2) != 0, bit7 = (i & 4) != 0;
+		uint32_t at;
+		a.len = 0;
+		PushI8(&a, 5);
+		if(!imm)
+			PushI8(&a, held ? 9 : 2);
+		at = a.len;
+		A8(&a, imm ? 0x37 : 0x3b);
+		A8(&a, 2 | (bit7 ? 0x80 : 0)); // 5 < b
+		A16(&a, imm ? 10 : 9);         // over the not-taken part
+		if(imm)
+			ASleb(&a, held ? 9 : 2);
+		PushI8(&a, 2);
+		A8(&a, 0x13);
+		A16(&a, 5);
+		CHECK(a.len == at + (uint32_t)(imm ? 10 : 9));
+		PushI8(&a, 1);
+		CHECK(Eval(o, &a) == (uint32_t)(held == bit7 ? 1 : 2));
+	}
+	for(i = 0; i < 2; i++)
+	{
+		a.len = 0;
+		PushI8(&a, i);
+		A8(&a, 0x15);
+		A8(&a, 8 | 1); // jump when the value is 0
+		A16(&a, 9);
+		PushI8(&a, 2);
+		A8(&a, 0x13);
+		A16(&a, 5);
+		PushI8(&a, 1);
+		CHECK(Eval(o, &a) == (uint32_t)(i == 0 ? 1 : 2));
+	}
+	a.len = 0;
+	PushI8(&a, 1);
+	PushI8(&a, 0);
+	A8(&a, 0x15);
+	A8(&a, 1); // without bit 3 the target comes from the stack, as ever: 1 is not 0, so not taken, and both are popped
+	PushI8(&a, 7);
+	CHECK(Eval(o, &a) == 7);
+	a.len = 0;
+	A8(&a, 0x13);
+	A16(&a, 0x7000); // out of the code area
+	CHECK(Raises(o, &a));
+	// "EE" calls a function by its distance; the function returns behind the instruction
+	Frame(&a);      // 0
+	A8(&a, 0xee);   // 3: call the function at 9
+	A16(&a, 6);
+	A8(&a, 0x13);   // 6: over the function, to 12
+	A16(&a, 6);
+	PushI8(&a, 77); // 9: the function
+	A8(&a, 0x17);
+	CHECK(a.len == 12);
+	CHECK(Eval(o, &a) == 77);
+	Frame(&a);
+	A8(&a, 0xee);
+	A16(&a, (uint32_t)-3 & 0xffff); // to offset 0: the error of every call
+	CHECK(Raises(o, &a));
+	// the memory instructions.  Locals: 0x20 a pointer, 0x30 .. an array of four 32-bit elements, 0x40 an index
+	Frame(&a);
+	SetLocal(&a, 0x30, 1111, 2);
+	A8(&a, 0x18); // the variable at an address: the local's own, 32 bits
+	A32(&a, LocalPtr(o, 0x30) | 0x80000000u);
+	CHECK(Eval(o, &a) == 1111);
+	Frame(&a);
+	SetLocal(&a, 0x30, 0x7fff8001, 2);
+	A8(&a, 0x18);
+	A32(&a, LocalPtr(o, 0x30) | 0x40000000u); // 16 bits, signed
+	CHECK(Eval(o, &a) == 0xffff8001u);
+	Frame(&a);
+	SetLocal(&a, 0x2c, 2222, 2); // the element after the one at 0x30
+	PushI32(&a, LocalPtr(o, 0x30));
+	A8(&a, 0x1f); // the element at pointer + 4
+	ASized(&a, 4, 2);
+	CHECK(Eval(o, &a) == 2222);
+	Frame(&a);
+	PushI32(&a, LocalPtr(o, 0x30));
+	A8(&a, 0x0d); // a number through a pointer
+	ASized(&a, -77, 2);
+	PushLocal(&a, 0x30, 2);
+	CHECK(Eval(o, &a) == (uint32_t)-77);
+	Frame(&a);
+	PushI32(&a, LocalPtr(o, 0x30));
+	PushN(&a, two, 2);
+	A8(&a, 0x3e); // *p = 40 - 2, 32 bits
+	A8(&a, 0x80 | 1);
+	PushLocal(&a, 0x30, 2);
+	CHECK(Eval(o, &a) == 38);
+	Frame(&a);
+	PushI32(&a, LocalPtr(o, 0x30));
+	PushN(&a, two, 2);
+	A8(&a, 0x3e); // *p = 40 > 2, as a comparison
+	A8(&a, 0x80 | 0x20 | 5);
+	PushLocal(&a, 0x30, 2);
+	CHECK(Eval(o, &a) == 1);
+	Frame(&a);
+	PushI32(&a, LocalPtr(o, 0x30));
+	PushI8(&a, 40);
+	A8(&a, 0x3f); // *p = 40 % 7
+	A8(&a, 0x80 | 4);
+	ASleb(&a, 7);
+	PushLocal(&a, 0x30, 2);
+	CHECK(Eval(o, &a) == 5);
+	Frame(&a);
+	PushI32(&a, LocalPtr(o, 0x30));
+	PushI8(&a, 40);
+	A8(&a, 0x3f); // an operation there is none of
+	A8(&a, 0x80 | 11);
+	ASleb(&a, 7);
+	PushLocal(&a, 0x30, 2);
+	CHECK(Eval(o, &a) == 0x80000000u);
+	Frame(&a);
+	SetLocal(&a, 0x20, (int32_t)LocalPtr(o, 0x30), 2);
+	SetLocal(&a, 0x2c, 3333, 2);
+	A8(&a, 0xe4); // a member of what the local points at
+	ALocal(&a, 0x20, 2);
+	ASized(&a, 4, 2);
+	CHECK(Eval(o, &a) == 3333);
+	Frame(&a);
+	SetLocal(&a, 0x40, 2, 2);
+	SetLocal(&a, 0x28, 4444, 2);
+	PushI32(&a, LocalPtr(o, 0x30));
+	A8(&a, 0xe5); // base[local]
+	ALocal(&a, 0x40, 2);
+	ASized(&a, 4, 2);
+	CHECK(Eval(o, &a) == 4444);
+	Frame(&a);
+	SetLocal(&a, 0x40, 2, 2);
+	PushI32(&a, LocalPtr(o, 0x30));
+	A8(&a, 0xe6); // *p = local + n
+	ALocal(&a, 0x40, 2);
+	ASized(&a, 40, 2);
+	PushI32(&a, LocalPtr(o, 0x30));
+	PushI8(&a, 100);
+	A8(&a, 0xe7); // *p = local * n + v, 16 bits: only the low half changes
+	ALocal(&a, 0x40, 2);
+	ASized(&a, 1000, 1);
+	PushLocal(&a, 0x30, 2);
+	CHECK(Eval(o, &a) == 2100);
+	for(i = 0; i < 2; i++)
+	{
+		Frame(&a);
+		PushI8(&a, i);
+		PushN(&a, two, 2);
+		A8(&a, 0xe8); // local = c ? 40 : 2
+		ALocal(&a, 0x30, 2);
+		PushLocal(&a, 0x30, 2);
+		CHECK(Eval(o, &a) == (uint32_t)(i ? 40 : 2));
+	}
+	Frame(&a);
+	SetLocal(&a, 0x20, (int32_t)LocalPtr(o, 0x30), 2);
+	PushI16(&a, 5555);
+	A8(&a, 0xe9); // the member at offset 4 = v
+	ALocal(&a, 0x20, 2);
+	A16(&a, 4);
+	A8(&a, 0xea); // the member at offset 8 = a number
+	ALocal(&a, 0x20, 2);
+	A16(&a, 8);
+	ASleb(&a, 6666);
+	A8(&a, 0xe3);
+	A8(&a, 1);
+	ALocal(&a, 0x2c, 2);
+	ALocal(&a, 0x28, 2);
+	Op(&a, 0x20);
+	CHECK(Eval(o, &a) == 5555 + 6666);
+	// "F0" .. "F5": a variable from a local
+	Frame(&a);
+	SetLocal(&a, 0x40, 1000, 2);
+	A8(&a, 0xf0); // the variable at the address = local + n
+	A32(&a, LocalPtr(o, 0x30));
+	ALocal(&a, 0x40, 2);
+	ASleb(&a, 5);
+	A8(&a, 0xf1); // a local = local + n
+	A16(&a, 0x34);
+	ALocal(&a, 0x40, 2);
+	ASleb(&a, -1);
+	A8(&a, 0xe3);
+	A8(&a, 1);
+	ALocal(&a, 0x30, 2);
+	ALocal(&a, 0x34, 2);
+	Op(&a, 0x21);
+	CHECK(Eval(o, &a) == 1005 - 999);
+	Frame(&a);
+	SetLocal(&a, 0x20, (int32_t)LocalPtr(o, 0x30), 2);
+	SetLocal(&a, 0x40, 1000, 2);
+	A8(&a, 0xf2); // the member at offset 4 of what a local points at = local + n
+	A16(&a, 0x20);
+	A16(&a, 4);
+	ALocal(&a, 0x40, 2);
+	ASleb(&a, 7);
+	PushLocal(&a, 0x2c, 2);
+	CHECK(Eval(o, &a) == 1007);
+	Frame(&a);
+	SetLocal(&a, 0x40, 3, 2);
+	SetLocal(&a, 0x44, 500, 2);
+	A8(&a, 0xf4); // a local = base + local * n
+	A16(&a, 0x30);
+	A32(&a, 100000);
+	ALocal(&a, 0x40, 2);
+	A16(&a, 12);
+	A8(&a, 0xf5); // a local = another + n + local * m
+	A16(&a, 0x34);
+	A16(&a, 0x44);
+	A16(&a, (uint32_t)-2 & 0xffff);
+	ALocal(&a, 0x40, 2);
+	A16(&a, 10);
+	A8(&a, 0xe3);
+	A8(&a, 1);
+	ALocal(&a, 0x30, 2);
+	ALocal(&a, 0x34, 2);
+	Op(&a, 0x21);
+	CHECK(Eval(o, &a) == 100036 - 528);
+	// "F7" .. "FB": pushes and loads by an index
+	Frame(&a);
+	SetLocal(&a, 0x20, (int32_t)LocalPtr(o, 0x30), 2);
+	SetLocal(&a, 0x2c, 6, 2);
+	PushI8(&a, 100);
+	A8(&a, 0xf7); // (the member at offset 4) * n + v
+	ALocal(&a, 0x20, 2);
+	A16(&a, 4);
+	A16(&a, 7);
+	CHECK(Eval(o, &a) == 142);
+	Frame(&a);
+	SetLocal(&a, 0x40, 3, 2);
+	SetLocal(&a, 0x44, 500, 2);
+	A8(&a, 0xf8); // base + local * n
+	A32(&a, 100000);
+	A16(&a, 0x40);
+	A16(&a, 12);
+	A8(&a, 0xf9); // another local + n + local * m
+	A16(&a, 0x44);
+	A16(&a, 2);
+	A16(&a, 0x40);
+	A16(&a, 10);
+	Op(&a, 0x21);
+	CHECK(Eval(o, &a) == 100036 - 532);
+	Frame(&a);
+	SetLocal(&a, 0x40, 2, 2);
+	SetLocal(&a, 0x28, 7777, 2);
+	A8(&a, 0xfa); // the array at an address, indexed by a local
+	A32(&a, LocalPtr(o, 0x30));
+	ALocal(&a, 0x40, 2);
+	A16(&a, 4);
+	A8(&a, 0xfb); // the array among the locals, the same
+	A16(&a, 0x30);
+	ALocal(&a, 0x40, 2);
+	A16(&a, 4);
+	Op(&a, 0x20);
+	CHECK(Eval(o, &a) == 2 * 7777);
+	// "EC" and "ED" copy bytes
+	Frame(&a);
+	SetLocal(&a, 0x30, 0x11223344, 2);
+	SetLocal(&a, 0x2c, 0x55667788, 2);
+	PushI32(&a, LocalPtr(o, 0x50));
+	PushI32(&a, LocalPtr(o, 0x30));
+	A8(&a, 0xec); // to, from: 8 bytes
+	ASleb(&a, 8);
+	PushI32(&a, LocalPtr(o, 0x60));
+	A8(&a, 0xed); // to, from the locals at an offset: 4 bytes
+	A16(&a, 0x4c);
+	ASleb(&a, 4);
+	A8(&a, 0xe3);
+	A8(&a, 1);
+	ALocal(&a, 0x50, 2);
+	ALocal(&a, 0x60, 2);
+	Op(&a, 0x21);
+	CHECK(Eval(o, &a) == 0x11223344u - 0x55667788u);
+	Frame(&a);
+	PushI32(&a, LocalPtr(o, 0x50));
+	PushI32(&a, LocalPtr(o, 0x30));
+	A8(&a, 0xec);
+	ASleb(&a, -1);
+	CHECK(Raises(o, &a));
+	// "EF" calls through a variable that holds the function's address; one that holds 0 is the error of every call
+	Frame(&a);                 // 0
+	SetLocal(&a, 0x30, 16, 2); // 3
+	A8(&a, 0xef);              // 8: call what the local holds
+	A32(&a, LocalPtr(o, 0x30) | 0x80000000u);
+	A8(&a, 0x13); // 13: over the function, to 19
+	A16(&a, 6);
+	CHECK(a.len == 16);
+	PushI8(&a, 55); // 16: the function
+	A8(&a, 0x17);
+	CHECK(Eval(o, &a) == 55);
+	Frame(&a);
+	SetLocal(&a, 0x30, 0, 2);
+	A8(&a, 0xef);
+	A32(&a, LocalPtr(o, 0x30) | 0x80000000u);
+	CHECK(Raises(o, &a));
+	// "77" and "91 0A", the two the game's programs use besides
+	a.len = 0;
+	PushI8(&a, 3);
+	Op(&a, 0x77);
+	CHECK(Eval(o, &a) == 0);
+	{
+		uint32_t args[2] = {0x1220000, 1};
+		CHECK(Call(o, 0x91, 0x0a, args, 2) == 1);
+		args[0] = 0x80110000u;
+		CHECK(Call(o, 0x91, 0x0a, args, 2) == 0);
+	}
+	/* the memory of 1.685: 28 bits of offset, six pools of dynamic blocks
+	 * over the tags 4 .. 15 - a block of 4 KB from the first, one of 5 KB
+	 * from the second, one of 100 MB from the last - and a block's bytes
+	 * read back through its pointer, a freed one is an error */
+	{
+		uint32_t args[3], small, mid, big;
+		args[0] = 0x1000;
+		small = Call(o, 0x80, 0x20, args, 1);
+		args[0] = 0x1400;
+		mid = Call(o, 0x80, 0x20, args, 1);
+		args[0] = 100u << 20;
+		big = Call(o, 0x80, 0x20, args, 1);
+		CHECK(small >> 28 == 4 && (small & 0xfff) == 0 && mid >> 28 == 5 && (mid & 0xffff) == 0 && big >> 28 == 12 && (big & 0xfffffff) == 0);
+		args[0] = 0x1000;
+		CHECK(Call(o, 0x80, 0x20, args, 1) == small + 0x1000); // the next slot of the pool
+		a.len = 0;
+		PushI32(&a, big + (99u << 20));
+		A8(&a, 0x0d);
+		ASized(&a, 4242, 2);
+		PushI32(&a, big + (99u << 20) - 8);
+		A8(&a, 0x1f);
+		ASized(&a, 8, 2);
+		CHECK(Eval(o, &a) == 4242);
+		a.len = 0;
+		PushI32(&a, small + 4); // not the start of a block
+		A8(&a, 0x80);
+		A8(&a, 0x21);
+		CHECK(Raises(o, &a));
+		args[0] = small;
+		CHECK(Call(o, 0x80, 0x21, args, 1) == 1);
+		a.len = 0;
+		PushI32(&a, small); // freed already
+		A8(&a, 0x80);
+		A8(&a, 0x21);
+		CHECK(Raises(o, &a));
+		args[0] = small + 0x1000;
+		CHECK(Call(o, 0x80, 0x21, args, 1) == 1);
+		args[0] = mid;
+		CHECK(Call(o, 0x80, 0x21, args, 1) == 1);
+		args[0] = big;
+		CHECK(Call(o, 0x80, 0x21, args, 1) == 1);
+		a.len = 0;
+		PushI32(&a, big);
+		A8(&a, 0x1f);
+		ASized(&a, 0, 2);
+		CHECK(Raises(o, &a));
+		a.len = 0;
+		PushI32(&a, 0x40000000u); // the local heap is tag 3; tag 4 with nothing allocated is no memory
+		A8(&a, 0x1f);
+		ASized(&a, 0, 2);
+		CHECK(Raises(o, &a));
+	}
+	// the picture sizes of 1.685: sixteen, the fourteenth 1600 x 900; a script may set each
+	Display_InitSizeTable(o);
+	CHECK(Display_SizeCount(o) == 16 && o->display.screenWidths[13] == 1600 && o->display.screenHeights[13] == 900);
+	CHECK(o->display.screenWidths[15] == 960 && o->display.screenHeights[12] == 2160);
+	CHECK(Display_SetSizeEntry(o, 13, 1280, 960) == 0 && Display_SetSizeEntry(o, 16, 1280, 960) == 1 && Display_SetSizeEntry(o, 3, 0, 5) == 2);
+	CHECK(o->display.screenWidths[13] == 1280);
+	// 1.667 has the first of them, and its own answer to a zero divisor; the instructions of 1.685 are undefined there
+	CHECK(Engine_SelectProfile(o, "1.667"));
+	Vm_TablesInit(o);
+	a.len = 0;
+	PushI8(&a, -50);
+	A8(&a, 0x2f);
+	ASleb(&a, 0);
+	CHECK(Eval(o, &a) == 0xffffffffu);
+	a.len = 0;
+	A8(&a, 0x12);
+	ASleb(&a, 0x100);
+	PushI8(&a, 9);
+	A8(&a, 0x0f);
+	ALocal(&a, 8, 2);
+	A8(&a, 0x1a);
+	ALocal(&a, 8, 2);
+	ASleb(&a, 1);
+	CHECK(Eval(o, &a) == 10);
+	a.len = 0;
+	PushN(&a, two, 2);
+	Ret(&a);
+	CHECK(Run(o, &a) == -1); // "03" is no instruction of 1.667
+	CHECK(o->vm.optablemain[0xee] == NULL && o->vm.optablemain[0x13] == NULL && o->vm.optablemain[OBGI_BYTE] != NULL);
+	Display_InitSizeTable(o);
+	CHECK(Display_SizeCount(o) == 8 && Display_SetSizeEntry(o, 8, 1280, 960) == 1);
+	{ // its dynamic blocks are those of every build since 1.535: tags from 0x10, 26 bits of offset
+		uint32_t args[1], blk;
+		args[0] = 0x1000;
+		blk = Call(o, 0x80, 0x20, args, 1);
+		CHECK(blk >> 26 == 0x10 && (blk & 0xfff) == 0);
+		args[0] = blk;
+		CHECK(Call(o, 0x80, 0x21, args, 1) == 1);
+	}
+	CHECK(Engine_SelectProfile(o, "1.69/444"));
+	Vm_TablesInit(o);
+	Display_InitSizeTable(o);
+	CHECK(o->vm.optablemain[0x12] == NULL && o->vm.optablemain[0x0f] == NULL && Display_SizeCount(o) == 4 + 4 * 0);
+}
+
 // the contents of a file as a string (at most 63 bytes); "" when it cannot be read
 static const char* Slurp(const char* path)
 {
@@ -1779,6 +2449,7 @@ int main(void)
 	TestNullPointers(o);
 	TestExtensions(o);
 	TestLaterBuilds(o);
+	TestCombined(o);
 	TestBorrower(o);
 	TestFiles(o);
 	TestLauncher(o);

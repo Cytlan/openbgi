@@ -143,7 +143,8 @@ struct OpenBGI
 		uint8_t* dynBlocks[VM_DYN_SLOTS_MAX]; // one block per tag from dynFirst (48 slots in 1.69)
 		uint32_t dynSizes[VM_DYN_SLOTS_MAX];  // .. and the bytes each has
 		int dynReady;                         // DynMem_Init has run
-		DynPool_t dynPools[5];
+		DynPool_t dynPools[DYN_POOLS]; // the pools of the profile's layout (dynmem.c)
+		int dynPoolShift;              // .. and the tagShift they were set up for (0: not yet)
 	} mem;
 
 	// paths, the file layer, archives, loading and saving (src/fs/, src/sys/fileacc.c)
@@ -312,7 +313,7 @@ struct OpenBGI
 		VmHandler_t optable81[256];   // "81 xx", 1.69 build 472 on (ops_sys81.c)
 		VmHandler_t optableD0[256];   // "D0 xx", 1.535 on
 		VmHandler_t optableE0[256];   // "E0 xx", 1.588 on
-		VmHandler_t optableEF[256];   // "C8 xx", the OpenBGI extensions (ops_obgi.c): every generation
+		VmHandler_t optableObgi[256];   // "C8 xx", the OpenBGI extensions (ops_obgi.c): every generation
 		VmHandler_t optablemain[256]; // the base instructions and the family dispatchers
 		// src/vm/ops_sys.c
 		VmHandler_t optable80[256]; // system control
@@ -436,8 +437,8 @@ struct OpenBGI
 		int sizeIndex;       // the picture size: an index into the size table
 		int pixelMode;       // 0 = 16-bit, 1 = 32-bit pixels
 		int displayEnabled;  // "90 01": nothing is presented while 0
-		int screenWidths[8]; // the picture sizes by size index (Display_InitSizeTable, "81 60")
-		int screenHeights[8];
+		int screenWidths[DISPLAY_SIZES]; // the picture sizes by size index (Display_InitSizeTable, "81 60")
+		int screenHeights[DISPLAY_SIZES];
 		int frameW, frameH;           // what the window manager adds around the client area, pixels
 		int screenW, screenH;         // the screen size (halved for two monitors side by side)
 		int aspectClass;              // 0 4:3 and others, 1 5:4, 2 16:10, 3 5:3, 4 1024x600, 5 16:9

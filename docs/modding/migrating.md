@@ -30,3 +30,21 @@ A listing or a source that writes the family by number (`0xef`, a
 OpenBGI's launcher needs nothing. A changed launcher
 ([launcher.md](launcher.md)) needs nothing either: its sources are
 compiled again at the first start of 1.1.
+
+## Listings of 1.667 and 1.669 programs
+
+`openbgi asm` of 1.0 read two instructions of these engines wrongly.
+1.1 reads them as the engine does.
+
+| Instruction | 1.0 | 1.1 |
+|---|---|---|
+| `12` | `jmp_rel LABEL`, a jump | `add_fp N`: the frame pointer moves by N |
+| `1F` | `load_rel N` | `load_rel VALUE, SIZE`: N is VALUE * 4 + SIZE |
+
+- A listing made by 1.0 that contains `jmp_rel` or `load_rel` does not
+  assemble to the same program in 1.1. Disassemble the program again
+  with 1.1.
+- 1.0 stopped following a function at its `12`. Code behind it was
+  listed as data. 1.1 lists it as code.
+- The games of these engines that ran in 1.0 use neither instruction
+  in the programs they run. They play as before.

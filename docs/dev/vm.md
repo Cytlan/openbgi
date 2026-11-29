@@ -119,16 +119,30 @@ instruction with a count of 0 touches nothing and raises none. Other
 instructions take 0 for "none" in many places and are not checked; no
 range is checked within an area.
 
-| Area | 1.58 .. 1.66 | 1.69 builds 444, 451 | 1.69 build 472 on |
-|---|---|---|---|
-| Global memory | `A` | `A` | `A` |
-| Code area of the thread | `0x11000000 + A` | `0x10000000 + A` | `0x04000000 + A` |
-| Data area | `0x10000000 + A` | `0x12000000 + A` | `0x08000000 + A` |
-| Local heap | `0x12000000 + A` | `0x14000000 + A` | `0x0c000000 + A` |
-| Dynamic global block n | `((0x40 + n) << 24) + A` | `((0x10 + n) << 25) + A` | `((0x10 + n) << 26) + A` |
+| Area | 1.58 .. 1.66 | 1.69 builds 444, 451 | 1.69 build 472 .. 1.669 | 1.685 |
+|---|---|---|---|---|
+| Global memory | `A` | `A` | `A` | `A` |
+| Code area of the thread | `0x11000000 + A` | `0x10000000 + A` | `0x04000000 + A` | `0x10000000 + A` |
+| Data area | `0x10000000 + A` | `0x12000000 + A` | `0x08000000 + A` | `0x20000000 + A` |
+| Local heap | `0x12000000 + A` | `0x14000000 + A` | `0x0c000000 + A` | `0x30000000 + A` |
+| Dynamic global block n | `((0x40 + n) << 24) + A` | `((0x10 + n) << 25) + A` | `((0x10 + n) << 26) + A` | Pools |
 
 From 1.535 the dynamic blocks come from pools by size and are not
-numbered.
+numbered. A pool has slots of one size; a pointer holds the pool's
+tag, the slot number and the offset in the slot.
+
+| Blocks up to | Slots, 1.535 .. 1.669 | Tags | Slots, 1.685 | Tags |
+|---|---|---|---|---|
+| 4 KB | 65536 | 0x10 .. 0x13 | 65536 | 4 |
+| 64 KB | 4096 | 0x14 .. 0x17 | 4096 | 5 |
+| 1 MB | 256 | 0x18 .. 0x1B | 256 | 6 |
+| 16 MB | 16 | 0x1C .. 0x1F | 16 | 7 |
+| 64 MB | 32 | 0x20 .. 0x3F | 16 | 8 .. 11 |
+| 256 MB | - | - | 4 | 12 .. 15 |
+
+1.685 reads an address of the form `0x0FFFxnnn` in the global memory
+as an entry of a table of its own. OpenBGI does not: no program at
+hand uses one.
 
 ## Followed values
 

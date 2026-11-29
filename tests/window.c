@@ -226,7 +226,7 @@ static void WSetIcon(void* user, const OpenBGI_Icon_t* icons, int count)
 
 static const OpenBGI_Window_t kWindow = {sizeof(OpenBGI_Window_t), WCreate, WDestroy, WShow, WSetTitle, WMove, WGetRect, WMinimized, WMinimize, WScreenSize, WFrame,
 	WSetMode, WRestoreMode, WSetFullscreen, WSetWindowed, WSetPicture, WCursorShape, WCursorShow, WImeStatus, WDragAccept, WSetResizable, WSetScaling, WSetIcon,
-	NULL, NULL, NULL, NULL};
+	NULL, NULL, NULL, NULL, NULL};
 
 // ---- a host's window that is fitted to its screen ---------------------------------------------
 
@@ -314,7 +314,7 @@ static const char* FFilterName(void* user, int n)
 
 static const OpenBGI_Window_t kFit = {sizeof(OpenBGI_Window_t), FCreate, WDestroy, WShow, WSetTitle, FMove, FGetRect, WMinimized, WMinimize, WScreenSize, WFrame,
 	WSetMode, WRestoreMode, WSetFullscreen, FSetWindowed, WSetPicture, WCursorShape, WCursorShow, WImeStatus, WDragAccept, FSetResizable, FSetScaling, WSetIcon,
-	FDpi, FWorkArea, FSetAspect, FFilterName};
+	FDpi, FWorkArea, FSetAspect, FFilterName, NULL};
 
 static int DOpen(void* user, int w, int h, const char* title)
 {

@@ -21,6 +21,7 @@
  * lists (OpEntry_t) for the selected engine profile, so the one binary
  * runs the scripts of several versions.
  */
+#include "bgi/asm.h" // Asm_FamilyName
 #include "bgi/vm.h"
 #include "bgi/sys.h"
 #include "bgi/error.h"
@@ -398,6 +399,27 @@ static int Opcode_Mod(OpenBGI_t* o, Thread_t* t) // 24: a, b → a % b
 	uint8_t ma = Thread_TopMark(t);
 	int32_t a = (int32_t)Thread_Pop(t);
 	Thread_PushMarked(t, b == 0 ? 0xffffffffu : (uint32_t)(a % b), ma | mb);
+	return 0;
+}
+
+// 1.685: a zero divisor gives 0x80000000 (and INT_MIN / -1, which faults in the original, INT_MIN)
+static int Opcode_Div_685(OpenBGI_t* o, Thread_t* t) // 23: a, b → a / b
+{
+	uint8_t mb = Thread_TopMark(t);
+	int32_t b = (int32_t)Thread_Pop(t);
+	uint8_t ma = Thread_TopMark(t);
+	int32_t a = (int32_t)Thread_Pop(t);
+	Thread_PushMarked(t, b == 0 ? 0x80000000u : b == -1 ? 0u - (uint32_t)a : (uint32_t)(a / b), ma | mb);
+	return 0;
+}
+
+static int Opcode_Mod_685(OpenBGI_t* o, Thread_t* t) // 24: a, b → a % b
+{
+	uint8_t mb = Thread_TopMark(t);
+	int32_t b = (int32_t)Thread_Pop(t);
+	uint8_t ma = Thread_TopMark(t);
+	int32_t a = (int32_t)Thread_Pop(t);
+	Thread_PushMarked(t, b == 0 ? 0x80000000u : b == -1 ? 0u : (uint32_t)(a % b), ma | mb);
 	return 0;
 }
 
@@ -1181,6 +1203,16 @@ static int Opcode_DebugDump(OpenBGI_t* o, Thread_t* t) // 7B: title, mem, size �
 	return 0;
 }
 
+/* one of the eighteen counters the 64-bit build keeps for its debugging
+ * window (the game's dbgmngr._bp shows them): -1 for a number above 17.
+ * OpenBGI keeps no such counters; they read 0. */
+static int Opcode_DebugCounter(OpenBGI_t* o, Thread_t* t) // 77: n → v
+{
+	uint32_t n = Thread_Pop(t);
+	Thread_Push(t, n <= 17 ? 0u : 0xffffffffu);
+	return 0;
+}
+
 /* render a hex dump of `len` bytes at `data` into the managed bitmap `bmp`
  * at (x, y) with the given font size and colour (Vm_DebugText) */
 static int Opcode_DebugText(OpenBGI_t* o, Thread_t* t) // 7D: bmp, x, y, data, len, fontSize, colour →
@@ -1250,7 +1282,7 @@ int Opcode_NotImplemented(OpenBGI_t* o, Thread_t* t)
 	uint32_t ip = Thread_CurOpIP(t);
 	uint8_t op = t->code[ip];
 	char msg[0x100];
-	if(op >= 0x7f && op != 0xff)
+	if(op >= 0x7f && op != 0xff && Asm_FamilyName(op))
 		sprintf(msg, "Opcode $%02X%02X of engine version %s is not implemented yet", op, t->code[ip + 1], o->engine.profile->name);
 	else
 		sprintf(msg, "Opcode $%02X of engine version %s is not implemented yet", op, o->engine.profile->name);
@@ -1269,7 +1301,7 @@ void Vm_ListMissing(OpenBGI_t* o, FILE* out)
 	} fams[] = {{"main", o->vm.optablemain}, {"7F", o->vm.optable7F}, {"80", o->vm.optable80}, {"81", o->vm.optable81},
 		{"90", o->vm.optable90}, {"91", o->vm.optable91}, {"92", o->vm.optable92}, {"A0", o->vm.optableA0},
 		{"B0", o->vm.optableB0}, {"C0", o->vm.optableC0}, {"D0", o->vm.optableD0}, {"E0", o->vm.optableE0},
-		{"C8", o->vm.optableEF}};
+		{"C8", o->vm.optableObgi}};
 	size_t f;
 	int total = 0;
 	for(f = 0; f < BGI_COUNTOF(fams); f++)
@@ -1306,7 +1338,7 @@ void Vm_TablesInit(OpenBGI_t* o)
 	Vm_Optable81Init(o);
 	Vm_FillTable(o, o->vm.optableD0, OPFAM_D0, NULL, 0);
 	Vm_FillTable(o, o->vm.optableE0, OPFAM_E0, NULL, 0);
-	Vm_OptableEFInit(o); // OpenBGI's own extensions
+	Vm_OptableObgiInit(o); // OpenBGI's own extensions
 }
 
 // the tables of the families that later builds added (docs/dev/versions.md)
@@ -1386,7 +1418,7 @@ static int Opcode_Ext2(OpenBGI_t* o, Thread_t* t) // E0 (1.588 on): the "E0 xx" 
 
 static int Opcode_Obgi(OpenBGI_t* o, Thread_t* t) // the "C8 xx" OpenBGI extension family (ops_obgi.c)
 {
-	return Dispatch(o, t, o->vm.optableEF, MSG_UNDEF_OBGI);
+	return Dispatch(o, t, o->vm.optableObgi, MSG_UNDEF_OBGI);
 }
 
 int Opcode_User(OpenBGI_t* o, Thread_t* t); // FF: the user-defined instructions "FF xx" (userop.c)
@@ -1471,6 +1503,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x79, Opcode_DebugMsg, GEN_FIRST, GEN_LAST},
 		{0x7a, Opcode_DebugNum, GEN_FIRST, GEN_LAST},
 		{0x7b, Opcode_DebugDump, GEN_FIRST, GEN_LAST},
+		{0x77, Opcode_DebugCounter, GEN_1_685, GEN_LAST},
 		{0x7d, Opcode_DebugText, GEN_FIRST, GEN_LAST},
 		{0x7e, Opcode_ClipboardSet, GEN_1_69_472, GEN_LAST},
 		{0x7f, Opcode_Nop, GEN_FIRST, GEN_1_662}, // a build-dependent debugging hook before 1.667
@@ -1486,6 +1519,57 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x81, Opcode_Sys81, GEN_1_69_451, GEN_LAST},
 		{0xd0, Opcode_Eval, GEN_1_535, GEN_LAST},
 		{0xe0, Opcode_Ext2, GEN_1_588, GEN_LAST},
+		// the combined instructions of 1.667 and of 1.685 (ops_super.c)
+		{0x03, Opcode_PushN, GEN_1_685, GEN_LAST},
+		{0x0d, Opcode_StoreImm, GEN_1_685, GEN_LAST},
+		{0x0e, Opcode_SetLocal, GEN_1_685, GEN_LAST},
+		{0x0f, Opcode_StoreLocal, GEN_1_667, GEN_LAST},
+		{0x12, Opcode_AddFp, GEN_1_667, GEN_LAST},
+		{0x13, Opcode_JmpRel, GEN_1_685, GEN_LAST},
+		{0x15, Opcode_Jcc_667, GEN_1_667, GEN_LAST},
+		{0x18, Opcode_LoadAbs, GEN_1_667, GEN_LAST},
+		{0x19, Opcode_PushLocal, GEN_1_667, GEN_LAST},
+		{0x1a, Opcode_PushLocalAdd, GEN_1_667, GEN_LAST},
+		{0x1b, Opcode_PushLocalIndex, GEN_1_667, GEN_LAST},
+		{0x1c, Opcode_PushLocalShl, GEN_1_667, GEN_LAST},
+		{0x1d, Opcode_MulLocal, GEN_1_667, GEN_LAST},
+		{0x1e, Opcode_DivLocal, GEN_1_667, GEN_LAST},
+		{0x1f, Opcode_LoadRel, GEN_1_667, GEN_LAST},
+		{0x2c, Opcode_AddImm, GEN_1_667, GEN_LAST},
+		{0x2d, Opcode_MulImm, GEN_1_667, GEN_LAST},
+		{0x2e, Opcode_MuladdImm, GEN_1_667, GEN_LAST},
+		{0x2f, Opcode_DivImm, GEN_1_667, GEN_LAST},
+		{0x36, Opcode_CmpImm, GEN_1_685, GEN_LAST},
+		{0x37, Opcode_JcmpImm, GEN_1_685, GEN_LAST},
+		{0x3b, Opcode_Jcmp, GEN_1_667, GEN_LAST},
+		{0x3c, Opcode_ShiftImm, GEN_1_667, GEN_LAST},
+		{0x3e, Opcode_StoreOp, GEN_1_685, GEN_LAST},
+		{0x3f, Opcode_StoreOpImm, GEN_1_685, GEN_LAST},
+		{0xe2, Opcode_StoreLocals, GEN_1_685, GEN_LAST},
+		{0xe3, Opcode_PushLocals, GEN_1_685, GEN_LAST},
+		{0xe4, Opcode_LoadLocalRel, GEN_1_685, GEN_LAST},
+		{0xe5, Opcode_LoadLocalIndex, GEN_1_685, GEN_LAST},
+		{0xe6, Opcode_StoreLocalAdd, GEN_1_685, GEN_LAST},
+		{0xe7, Opcode_StoreLocalIndex, GEN_1_685, GEN_LAST},
+		{0xe8, Opcode_SelectLocal, GEN_1_685, GEN_LAST},
+		{0xe9, Opcode_StoreAtLocal, GEN_1_685, GEN_LAST},
+		{0xea, Opcode_StoreImmAtLocal, GEN_1_685, GEN_LAST},
+		{0xec, Opcode_Copy, GEN_1_685, GEN_LAST},
+		{0xed, Opcode_CopyLocal, GEN_1_685, GEN_LAST},
+		{0xee, Opcode_CallRel, GEN_1_685, GEN_LAST},
+		{0xef, Opcode_CallAbs, GEN_1_685, GEN_LAST},
+		{0xf0, Opcode_SetAbsAdd, GEN_1_685, GEN_LAST},
+		{0xf1, Opcode_SetLocalAdd, GEN_1_685, GEN_LAST},
+		{0xf2, Opcode_SetAtLocalAdd, GEN_1_685, GEN_LAST},
+		{0xf4, Opcode_SetLocalIndexAbs, GEN_1_685, GEN_LAST},
+		{0xf5, Opcode_SetLocalIndex, GEN_1_685, GEN_LAST},
+		{0xf7, Opcode_PushAtLocalIndex, GEN_1_685, GEN_LAST},
+		{0xf8, Opcode_PushIndexAbs, GEN_1_685, GEN_LAST},
+		{0xf9, Opcode_PushIndex, GEN_1_685, GEN_LAST},
+		{0xfa, Opcode_LoadIndexAbs, GEN_1_685, GEN_LAST},
+		{0xfb, Opcode_LoadIndexLocal, GEN_1_685, GEN_LAST},
+		{0x23, Opcode_Div_685, GEN_1_685, GEN_LAST},
+		{0x24, Opcode_Mod_685, GEN_1_685, GEN_LAST},
 		{OBGI_BYTE, Opcode_Obgi, GEN_FIRST, GEN_LAST},
 	};
 	Vm_FillTable(o, o->vm.optablemain, OPFAM_MAIN, ops, BGI_COUNTOF(ops));

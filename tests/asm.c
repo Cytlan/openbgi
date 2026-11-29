@@ -126,21 +126,21 @@ static void TestEncodings(OpenBGI_t* o)
 	n = Assemble(o, ".str \"あ\\x81\\x40\\n\\\"\\\\\"\n", GEN_1_69_444, b, sizeof b, 0);
 	CHECK(n == 8 && Bytes(b, n, "82 a0 81 40 0a 22 5c 00"));
 	// the 1.667 forms: packed local references, varint immediates and rel16 targets
-	n = Assemble(o, "store_local 0x10, 2\njmp_rel t\npush_local 4, 0\npush_local_add 8, 0, -3\npush_local_shl 4, 1, 1\nload_rel 300\nadd_imm -64\njcmp 3, t\njcc 9, t\nshift_imm -2\nt:\n", GEN_1_667, b, sizeof b, 0);
+	n = Assemble(o, "store_local 0x10, 2\nadd_fp 8\npush_local 4, 0\npush_local_add 8, 0, -3\npush_local_shl 4, 1, 1\nload_rel 75, 0\nadd_imm -64\njcmp 3, t\njcc 9, t\nshift_imm -2\nt:\n", GEN_1_667, b, sizeof b, 0);
 	CHECK(n == 31);
 	CHECK(b[0] == 0x0f && b[1] == 0x10 && b[2] == 0x80);                     // local16: offset 0x10, size 2 in bits 14..15
-	CHECK(b[3] == 0x12);                                                     // jmp_rel
+	CHECK(b[3] == 0x12 && b[4] == 0x08);                                     // add_fp: room for locals
 	CHECK(b[5] == 0x19 && b[6] == 0x04 && b[7] == 0x00);                     // push_local 4, 0
 	CHECK(b[8] == 0x1a && b[11] == 0x7d);                                    // -3 as a varint
 	CHECK(b[12] == 0x1c && b[13] == 0x04 && b[14] == 0x40 && b[15] == 0x01); // push_local_shl 4, 1, 1
-	CHECK(b[16] == 0x1f && b[17] == 0xac && b[18] == 0x02);                  // 300 as a varint
+	CHECK(b[16] == 0x1f && b[17] == 0xac && b[18] == 0x02);                  // 75 with the size code 0 in the low bits: 300 as a varint
 	CHECK(b[19] == 0x2c && b[20] == 0x40);                                   // -64 as a varint (one byte, bit 6 set)
 	CHECK(b[21] == 0x3b && b[22] == 0x03);                                   // jcmp 3, rel16 from its own offset
 	CHECK(b[25] == 0x15 && b[26] == 0x09);                                   // jcc 9, rel16
 	CHECK(b[29] == 0x3c && b[30] == 0xfe);
 	{ // the relative targets of the 1.667 forms decode back to the label's offset (31, the end)
 		AsmInsn_t in;
-		CHECK(Asm_Decode(b, n, 3, GEN_1_667, &in) && in.op == 0x12 && in.targetKind == 1 && in.target == 31);
+		CHECK(Asm_Decode(b, n, 3, GEN_1_667, &in) && in.op == 0x12 && in.targetKind == 0 && in.v[0] == 8 && in.len == 2);
 		CHECK(Asm_Decode(b, n, 21, GEN_1_667, &in) && in.op == 0x3b && in.count == 2 && in.target == 31);
 		CHECK(Asm_Decode(b, n, 25, GEN_1_667, &in) && in.op == 0x15 && in.count == 2 && in.target == 31);
 		CHECK(Asm_Decode(b, n, 25, GEN_1_69_444, &in) && in.count == 1 && in.len == 2); // not in an older build: "15" is a plain jcc there
@@ -167,6 +167,109 @@ static void TestNames(void)
 	CHECK(strcmp(Asm_OpName(0x90, 0x8b, GEN_1_64), "window_set_punch") == 0);
 	CHECK(strcmp(Asm_OpName(0x80, 0x63, GEN_1_69_444), "set_window_pos_mode") == 0);
 	CHECK(strcmp(Asm_FamilyName(0x91), "gfx1") == 0 && Asm_FamilyName(0x82) == NULL);
+}
+
+/* The forms of 1.685: lists of numbers and of local references, a number
+ * with a size code, targets counted from the instruction, and the
+ * instructions whose opcode lies above the families.  Each line is
+ * assembled, compared with the bytes the original's compiler writes for
+ * it, decoded and written out again.  A failure means a listing of
+ * Subarashiki Hibi 15th does not come back as the program it was made
+ * from. */
+static void TestLaterForms(OpenBGI_t* o)
+{
+	static const struct
+	{
+		const char* text;
+		const char* hex;
+	} kForms[] = {
+		{"add_fp 2212", "12 a4 11"},
+		{"add_fp -12", "12 74"},
+		{"push_n 13, 1280, 960", "03 02 0d 80 0a c0 07"},
+		{"push_n -1", "03 00 7f"},
+		{"push_raw 0x80, -2", "03 80 fe"},
+		{"push_raw 0x82, 305419896", "03 82 78 56 34 12"},
+		{"push_raw 0x84", "03 84"},
+		{"store_imm 1, 2", "0d 06"},
+		{"store_imm -77, 0", "0d cc 7d"},
+		{"set_local 0x67c, 0, 2", "0e 7c 06 02"},
+		{"load_rel 4, 2", "1f 12"},
+		{"cmp_imm 3, 1280", "36 03 80 0a"},
+		{"store_op 129", "3e 81"},
+		{"store_op_imm 131, 960", "3f 83 c0 07"},
+		{"store_locals 0x8, 2, 0xc, 2", "e2 01 08 80 0c 80"},
+		{"push_locals 0x688, 2, 0x690, 1, 0x4, 0", "e3 02 88 86 90 46 04 00"},
+		{"load_local_rel 0x20, 2, 4, 2", "e4 20 80 12"},
+		{"load_local_index 0x40, 2, 4, 1", "e5 40 80 11"},
+		{"store_local_add 0x40, 2, 40, 2", "e6 40 80 a2 01"},
+		{"store_local_index 0x40, 2, 1000, 1", "e7 40 80 a1 1f"},
+		{"select_local 0x694, 2", "e8 94 86"},
+		{"store_at_local 0x20, 2, 0x4", "e9 20 80 04 00"},
+		{"store_imm_at_local 0x20, 2, 0x8, 6666", "ea 20 80 08 00 8a 34"},
+		{"copy 8", "ec 08"},
+		{"copy_local 0x4c, 4", "ed 4c 00 04"},
+		{"call_abs 0x800004f4", "ef f4 04 00 80"},
+		{"set_abs_add 0x4f4, 0xc, 2, 0", "f0 f4 04 00 00 0c 80 00"},
+		{"set_local_add 0x68c, 0x694, 2, 0", "f1 8c 06 94 86 00"},
+		{"set_at_local_add 0x20, 0x4, 0x40, 2, 7", "f2 20 00 04 00 40 80 07"},
+		{"set_local_index_abs 0x30, 0x186a0, 0x40, 2, 12", "f4 30 00 a0 86 01 00 40 80 0c 00"},
+		{"set_local_index 0x34, 0x44, -2, 0x40, 2, 10", "f5 34 00 44 00 fe ff 40 80 0a 00"},
+		{"push_at_local_index 0x20, 2, 0x4, 7", "f7 20 80 04 00 07 00"},
+		{"push_index_abs 0x186a0, 0x40, 12", "f8 a0 86 01 00 40 00 0c 00"},
+		{"push_index 0x44, 2, 0x40, 10", "f9 44 00 02 00 40 00 0a 00"},
+		{"load_index_abs 0x186a0, 0x40, 2, 4", "fa a0 86 01 00 40 80 04 00"},
+		{"load_index_local 0x30, 0x40, 2, 4", "fb 30 00 40 80 04 00"},
+		{"debug_counter", "77"},
+		{"gfx1.set_picture_switch", "91 0a"},
+		{"obgi.version", "c8 00"},
+	};
+	uint8_t b[0x400];
+	uint32_t n;
+	size_t i;
+	AsmInsn_t in;
+	char text[256];
+	printf("the forms of 1.685\n");
+	for(i = 0; i < sizeof kForms / sizeof kForms[0]; i++)
+	{
+		snprintf(text, sizeof text, "%s\n", kForms[i].text);
+		n = Assemble(o, text, GEN_1_685, b, sizeof b, 0);
+		if(!Bytes(b, n, kForms[i].hex))
+			printf("  %s: not %s\n", kForms[i].text, kForms[i].hex);
+		CHECK(Bytes(b, n, kForms[i].hex));
+		CHECK(Asm_Decode(b, n, 0, GEN_1_685, &in) && in.len == n);
+		Asm_Format(&in, GEN_1_685, text, sizeof text);
+		if(strcmp(text, kForms[i].text) != 0)
+			printf("  %s: written as %s\n", kForms[i].text, text);
+		CHECK(strcmp(text, kForms[i].text) == 0);
+	}
+	// the targets: counted from the instruction's own offset, forwards and back
+	n = Assemble(o, "top:\njmp_rel end\ncall_rel top\njcmp_imm 4, top, 1048576\njcmp 131, end\njcc 8, end\nend:\n", GEN_1_685, b, sizeof b, 0);
+	CHECK(n == 22 && b[0] == 0x13 && b[1] == 22 && b[3] == 0xee && b[4] == 0xfd && b[5] == 0xff);
+	CHECK(b[6] == 0x37 && b[7] == 4 && b[8] == 0xfa && b[9] == 0xff && b[10] == 0x80 && b[11] == 0x80 && b[12] == 0xc0 && b[13] == 0x00);
+	CHECK(b[14] == 0x3b && b[15] == 0x83 && b[16] == 8 && b[18] == 0x15 && b[19] == 8 && b[20] == 4);
+	CHECK(Asm_Decode(b, n, 6, GEN_1_685, &in) && in.count == 3 && in.targetKind == 1 && in.target == 0 && in.v[2] == 1048576);
+	CHECK(Asm_Decode(b, n, 3, GEN_1_685, &in) && in.target == 0 && Asm_Decode(b, n, 0, GEN_1_685, &in) && in.target == 22);
+	// the lists have their limits, and 1.669 has none of this: "12" is there, "13" and "03" are not
+	CHECK(Assemble(o, "push_n\n", GEN_1_685, b, sizeof b, 1) == 0);
+	CHECK(Assemble(o, "store_locals 4, 2, 8\n", GEN_1_685, b, sizeof b, 1) == 0);
+	CHECK(Assemble(o, "push_raw 5, 1\n", GEN_1_685, b, sizeof b, 1) == 0);
+	CHECK(Assemble(o, "add_fp 8\n", GEN_1_669, b, sizeof b, 0) == 2);
+	b[0] = 0x03; // (the assembler takes a name of another build with a warning; the decoder does not know the opcode)
+	b[1] = 0x00;
+	b[2] = 0x01;
+	CHECK(!Asm_Decode(b, 3, 0, GEN_1_669, &in) && Asm_Decode(b, 3, 0, GEN_1_685, &in));
+	b[0] = 0x13;
+	b[1] = b[2] = 0;
+	CHECK(!Asm_Decode(b, 3, 0, GEN_1_669, &in) && Asm_Decode(b, 3, 0, GEN_1_685, &in) && Asm_Decode(b, 3, 0, GEN_COUNT, &in));
+	b[0] = 0xe2; // a list that runs past the end does not decode
+	b[1] = 3;
+	CHECK(!Asm_Decode(b, 9, 0, GEN_1_685, &in) && Asm_Decode(b, 10, 0, GEN_1_685, &in) && in.len == 10);
+	b[0] = 0x03;
+	b[1] = 0x02;
+	b[2] = 0x80;
+	b[3] = 0x80;
+	b[4] = 0x80;
+	CHECK(!Asm_Decode(b, 5, 0, GEN_1_685, &in));
 }
 
 /* The round trip: a 1.553 program using every operand kind (frame set-up,
@@ -432,6 +535,7 @@ int main(void)
 	OS_Init();
 	TestEncodings(o);
 	TestNames();
+	TestLaterForms(o);
 	TestRoundTrip(o);
 	TestRun(o);
 	TestErrors(o);

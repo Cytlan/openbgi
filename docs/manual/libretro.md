@@ -84,7 +84,7 @@ The first value is the default.
 | Language and touch | Messages of OpenBGI | English, Japanese |
 | | Tap delay | automatic, 0 to 500 ms |
 | | On-screen keyboard | automatic, only when asked for |
-| Compatibility | Engine profile | automatic, 1.58 ... 1.669 |
+| Compatibility | Engine profile | automatic, 1.58 ... 1.685 |
 | | Disc and registration check | the game's own, skipped |
 | | Disc marker file | hidden, shown |
 | | Movies | on, skipped |

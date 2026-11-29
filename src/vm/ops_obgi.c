@@ -18,8 +18,8 @@
  * The conventions are those of ops_sys.c: the trailing comment of a
  * handler gives its stack effect, the inputs in the order the script
  * pushed them (the last one on top), then the outputs; every handler
- * returns scheduler code 0.  The interface (o->vm.optableEF,
- * Vm_OptableEFInit) is declared in vm.h.
+ * returns scheduler code 0.  The interface (o->vm.optableObgi,
+ * Vm_OptableObgiInit) is declared in vm.h.
  */
 #include <stdio.h>
 
@@ -581,7 +581,7 @@ static int Opcode_Obgi_TouchDrag(OpenBGI_t* o, Thread_t* t) // C8 32: on →
 	return 0;
 }
 
-void Vm_OptableEFInit(OpenBGI_t* o)
+void Vm_OptableObgiInit(OpenBGI_t* o)
 {
 	static const OpEntry_t ops[] = {
 		{0x00, Opcode_Obgi_Version, GEN_FIRST, GEN_LAST},
@@ -605,5 +605,5 @@ void Vm_OptableEFInit(OpenBGI_t* o)
 		{0x31, Opcode_Obgi_SeeThrough, GEN_FIRST, GEN_LAST},
 		{0x32, Opcode_Obgi_TouchDrag, GEN_FIRST, GEN_LAST},
 	};
-	Vm_FillTable(o, o->vm.optableEF, OPFAM_OBGI, ops, BGI_COUNTOF(ops));
+	Vm_FillTable(o, o->vm.optableObgi, OPFAM_OBGI, ops, BGI_COUNTOF(ops));
 }

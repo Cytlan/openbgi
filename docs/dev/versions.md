@@ -1,7 +1,7 @@
 # Engine versions and profiles
 
-The games use builds of the same engine from 1.58 (2005) to 1.669
-(2023). One OpenBGI binary runs all of them. What differs between
+The games use builds of the same engine from 1.58 (2005) to 1.685
+(2025). One OpenBGI binary runs all of them. What differs between
 builds is kept in an engine profile (`src/include/bgi/version.h`,
 `o->engine.profile`), selected once at start.
 
@@ -37,6 +37,7 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | yumahorome.exe | Yumahorome | 2021-09-26 | 1.662.1 | 1.72 | VS2017 |
 | arcana.exe | ArcanaAlchemia | 2022-08-19 | 1.667 | 1.72 | VS2017 |
 | haruyome.exe | HarukaAonoHanayomeni | 2023-04-26 | 1.669.1 | 1.72 | VS2017 |
+| BGI.exe (Subarashiki Hibi 15th) | Subarashikihibi15th | 2025-04-23 | 1.685.3 | 1.72 | 64-bit |
 
 - "Compat" is the `Compatibility` of the executable's version resource.
 - Profile names (`--engine=`, `--list-engines`) are the version without
@@ -64,6 +65,7 @@ OpenBGI lacks gets "not implemented", naming it.
 | 1.58 .. 1.66 | 24 | 16 MB |
 | 1.69 builds 438 .. 451 | 25 | 32 MB |
 | 1.69 build 472 .. 1.669 | 26 | 64 MB |
+| 1.685 | 28 | 256 MB |
 
 ## openbgi.json
 
@@ -137,12 +139,16 @@ hash to the table when it is wrong.
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31` |
 | 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`); `.bss` files |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
-| 1.667 | Seventeen compact base opcodes (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` reads a condition byte and a 16-bit target inline |
+| 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target |
+| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; 42 new family opcodes, six dropped |
 
 Rules that follow:
 
 - The base set `00..7E` only grows from 1.58 to 1.662. 1.667 is the
   first break and has a version switch in the VM core.
+- 1.685 puts base instructions above the families (`E2..FB`). The
+  byte of OpenBGI's own family is therefore a property of the
+  generation (`Engine_ObgiByte`): `C8` in all of them.
 - A reused number needs a per-generation handler entry: `80 63` (from
   1.69), `80 EC..EE` (from 1.636), `47`.
 - Opcodes whose arguments changed have one handler per variant, for
@@ -164,6 +170,99 @@ that have no handler.
 | `81 6C` (1.669) | The renderer's output size is stored only |
 | `91 F0..F7`, `92 F2..F5` | Video textures: frames decode, no player ([bfmovie.md](bfmovie.md)) |
 | `80 EC..EE` (1.636 on) | Plug-in DLLs: answered as "no such plug-in" |
-| `77` | No handler in any generation |
+| `77` (1.685) | The debugging window's counters read 0. No handler in the older generations |
+| `91 0A` (1.685) | A switch of the 64-bit build's picture routines: answered, nothing changes. No handler in the older generations |
+| 1.685 | 217 opcodes have no handler. The programs of Subarashiki Hibi 15th use none of them |
 
 The full list of opcodes by version: [opcodes.md](opcodes.md).
+
+## The combined base instructions
+
+From 1.667 on the compiler folds common sequences of base instructions
+into one instruction. The programs of 1.685 are made mostly of these.
+The handlers are in `src/vm/ops_super.c`.
+
+Operands, in the order they follow the opcode:
+
+| Operand | Bytes | Meaning |
+|---|---|---|
+| L | 2 | A local reference: bits 0..13 the offset below the frame pointer, bits 14..15 the size code |
+| n | 2 | A local offset |
+| u | 2 | An offset added to a pointer |
+| h | 2 | A signed number |
+| s | 1 or more | A number as signed LEB128 |
+| x | 1 or more | The same with a size code in bits 0..1; the number is the rest |
+| w | 4 | An address or a number |
+| r | 2 | A code target, counted from the instruction's own offset |
+| b | 1 | A byte |
+
+A size code of 2 is a 32-bit element, 1 a signed 16-bit one, any other
+a signed byte. "local" is the value of the local that L names.
+
+| Code | Name | Operands | Stack | Does |
+|---|---|---|---|---|
+| `0F` | `store_local` | L | v -> | local = v |
+| `12` | `add_fp` | s | | Frame pointer += s: room for a function's locals |
+| `15` | `jcc` | b, r when b has bit 3 | v -> | Jump when v meets condition b & 7. Without bit 3 the target is popped first, as before 1.667 |
+| `18` | `load_abs` | w | -> v | The variable at address w (bits 0..29; size code in bits 30..31) |
+| `19` | `push_local` | L | -> v | local |
+| `1A` | `push_local_add` | L s | -> v | local + s |
+| `1B` | `push_local_index` | L s | v -> v | local * s + v |
+| `1C` | `push_local_shl` | L b | -> v | local << b; >> -b with the sign when b is negative |
+| `1D` | `mul_local` | L | v -> v | local * v |
+| `1E` | `div_local` | L | v -> v | v / local |
+| `1F` | `load_rel` | x | ptr -> v | The element at ptr + x |
+| `2C` | `add_imm` | s | v -> v | v + s |
+| `2D` | `mul_imm` | s | v -> v | v * s |
+| `2E` | `muladd_imm` | s | b, a -> v | a * s + b |
+| `2F` | `div_imm` | s | v -> v | v / s |
+| `3B` | `jcmp` | b r | a, b -> | Compare a with b, jump |
+| `3C` | `shift_imm` | b | v -> v | v << b; >> -b with the sign when b is negative |
+| `03` | `push_n` | count, values | -> values | Push count + 1 numbers (s each) |
+| `0D` | `store_imm` | x | ptr -> | The element at ptr = x |
+| `0E` | `set_local` | n x | | The local at n = x |
+| `13` | `jmp_rel` | r | | Jump |
+| `36` | `cmp_imm` | b s | v -> v | The comparison b of v and s |
+| `37` | `jcmp_imm` | b r s | a -> | Compare a with s, jump |
+| `3E` | `store_op` | b | ptr, a, b -> | The element at ptr = a op b |
+| `3F` | `store_op_imm` | b s | ptr, a -> | The element at ptr = a op s |
+| `E2` | `store_locals` | count, L each | values -> | Pop into count + 1 locals, the top of the stack into the first |
+| `E3` | `push_locals` | count, L each | -> values | Push count + 1 locals in their order |
+| `E4` | `load_local_rel` | L x | -> v | The element at local + x |
+| `E5` | `load_local_index` | L x | base -> v | The element at base + local * x |
+| `E6` | `store_local_add` | L x | ptr -> | The element at ptr = local + x |
+| `E7` | `store_local_index` | L x | ptr, v -> | The element at ptr = local * x + v |
+| `E8` | `select_local` | L | c, b, a -> | local = c ? b : a |
+| `E9` | `store_at_local` | L u | v -> | The element at local + u = v |
+| `EA` | `store_imm_at_local` | L u s | | The element at local + u = s |
+| `EC` | `copy` | s | dst, src -> | Copy s bytes |
+| `ED` | `copy_local` | n s | dst -> | Copy s bytes from the locals at n |
+| `EE` | `call_rel` | r | | Call |
+| `EF` | `call_abs` | w | | Call the function whose address the variable at w holds |
+| `F0` | `set_abs_add` | w L s | | The variable at w = local + s |
+| `F1` | `set_local_add` | n L s | | The local at n = local + s |
+| `F2` | `set_at_local_add` | n u L s | | The element at (the local at n) + u = local + s |
+| `F4` | `set_local_index_abs` | n w L h | | The local at n = w + local * h |
+| `F5` | `set_local_index` | n n h L h | | The local at the first n = the local at the second + h + local * h |
+| `F7` | `push_at_local_index` | L u h | v -> v | (The element at local + u) * h + v |
+| `F8` | `push_index_abs` | w n h | -> v | w + (the local at n) * h |
+| `F9` | `push_index` | n h n h | -> v | The local at the first n + h + (the local at the second n) * h |
+| `FA` | `load_index_abs` | w L h | -> v | The element at w + local * h |
+| `FB` | `load_index_local` | n L h | -> v | The element at (the address of the local at n) + local * h |
+
+- The first block is that of 1.667, the second that of 1.685.
+- In `E9`, `EA`, `F0..F7`, `FA` and `FB` the local is read as 32 bits.
+  The size code of L is the size of the element read or written.
+- Comparisons (`36`, `37`, `3B`, and `3E` / `3F` with bit 5 of their
+  byte): 0 `==`, 1 `!=`, 2 `<`, 3 `<=`, 4 `>=`, 5 `>`, 6 `&`, 7 `|`,
+  8 both non-zero, 9 either non-zero.
+- `37` and `3B` jump when the comparison does not hold. With bit 7 of
+  the byte they jump when it holds.
+- Operations of `3E` and `3F` (bits 0..4 of the byte; bits 6..7 are
+  the size code): 0 `+`, 1 `-`, 2 `*`, 3 `/`, 4 `%`, 5 `&`, 6 `|`,
+  7 `^`, 8 `<<`, 9 `>>` without the sign, 10 `>>` with it.
+- `03` with bit 7 of the count byte pushes one value of 1, 2, 4 or 8
+  bytes (bits 0..1 of the byte), and nothing when a bit of 2..6 is
+  set. The assembler writes this form `push_raw`.
+- A division by zero gives -1 up to 1.669 and 0x80000000 in 1.685.
+- `73` of 1.667 has no handler. No program at hand uses it.

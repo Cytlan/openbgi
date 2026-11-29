@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "bgi/asm.h" // Asm_FamilyName
 #include "bgi/error.h"
 #include "bgi/dbg.h"
 #include "bgi/vm.h"
@@ -146,7 +147,8 @@ void ThrowScriptError(OpenBGI_t* o, const char* text)
 /*
  * Write the error context of thread t's current instruction followed by
  * `msg` into dst.  The instruction number is one byte, or two when the
- * first byte is >= 0x80 (a sub-table opcode).  When the thread has modules
+ * first byte is that of a family (a sub-table opcode; the bytes from E2 on
+ * that are none are base instructions of 1.685).  When the thread has modules
  * the program name and the IP relative to the module that contains opIP
  * are included; the frame pointer is printed under the label "SP", as in
  * the original.
@@ -159,7 +161,7 @@ void FormatErrorContext(char* dst, const char* msg, Thread_t* t)
 	ModuleNode_t* mods;
 	uint32_t count;
 
-	if(insn >= 0x80)
+	if(insn >= 0x80 && Asm_FamilyName((int)insn))
 		insn = (insn << 8) + code[1];
 
 	count = Thread_ExportModules(t, &mods);

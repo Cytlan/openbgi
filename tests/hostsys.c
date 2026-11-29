@@ -369,7 +369,7 @@ static int MAudioAvailable(void* user)
 }
 
 static const OpenBGI_Machine_t kMachine = {sizeof(OpenBGI_Machine_t), MCpuid, MReadTsc, MCpuCount, MMemoryStatus, MMemoryStatusEx, MComputerName, MUserName, MVersion,
-	MUiLanguage, MDisplayAdapter, MAudioAvailable};
+	MUiLanguage, MDisplayAdapter, MAudioAvailable, NULL};
 
 // ---- a shell ------------------------------------------------------------------------------------
 

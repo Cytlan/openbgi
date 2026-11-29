@@ -29,7 +29,9 @@
 
 /* The picture sizes by size index: the generation's defaults
  * (Display_InitSizeTable), and from 1.492 on whatever "81 60" set. */
+#define DISPLAY_SIZES 16 // room for the largest table
 void Display_InitSizeTable(OpenBGI_t* o);
+int Display_SizeCount(OpenBGI_t* o); // the entries the generation's table has: 4, 8 from 1.492 on, 16 in 1.685
 int Display_SetSizeEntry(OpenBGI_t* o, int idx, int w, int h); // "81 60": 0 ok, 1 bad index, 2 bad size
 void Display_GetPictureSize(OpenBGI_t* o, int* w, int* h);     // of the current size index
 
