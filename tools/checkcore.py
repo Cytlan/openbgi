@@ -12,7 +12,7 @@ and beside the file (any other place - src/host/, src/tools/ - is a
 host's); a name in angle brackets must be one of the ISO C99 headers, or
 FreeType's and Vorbis's (the libraries the core may use; FreeType's own
 FT_* header macros included).  One file may name more: src/gfx/blit_simd.h
-includes the compiler's own vector headers (emmintrin.h, arm_neon.h),
+includes the compiler's own vector headers (emmintrin.h, immintrin.h, arm_neon.h),
 which belong to no system and are there or not by the processor the
 build is for.  The lines inside #if blocks count as well:
 every configuration's includes are checked.  Nor may the core's #if
@@ -41,7 +41,7 @@ ISO_C99 = {
 }
 LIBRARIES = {"ft2build.h", "vorbis/vorbisfile.h", "vorbis/codec.h"}
 # the compiler's vector headers, and the one file that may include them
-VECTOR = {"emmintrin.h", "arm_neon.h"}
+VECTOR = {"emmintrin.h", "immintrin.h", "arm_neon.h"}
 VECTOR_FILE = os.path.join("src", "gfx", "blit_simd.h")
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*(?:"([^"]+)"|<([^>]+)>|([A-Za-z_][A-Za-z0-9_]*))')

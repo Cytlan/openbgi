@@ -245,6 +245,7 @@ static int AmdCpuid(uint32_t leaf, uint32_t out[4])
 }
 
 static int gNewCpu; // the machine's processor is an Intel one made after the table of leaf 2
+static int gAvx2;   // .. with AVX2 (1), and a system that says it keeps the wide registers (2)
 
 // its leaf 2 says "see leaf 4" alone; the level 1 data cache is the first of leaf 4, the level 2 in the extended leaf
 static int NewCpuid(uint32_t leaf, uint32_t out[4])
@@ -252,8 +253,9 @@ static int NewCpuid(uint32_t leaf, uint32_t out[4])
 	switch(leaf)
 	{
 		case 0: Regs(out, 0x1b, Str4("Genu"), Str4("ntel"), Str4("ineI")); return 1;
-		case 1: Regs(out, 0x000806f8, 0, 0, (1u << 15) | (1u << 23) | (1u << 25) | (1u << 26)); return 1;
+		case 1: Regs(out, 0x000806f8, 0, gAvx2 == 2 ? 0x18000000u : 0, (1u << 15) | (1u << 23) | (1u << 25) | (1u << 26)); return 1; // (OSXSAVE and AVX in ECX)
 		case 2: Regs(out, 0x00feff01, 0, 0, 0); return 1;
+		case 7: Regs(out, 0, gAvx2 ? 0x20u : 0, 0, 0); return 1; // AVX2 in EBX
 		// data, level 1; 64-byte lines, 1 partition, 12 ways; 64 sets: 48 KB
 		case 4: Regs(out, 0x00000121, (11u << 22) | 63, 63, 0); return 1;
 		case 0x80000000u: Regs(out, 0x80000008u, 0, 0, 0); return 1;
@@ -727,13 +729,26 @@ static void TestMachine(void)
 	gNewCpu = 1;
 	CHECK(Cpu_Detect(o));
 	CHECK(s->vendor == 0 && s->l1 == 0x400c0030u && s->l2 == 0x40080800u && s->l3 == 0);
+	/* AVX2 may be used when the processor has it and the system keeps its registers.  The last of that is
+	 * read from the real processor (XGETBV), so the full answer is checked where the test runs on one with AVX. */
+	CHECK(!Cpu_HasAvx2(o));
+	gAvx2 = 1;
+	CHECK(!Cpu_HasAvx2(o)); // the processor alone is not enough
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+	if(__builtin_cpu_supports("avx"))
+	{
+		gAvx2 = 2;
+		CHECK(Cpu_HasAvx2(o));
+	}
+#endif
+	gAvx2 = 0;
 	gNewCpu = 0;
 	// the AMD processor: the extended fields folded in, the brand id and the caches of the extended leaves
 	gAmd = 1;
 	CHECK(Cpu_Detect(o));
 	CHECK(s->vendor == 1 && s->family == 0x1f && s->model == 0x2f && s->stepping == 2 && s->brand == 0x1234);
 	CHECK(s->l1 == 0x40020040u && s->l2 == 0x40100200u && s->l3 == 0 && s->mhz == 0);
-	CHECK(Cpu_HasCmov(o) && Cpu_HasMmx(o) && Cpu_HasSse(o) && !Cpu_HasSse2(o));
+	CHECK(Cpu_HasCmov(o) && Cpu_HasMmx(o) && Cpu_HasSse(o) && !Cpu_HasSse2(o) && !Cpu_HasAvx2(o));
 	CHECK(Cpu_BrandString(o, buf) && strcmp(buf, "AMD Athlon(tm) 64 X2 Dual Core Processor 4800+") == 0);
 	gNow += 1000;
 	CHECK(Cpu_MeasureStep(o) && s->mhz == 2000);

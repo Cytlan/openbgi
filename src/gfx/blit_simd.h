@@ -26,12 +26,50 @@
 
 #include <stdint.h>
 
-#if !defined(BGI_NO_SIMD) && defined(__SSE2__)
+#if !defined(BGI_NO_SIMD) && defined(BLIT_SIMD_WIDE) && defined(__AVX2__)
+
+/* AVX2, for the one file that asks for it (blit_rows_avx2.c): the same
+ * names on 32 bytes, eight pixels.  The widening and the packing work
+ * on each half of the 32 bytes by itself, so V_Lo16 is pixels 0, 1, 4
+ * and 5 and V_Hi16 is 2, 3, 6 and 7; V_Pack puts them back in order. */
+#include <immintrin.h>
+
+#define BLIT_SIMD 1
+#define BLIT_SIMD_NAME "AVX2"
+#define VEC_PIXELS 8
+
+typedef __m256i Vec;
+
+#define V_Load(p)       _mm256_loadu_si256((const __m256i*)(const void*)(p))
+#define V_Store(p, v)   _mm256_storeu_si256((__m256i*)(void*)(p), (v))
+#define V_Zero()        _mm256_setzero_si256()
+#define V_Rep32(x)      _mm256_set1_epi32((int)(x))
+#define V_Rep16(x)      _mm256_set1_epi16((short)(x))
+#define V_Lo16(v)       _mm256_unpacklo_epi8((v), _mm256_setzero_si256())
+#define V_Hi16(v)       _mm256_unpackhi_epi8((v), _mm256_setzero_si256())
+#define V_Pack(lo, hi)  _mm256_packus_epi16((lo), (hi))
+#define V_Add16(a, b)   _mm256_add_epi16((a), (b))
+#define V_Sub16(a, b)   _mm256_sub_epi16((a), (b))
+#define V_Mul16(a, b)   _mm256_mullo_epi16((a), (b))
+#define V_Shr16(v, n)   _mm256_srli_epi16((v), (n))
+#define V_Shr32(v, n)   _mm256_srli_epi32((v), (n))
+#define V_Shl32(v, n)   _mm256_slli_epi32((v), (n))
+#define V_And(a, b)     _mm256_and_si256((a), (b))
+#define V_Or(a, b)      _mm256_or_si256((a), (b))
+#define V_AndNot(m, v)  _mm256_andnot_si256((m), (v))
+#define V_Sel(m, a, b)  _mm256_blendv_epi8((b), (a), (m))        // (the masks are whole lanes of ones or zeros)
+#define V_Eq16(a, b)    _mm256_cmpeq_epi16((a), (b))
+#define V_Eq32(a, b)    _mm256_cmpeq_epi32((a), (b))
+#define V_AddSat8(a, b) _mm256_adds_epu8((a), (b))
+#define V_IsZero(v)     _mm256_testz_si256((v), (v))
+
+#elif !defined(BGI_NO_SIMD) && defined(__SSE2__)
 
 #include <emmintrin.h>
 
 #define BLIT_SIMD 1
 #define BLIT_SIMD_NAME "SSE2"
+#define VEC_PIXELS 4
 
 typedef __m128i Vec;
 
@@ -64,6 +102,7 @@ typedef __m128i Vec;
 
 #define BLIT_SIMD 1
 #define BLIT_SIMD_NAME "NEON"
+#define VEC_PIXELS 4
 
 typedef uint8x16_t Vec;
 

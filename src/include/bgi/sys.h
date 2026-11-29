@@ -87,6 +87,7 @@ int Cpu_BrandString(OpenBGI_t* o, char* out); // "81 0A" (1.529 on): the brand s
 int Cpu_HasMmx(OpenBGI_t* o);                 // (bit 23)
 int Cpu_HasSse(OpenBGI_t* o);                 // (bit 25)
 int Cpu_HasSse2(OpenBGI_t* o);                // (bit 26)
+int Cpu_HasAvx2(OpenBGI_t* o);                // the processor has AVX2 and the system keeps its registers
 
 // ---- file accessor (fileacc.c) ---------------------------------------------
 /* "81 28" .. "81 2B" (1.547 on): files a script opens by path and reads

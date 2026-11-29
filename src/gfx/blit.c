@@ -93,9 +93,10 @@ static void AlphaCopy16(Bmp_t* dst, const Bmp_t* src)
  * alpha >= 2 (lanes B G R; the top byte keeps d's value) */
 static void AlphaCopy32_To1(Bmp_t* dst, const Bmp_t* src)
 {
+	const BlitRows_t* rows = BlitRows_Current();
 	int y;
 	for(y = 0; y < src->h; y++)
-		kBlitRows.alphaCopy((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w);
+		rows->alphaCopy((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w);
 }
 
 /* ARGB32 <- ARGB32: "over" with the destination alpha.  With sa, da the

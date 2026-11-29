@@ -220,13 +220,13 @@ int Blit_Bicubic(Bmp_t* dst, float dx, float dy, const Bmp_t* src, float sx, flo
 // the start-up sequence of the graphics manager is the same.
 /* The rows of the commonest 32-bit blits (src/gfx/blit_rows.c): n pixels
  * of a destination row and of its source rows.  kBlitRowsPlain holds the
- * word-lane loops; kBlitRows the ones the blitters call, which are this
- * build's SSE2 or NEON loops (`name` says which) or the plain ones again
- * ("none").  Both give the same bytes.  The fast loops ask for levels in
+ * word-lane loops; kBlitRows this build's SSE2 or NEON loops (`name`
+ * says which) or the plain ones again ("none"); kBlitRowsAvx2 the loops
+ * for AVX2.  All give the same bytes.  The fast loops ask for levels in
  * range, as each line says; the plain ones take anything. */
 typedef struct BlitRows
 {
-	const char* name;                                                                                   // "SSE2", "NEON" or "none"
+	const char* name;                                                                                   // "AVX2", "SSE2", "NEON" or "none"
 	void (*alphaCopy)(uint32_t* d, const uint32_t* s, int n);                                           // RGB32 <- ARGB32
 	void (*blendAlpha)(uint32_t* d, const uint32_t* s, int n, int inv);                                 // RGB32 <- ARGB32 at 0x100 - level; 0 <= inv <= 0x100
 	void (*blendPlain)(uint32_t* d, const uint32_t* s, int n, int l2);                                  // 32-bit <- 32-bit without alpha at level >> 1; 0 <= l2 <= 128
@@ -236,6 +236,16 @@ typedef struct BlitRows
 } BlitRows_t;
 extern const BlitRows_t kBlitRowsPlain;
 extern const BlitRows_t kBlitRows;
+extern const BlitRows_t kBlitRowsAvx2; // eight pixels at a time (x86 with AVX2); its name is NULL in a build without
+
+/* The rows the blitters call: the build's (kBlitRows) until
+ * BlitRows_Choose is called.  The choice holds for the whole program. */
+const BlitRows_t* BlitRows_Current(void);
+/* Choose them: the widest that may run - AVX2 when `avx2` says the
+ * processor and the system can (Cpu_HasAvx2) - or, with a name in
+ * `atMost` ("none", "sse2", "neon", "avx2"; any case), those.  0 when
+ * the named rows are not there to run: the widest are chosen then. */
+int BlitRows_Choose(int avx2, const char* atMost);
 
 void Blit_InitTables(OpenBGI_t* o);             // build the MMX multiply tables (a flag here)
 void Blit_SetSse(OpenBGI_t* o, int on);         // the CPU has SSE

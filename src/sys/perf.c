@@ -350,7 +350,7 @@ static void Parts(OpenBGI_t* o)
 void Perf_Engine(OpenBGI_t* o, char* out, size_t n)
 {
 	int cpus = Host_CpuCount(o);
-	snprintf(out, n, "OpenBGI %s  SIMD %s  threads %d of %d", OPENBGI_VERSION, kBlitRows.name, Compositor_Threads(o), cpus < 1 ? 1 : cpus);
+	snprintf(out, n, "OpenBGI %s  SIMD %s  threads %d of %d", OPENBGI_VERSION, BlitRows_Current()->name, Compositor_Threads(o), cpus < 1 ? 1 : cpus);
 }
 
 void Perf_Line(const PerfFigures_t* g, char* out, size_t n)

@@ -328,6 +328,14 @@ static void Engine_CreateCore(OpenBGI_t* o)
 		threads = atoi(env);
 	if(o->engine.optPreview || o->settings.game)
 		threads = 1; // (a first picture for the launcher, the settings' own engine: small work beside a game's)
+	else
+	{
+		/* the blitters' fast rows, for the whole program: the widest this processor runs, unless the command
+		 * line or BGI_SIMD names others (an engine beside a game's leaves them as they are) */
+		const char* rows = o->engine.optSimd[0] ? o->engine.optSimd : getenv("BGI_SIMD");
+		if(!BlitRows_Choose(Cpu_HasAvx2(o), rows))
+			fprintf(stderr, "openbgi: there are no fast rows \"%s\" in this build or for this processor; %s is used\n", rows, BlitRows_Current()->name);
+	}
 	if(o->util.sysInfo.l2)
 		band = ((o->util.sysInfo.l2 & 0xffffu) << 8) >> 2;
 	if(o->util.sysInfo.l1)
@@ -633,6 +641,8 @@ static void Engine_ParseOptions(OpenBGI_t* o, char* cmd)
 			o->engine.optMovies = opt[9] == 'd' ? 1 : 2;
 		else if(strncmp(opt, "--threads=", 10) == 0)
 			o->engine.optThreads = atoi(opt + 10) > 0 ? atoi(opt + 10) : 0;
+		else if(strncmp(opt, "--simd=", 7) == 0)
+			snprintf(o->engine.optSimd, sizeof o->engine.optSimd, "%s", opt + 7);
 		else if(strncmp(opt, "--unpack-cache=", 15) == 0)
 			o->engine.optUnpackCache = (atoi(opt + 15) > 0 ? atoi(opt + 15) : 0) + 1;
 		else if(strcmp(opt, "--overlay") == 0)

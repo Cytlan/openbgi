@@ -194,22 +194,44 @@ static void TestTurns(void)
 					}
 }
 
+// may the rows for AVX2 run here (as tests/blitrows.c asks)
+static int RunsAvx2(void)
+{
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+	return kBlitRowsAvx2.name != NULL && __builtin_cpu_supports("avx2");
+#else
+	return 0;
+#endif
+}
+
 int main(int argc, char** argv)
 {
+	char with[64] = "";
+	int kind;
 	gPrint = argc > 1 && strcmp(argv[1], "print") == 0;
 	if(gPrint)
 		printf("// This file is part of OpenBGI (https://openbgi.net).\n// SPDX-License-Identifier: GPL-2.0-only\n//\n"
 			   "// what the blitters draw, as a hash for each case: written by `test_blitgold print` (tests/blitgold.c)\n");
-	TestLevels();
-	TestTurns();
-	if(gPrint)
-		return 0;
-	CHECK(gCase == (int)(sizeof kGold / sizeof kGold[0]));
+	// the same sums whatever rows the blitters call: the build's, the plain ones, and those for AVX2 where they run
+	for(kind = 0; kind < (gPrint ? 1 : 3); kind++)
+	{
+		static const char* const kKinds[3] = {NULL, "none", "avx2"};
+		if(kind == 2 && !RunsAvx2())
+			continue;
+		CHECK(BlitRows_Choose(kind == 2, kKinds[kind]));
+		gCase = 0;
+		TestLevels();
+		TestTurns();
+		if(gPrint)
+			return 0;
+		CHECK(gCase == (int)(sizeof kGold / sizeof kGold[0]));
+		snprintf(with + strlen(with), sizeof with - strlen(with), "%s%s", with[0] ? ", " : "", BlitRows_Current()->name);
+	}
 	if(gFails)
 	{
 		printf("blitgold: %d checks failed\n", gFails);
 		return 1;
 	}
-	printf("blitgold: all tests passed (%d cases)\n", gCase);
+	printf("blitgold: all tests passed (%d cases; rows: %s)\n", gCase, with);
 	return 0;
 }

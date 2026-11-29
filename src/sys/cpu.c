@@ -62,6 +62,37 @@ int Cpu_HasSse2(OpenBGI_t* o)
 	return Cpu_HasFeature(o, 26);
 }
 
+/* XCR0: which registers the system keeps for a thread (XGETBV with 0).
+ * CPUID cannot say this, and the instruction is there for a program to
+ * ask with - allowed once CPUID.1:ECX has OSXSAVE set, which the caller
+ * has seen.  0 where the compiler has no way to write it. */
+static uint32_t Cpu_Xcr0(void)
+{
+#if defined(__GNUC__) && (defined(__x86_64__) || defined(__i386__))
+	uint32_t a, d;
+	__asm__ volatile(".byte 0x0f, 0x01, 0xd0" : "=a"(a), "=d"(d) : "c"(0)); // xgetbv
+	(void)d;
+	return a;
+#else
+	return 0;
+#endif
+}
+
+/* May code made for AVX2 run (the fast rows of blit_rows_avx2.c)?  The
+ * processor has it (CPUID.7:EBX bit 5), and the system keeps the 256-bit
+ * registers of a thread: OSXSAVE and AVX in CPUID.1:ECX (bits 27 and
+ * 28), and the SSE and AVX states in XCR0 (bits 1 and 2).  0 without
+ * CPUID. */
+int Cpu_HasAvx2(OpenBGI_t* o)
+{
+	uint32_t r[4];
+	if(!Cpu_Cpuid(o, r, 1) || (r[2] & 0x18000000u) != 0x18000000u)
+		return 0;
+	if(!Cpu_Cpuid(o, r, 7) || !(r[1] & 0x20u))
+		return 0;
+	return (Cpu_Xcr0() & 6) == 6;
+}
+
 /* The vendor index (0 Intel, 1 AMD, 2 Centaur, 3 Transmeta, 4 other),
  * family / model / stepping with the extended fields folded in, and the
  * brand (Intel: the brand index byte of leaf 1; others: the low word of

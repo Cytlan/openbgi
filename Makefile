@@ -680,9 +680,13 @@ $(OBJDIR)/host/os_present.o: CFLAGS += $(PRESENT_OPT)
 X86_SSE2 ?= 1
 X86_OPT := $(if $(filter x861,$(ARCH)$(X86_SSE2)),-msse2)
 CFLAGS += $(X86_OPT)
+# One file of an x86 build is compiled for AVX2: the fast rows eight pixels at a time (src/gfx/blit_rows_avx2.c).
+# They run only on a processor that has AVX2, which is found out when the engine starts.  X86_AVX2= builds without.
+X86_AVX2 ?= $(if $(filter x861 x86_641,$(ARCH)$(X86_SSE2)),-mavx2)
 # so are the blitters, where most of a game's processor time goes: in every build of the core (HOT_OPT in the
 # compile rules of the program, the library and the libretro core)
-HOT_OPT = $(if $(filter %/gfx/blit.o %/gfx/blit_rows.o %/gfx/blit_modes.o %/gfx/blit_xform.o,$@),$(PRESENT_OPT))
+HOT_OPT = $(if $(filter %/gfx/blit.o %/gfx/blit_rows.o %/gfx/blit_rows_avx2.o %/gfx/blit_modes.o %/gfx/blit_xform.o,$@),$(PRESENT_OPT)) \
+          $(if $(filter %/gfx/blit_rows_avx2.o,$@),$(X86_AVX2))
 ifneq ($(FFMPEG_BUILT),)
 $(OBJDIR)/movie/ffmovie.o: $(FFMPEG_BUILT)
 $(FFMPEG_BUILT):

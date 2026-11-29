@@ -218,7 +218,7 @@ phone's Back button, or with Cancel on the pad.
 | SND | Sounds playing, and how far ahead the sound is prepared. "starved" counts sound that came too late and was heard as a gap |
 | DISK | How much was read from files, in how many reads, and how long that took |
 | The line under it | The game's picture size, the screen's size and its density |
-| Last line | The version of OpenBGI. `SIMD`: the fast drawing loops this build has (`NEON`, `SSE2` or `none`). `threads`: how many threads draw a frame, of how many processors the device has |
+| Last line | The version of OpenBGI. `SIMD`: the fast drawing loops in use (`AVX2`, `SSE2`, `NEON` or `none`). `threads`: how many threads draw a frame, of how many processors the device has |
 
 - The panel takes no touches: what is under it can still be tapped.
 - The same figures are written to standard error every five seconds.

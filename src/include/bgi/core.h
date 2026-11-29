@@ -246,6 +246,7 @@ struct OpenBGI
 		int optVersion;                       // --version
 		int optUnpackCache;                   // --unpack-cache=MB: the megabytes plus one (0: not given - by the machine's memory, file.h)
 		int optThreads;                       // --threads=N: the threads a frame is painted on (0: not given - BGI_THREADS, else one for each processor)
+		char optSimd[8];                      // --simd=NAME: the blitters' fast rows ("": not given - BGI_SIMD, else the widest the processor runs)
 		int optHelp;                          // --help
 		int optDialogs;                       // --dialogs=: 0 as the host has them (OPENBGI_CAP_DIALOGS), 1 in the frame, 2 the host's
 		int optChildFrame;                    // --child-windows=: 1 frame (in the frame, though the host has its own), 2 host (the host's, though the window is fitted to its screen)

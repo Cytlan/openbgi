@@ -102,18 +102,39 @@ on standard error every five seconds.
 
 ## The blitters' fast rows
 
-`src/gfx/blit_rows.c`, `src/gfx/blit_simd.h`. The rows of the commonest
-blits exist twice: in word lanes, and four pixels at a time with the
-processor's vector instructions. The build decides which the blitters
-call. Nothing is asked of the processor at run time.
+`src/gfx/blit_rows.c`, `src/gfx/blit_rows.inc`, `src/gfx/blit_simd.h`,
+`src/gfx/blit_rows_avx2.c`. The rows of the commonest blits exist in
+word lanes, and four pixels at a time with the processor's vector
+instructions. An x86 build has them a third time, eight pixels at a
+time, for processors with AVX2.
 
 | Build | Fast rows |
 |---|---|
-| x86, 64-bit | SSE2 |
-| x86, 32-bit | SSE2. None when built with `X86_SSE2=0` ([building.md](building.md)) |
+| x86, 64-bit | SSE2; AVX2 on a processor that has it |
+| x86, 32-bit | The same. None when built with `X86_SSE2=0` ([building.md](building.md)) |
 | ARM, 64-bit | NEON |
 | ARM, 32-bit | NEON when the compiler has it on (Android's has) |
 | The browser, anything else | None |
+
+The build decides which rows exist. The engine chooses among them when
+it starts (`BlitRows_Choose`, called by `Engine_CreateCore`):
+
+| Setting | Rows |
+|---|---|
+| Nothing | The widest the processor runs |
+| `BGI_SIMD=NAME` in the environment | Those named: `none`, `sse2`, `neon` or `avx2` |
+| `--simd=NAME` on the command line | The same. It wins over the environment |
+
+- AVX2 is used when CPUID says the processor has it and the system
+  keeps the 256-bit registers of a thread (`Cpu_HasAvx2`). The first
+  comes from the host's `cpuid`. The second is read with `XGETBV`.
+- A host without `cpuid` gets the build's rows.
+- A name that is not there to run is reported on the standard error
+  output. The widest rows are used then.
+- The choice holds for the whole program. The blitters know no engine,
+  and all engines of a program run on the same processor. An engine
+  beside a game's (the settings, a first picture) does not choose.
+- Before any engine has chosen, the rows are the build's.
 
 | Row loop | The blit |
 |---|---|
@@ -125,15 +146,19 @@ call. Nothing is asked of the processor at run time.
 
 Every other blit is a word-lane or byte loop as before.
 
-- Both forms give the same bytes. `test_blitrows` compares them over
-  40 000 random rows a loop: every length from 0 to 70, any alignment,
-  every level.
+- All forms give the same bytes. `test_blitrows` compares each fast
+  form with the plain one over 40 000 random rows a loop: every length
+  from 0 to 70, any alignment, every level. The AVX2 rows are compared
+  where the test runs on a processor that has AVX2.
 - `test_blitgold` holds the blitters to the sums the first code gave,
-  whichever rows they call.
+  with each kind of rows in turn.
 - `test_blitrows time` prints what a 1920 x 1080 pass of each loop
-  takes in both forms.
+  takes with each kind of rows. It prints two tables: onto a picture of
+  the same size, and onto a band of six rows, which is how a frame is
+  painted.
 - `make OPT="-O2 -g -DBGI_NO_SIMD"` builds without the fast rows.
-- The performance display names the rows in its last line (`SIMD NEON`),
+  `make X86_AVX2=` builds without the AVX2 rows.
+- The performance display names the rows in its last line (`SIMD AVX2`),
   after the version and before the threads a frame is painted on.
 
 To add a fast row:
@@ -141,8 +166,10 @@ To add a fast row:
 1. Move the row of the blit from `blit.c` into `blit_rows.c` as a
    `Plain_` function. Add its pointer to `BlitRows_t`
    (`src/include/bgi/gfx/bitmap.h`).
-2. Write the `Fast_` function with the names of `blit_simd.h`. They are
-   the same in SSE2 and NEON, so one function serves both.
+2. Write the `Fast_` function in `blit_rows.inc` with the names of
+   `blit_simd.h`. They are the same in SSE2, NEON and AVX2, so one
+   function serves all three. Step by `VEC_PIXELS`, and give the rest
+   of the row to `ROWS_TAIL`. Add it to the three tables.
 3. Say in a comment which values of its arguments it takes. In `blit.c`
    choose the table with `ROWS_FOR(condition)`.
 4. Add the loop to `tests/blitrows.c`.
