@@ -229,11 +229,20 @@ uint32_t LoadFile(OpenBGI_t* o, void* buf, const char* arc, const char* name);
 /* LoadFile keeps the packed files of archives as it unpacked them, the
  * least recently used ones going first, and answers a load of one it has
  * with a copy: programs load the same pictures again and again, and the
- * unpacking is most of a load.  --unpack-cache=MB sets its size, 0 for
- * none.  Loose files are not kept (a program may write them), nor files
- * that are stored as they are (reading those is cheap). */
-#define UNPACK_CACHE_MB 128
+ * unpacking is most of a load.  Loose files are not kept (a program may
+ * write them), nor files that are stored as they are (reading those is
+ * cheap).
+ *
+ * Its size follows the machine (Host_MemoryStatusEx): a 64th of the
+ * physical memory, and no more than an 8th of what is free of it when the
+ * first archive file is loaded, between UNPACK_CACHE_MIN_MB and
+ * UNPACK_CACHE_MAX_MB - 128 MB with 8 GB, 256 MB with 16 GB.
+ * --unpack-cache=MB sets a size instead, 0 for no cache. */
+#define UNPACK_CACHE_MIN_MB 32
+#define UNPACK_CACHE_MAX_MB 512
 void LoadFile_FreeCache(OpenBGI_t* o);
+uint32_t LoadFile_CacheMb(OpenBGI_t* o);                                // the megabytes it would be given now: the option's, else the machine's
+void LoadFile_CacheUsage(OpenBGI_t* o, uint32_t* used, uint32_t* capacity); // bytes held and the most it may hold; 0, 0 when there is none
 /* A background load's split of LoadFile (src/wait/wait_load.c): while
  * o->files.defer points at one of these, a LoadFile that finds the file
  * packed (DSC, CompressedBG) reads it and stops there - `pending` set,

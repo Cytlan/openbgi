@@ -332,6 +332,14 @@ static void Parts(OpenBGI_t* o)
 		FileCache_Usage(o->files.fileCache, &used, &capacity);
 		fprintf(stderr, "openbgi: perf: file cache: %u of %u MB\n", (unsigned)(used >> 20), (unsigned)(capacity >> 20));
 	}
+	{ // the engine's own cache of unpacked files, and the loads it has answered since the last time
+		uint32_t used, capacity;
+		LoadFile_CacheUsage(o, &used, &capacity);
+		if(capacity)
+			fprintf(stderr, "openbgi: perf: unpacked files: %u of %u MB kept, %u loads answered from them\n", (unsigned)(used >> 20), (unsigned)(capacity >> 20),
+				(unsigned)(o->files.unpackHits - p->unpackHits));
+		p->unpackHits = o->files.unpackHits;
+	}
 	memset(&p->sum, 0, sizeof p->sum);
 	memset(&p->worst, 0, sizeof p->worst);
 }

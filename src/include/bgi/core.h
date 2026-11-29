@@ -243,7 +243,7 @@ struct OpenBGI
 		int optDebug;                         // --debug: 1 open the debugger, 2 open it paused
 		int optDetect;                        // --detect: the detection report
 		int optVersion;                       // --version
-		int optUnpackCache;                   // --unpack-cache=MB: the megabytes plus one (0: not given - UNPACK_CACHE_MB, file.h)
+		int optUnpackCache;                   // --unpack-cache=MB: the megabytes plus one (0: not given - by the machine's memory, file.h)
 		int optThreads;                       // --threads=N: the threads a frame is painted on (0: not given - BGI_THREADS, else one for each processor)
 		int optHelp;                          // --help
 		int optDialogs;                       // --dialogs=: 0 as the host has them (OPENBGI_CAP_DIALOGS), 1 in the frame, 2 the host's

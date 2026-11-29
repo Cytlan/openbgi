@@ -119,7 +119,8 @@ typedef struct PerfState
 	// BGI_PERF=2: where the time goes - this pass, the span's passes together and its longest one
 	int64_t partT0[PERF_PARTS]; // when the part began; 0: it is not running
 	PerfParts_t pass, sum, worst;
-	uint32_t helped; // the frames the sound's reader had mixed itself at the span's start
+	uint32_t helped;     // the frames the sound's reader had mixed itself at the span's start
+	uint32_t unpackHits; // .. and the loads the cache of unpacked files had answered
 	// the panel's picture: 0x00RRGGBB, w x h; NULL until it was made
 	int cell;                     // the text's cell height the picture was made for
 	uint8_t* glyphs;              // the characters ' ' .. '~' at that height, rendered once: PERF_GLYPHS cells of cell x cell coverage (NULL: no font)

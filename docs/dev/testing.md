@@ -95,6 +95,9 @@ on standard error every five seconds.
   frames are a second.
 - `file cache: N of M MB` is the game's own cache of loaded files. It is
   part of the process's memory and grows until it is full.
+- `unpacked files: N of M MB kept, K loads answered from them` is the
+  engine's cache in front of `LoadFile` (`--unpack-cache`). M follows
+  the machine's memory.
 - `tests/perf.c` runs it on clocks the test moves.
 
 ## The blitters' fast rows

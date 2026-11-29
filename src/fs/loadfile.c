@@ -18,6 +18,7 @@
  * directory.
  */
 #include "bgi/file.h"
+#include "bgi/host.h"
 #include "bgi/codec.h"
 #include "bgi/error.h"
 #include "bgi/vm.h"
@@ -102,14 +103,32 @@ static uint32_t UnpackInPlace(void* buf, uint32_t n)
 
 static uint32_t LoadFileNow(OpenBGI_t* o, void* buf, const char* arc, const char* name);
 
+uint32_t LoadFile_CacheMb(OpenBGI_t* o)
+{
+	uint64_t total = 0, avail = 0, mb;
+	if(o->engine.optUnpackCache > 0)
+	{
+		mb = (uint64_t)o->engine.optUnpackCache - 1;
+		return mb > 2047 ? 2047 : (uint32_t)mb; // (the capacity is a 32-bit count of bytes)
+	}
+	Host_MemoryStatusEx(o, &total, &avail);
+	mb = (total / 64 < avail / 8 ? total / 64 : avail / 8) >> 20;
+	return mb < UNPACK_CACHE_MIN_MB ? UNPACK_CACHE_MIN_MB : mb > UNPACK_CACHE_MAX_MB ? UNPACK_CACHE_MAX_MB : (uint32_t)mb;
+}
+
+void LoadFile_CacheUsage(OpenBGI_t* o, uint32_t* used, uint32_t* capacity)
+{
+	*used = *capacity = 0;
+	if(o->files.unpackCache)
+		FileCache_Usage(o->files.unpackCache, used, capacity);
+}
+
 // the cache of unpacked files, made at the first use; NULL when there is to be none
 static FileCache_t* UnpackCache(OpenBGI_t* o)
 {
 	if(!o->files.unpackCache && !o->files.unpackCacheOff)
 	{
-		uint32_t mb = o->engine.optUnpackCache > 0 ? (uint32_t)o->engine.optUnpackCache - 1 : UNPACK_CACHE_MB;
-		if(mb > 2047)
-			mb = 2047; // (the capacity is a 32-bit count of bytes)
+		uint32_t mb = LoadFile_CacheMb(o);
 		if(mb)
 			o->files.unpackCache = FileCache_New(mb << 20);
 		if(!o->files.unpackCache)

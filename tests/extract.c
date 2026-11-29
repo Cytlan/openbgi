@@ -374,6 +374,23 @@ int main(void)
 				CHECK(LoadFile(o, big, "d.arc", "d.txt") == 40 && LoadFile(o, big, "d.arc", "d.txt") == 40 && o->files.unpackHits == hits + 2 && !o->files.unpackCache);
 			}
 			CHECK(Engine_SelectProfile(o, "1.636"));
+			{ // its size: the option's, else by the machine's memory (the test host's: 1 GB, half of it free)
+				uint32_t used = 1, capacity = 1;
+				o->engine.optUnpackCache = 300 + 1;
+				CHECK(LoadFile_CacheMb(o) == 300);
+				o->engine.optUnpackCache = 5000 + 1;
+				CHECK(LoadFile_CacheMb(o) == 2047);
+				o->engine.optUnpackCache = 0;
+				CHECK(LoadFile_CacheMb(o) >= UNPACK_CACHE_MIN_MB && LoadFile_CacheMb(o) <= UNPACK_CACHE_MAX_MB);
+				LoadFile_CacheUsage(o, &used, &capacity);
+				CHECK(used == 0 && capacity == 0);
+				LoadFile_FreeCache(o); // (the option said "none" last: asked anew)
+				CHECK(LoadFile(o, big, "d.arc", "d.txt") == 40);
+				LoadFile_CacheUsage(o, &used, &capacity);
+				CHECK(used >= 40 && used < 4096 && capacity >= (uint32_t)UNPACK_CACHE_MIN_MB << 20 && capacity <= (uint32_t)UNPACK_CACHE_MAX_MB << 20);
+				LoadFile_FreeCache(o);
+				o->engine.optUnpackCache = 0 + 1;
+			}
 		}
 		memset(out, 0, sizeof out);
 		CHECK(LoadFileRangeDecoded(o, out, "c.arc", "c.cbg", 16, 6) == 0 && memcmp(out, pic + 16, 6) == 0);
