@@ -6,7 +6,7 @@
  *                      its window, for the paced rich output
  *                      (WaitTextRich of wait_text.c)
  *
- * An OpenBGI extension ("EF 08", docs/modding/obgi.md).  The original lays a
+ * An OpenBGI extension ("C8 08", docs/modding/obgi.md).  The original lays a
  * message out, reveals it glyph by glyph and simply does not show what
  * lies below the text area.  With scrolling on, the output's nodes live in
  * the window's text document (src/gfx/window/window_doc.c) and this file
@@ -38,7 +38,7 @@
  *
  * The click-wait cursor of the original is used unchanged; it is hidden
  * while its place is scrolled out of view.  The arrows are window items 6
- * (up) and 7 (down): their pictures and places come from "EF 09"
+ * (up) and 7 (down): their pictures and places come from "C8 09"
  * (o->text.textArrows), by default a triangle in the text colour at the
  * end of the first and the last line (the right end; the left end for
  * right-to-left text).

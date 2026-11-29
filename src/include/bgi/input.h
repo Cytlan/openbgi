@@ -228,14 +228,14 @@ typedef struct TouchState
 	int knob, knobDx, knobDy; // a drag from here takes hold of a knob, the thumb that much off the finger
 	int scrollRef;            // two-finger scroll: the fingers' middle when the last notch was counted
 	int ppi;                  // OpenBGI_TouchScale: the picture's pixels per inch, 0 unknown
-	int drag;                 // "EF 32": a finger is the left button held where it is (TOUCH_MODE_HOLD), for a program that scrolls under it
+	int drag;                 // "C8 32": a finger is the left button held where it is (TOUCH_MODE_HOLD), for a program that scrolls under it
 	// the last tap, for the debugger: where it was, where it clicked, the target there
 	int tapValid, tapX, tapY, tapToX, tapToY, tapKind;
 	uint32_t tapOwner;
 	int tapSerial; // counts the taps
 } TouchState_t;
 void Touch_Frame(OpenBGI_t* o);           // the start of a frame: the gestures' timers (a long press, a pointing finger at rest)
-void Touch_SetDrag(OpenBGI_t* o, int on); // "EF 32": fingers as a held left button from the next one that goes down
+void Touch_SetDrag(OpenBGI_t* o, int on); // "C8 32": fingers as a held left button from the next one that goes down
 // a pad's state as OpenBGI_Pad takes it, for any port: the host's, or the engine's own (PAD_PORT_OWN), which is no pad that "is there"
 void Pad_Port(OpenBGI_t* o, int port, const OpenBGI_PadState_t* state);
 

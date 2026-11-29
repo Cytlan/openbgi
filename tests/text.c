@@ -399,7 +399,7 @@ static RichChar_t* NodeAt(const RichState_t* r, int ofs)
  *
  *   word wrap  - a line of 10 cells and words of 7 letters: the original
  *                1.64 layout fills the line and breaks inside the third
- *                word; with "EF 03" every line starts with a word
+ *                word; with "C8 03" every line starts with a word
  *   width      - Text_LineWidth grows with the string, 0 for none
  *   direction  - "shalom abc 12" in Hebrew letters: in a right-to-left
  *                paragraph the Hebrew word starts at the right edge and

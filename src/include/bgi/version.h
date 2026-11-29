@@ -82,9 +82,24 @@ typedef enum OpFamily
 	OPFAM_C0,
 	OPFAM_D0,
 	OPFAM_E0,
-	OPFAM_EF, // OpenBGI's own extension family (src/vm/ops_obgi.c): not in any original build
+	OPFAM_OBGI, // OpenBGI's own extension family (src/vm/ops_obgi.c): not in any original build
 	OPFAM_COUNT
 } OpFamily_t;
+
+/* The byte OpenBGI's own family begins with.  No build of the original
+ * from 1.58 to 1.685 has an instruction or a family there, and it lies
+ * away from where they grow: the base instructions fill 00 .. 7E and
+ * E2 .. FB, a second family comes right beside the first (81, 91, 92) or
+ * right under one (7F).  Version 1.0 had it at EF, which 1.685 gave an
+ * instruction of its own.
+ *
+ * It is a property of the generation, so that the family can step aside
+ * again: Engine_ObgiByte says where a generation has it, the tables name
+ * the family by OBGI_BYTE, and a program's source never names the byte
+ * ("obgi.version").  A generation that takes OBGI_BYTE for itself gets
+ * another byte there, and the same in the row of kOpSet's main table. */
+#define OBGI_BYTE 0xc8
+uint8_t Engine_ObgiByte(EngineGen_t gen);
 
 typedef struct EngineProfile
 {
@@ -162,7 +177,7 @@ const struct InputSettings* Engine_GameInput(OpenBGI_t* o, int i);
 int Engine_RecordGame(OpenBGI_t* o, int index, const char* product, const char* hash, const char* name, const char* directory, const char* profile,
 	const char* options);
 
-/* The launcher's settings (the "EF 2C" and "EF 2D" instructions,
+/* The launcher's settings (the "C8 2C" and "C8 2D" instructions,
  * docs/modding/obgi.md): strings and lists of strings in openbgi.json, by key.
  * `path` "" names the file's top level: the launcher's own settings
  * there (its "launcher" object: any key), and two lists that can only be

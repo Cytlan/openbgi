@@ -141,7 +141,13 @@ static void Follow(Dis_t* d, uint32_t off)
 		d->kind[off] = K_CODE;
 		for(i = off + 1; i < off + in.len; i++)
 			d->kind[i] = K_INSIDE;
-		if(in.targetKind == 1)
+		if(in.targetKind && in.target > d->size)
+		{ // (nothing to label there: another build's encoding read as this one's, or a damaged file)
+			if(d->out)
+				AsmOut_Printf(d->out, "; problem: the instruction at 0x%04x refers to 0x%x, outside the code area\n", (unsigned)off, (unsigned)in.target);
+			d->problems++;
+		}
+		else if(in.targetKind == 1)
 		{
 			// a push_code_off ("06") followed by a call ("16") names a subroutine
 			int isCall = in.fam == 0 && in.op == 0x06 && off + in.len < d->size && d->area[off + in.len] == 0x16;
@@ -326,9 +332,14 @@ static void Preview(AsmOut_t* out, const uint8_t* s, uint32_t n, int utf8)
  * data when a string lies there, "dat_XXXX" for other data */
 static void Label(Dis_t* d, uint32_t off, char* buf, size_t n)
 {
-	uint8_t l = d->label[off];
+	uint8_t l = off <= d->size ? d->label[off] : 0;
 	const char* prefix = (l & L_CALL) ? "sub" : (l & L_JUMP) ? "loc"
 															 : "dat";
+	if(off > d->size)
+	{ // (outside the code area: there is no label, the listing names the offset)
+		snprintf(buf, n, "0x%x", (unsigned)off);
+		return;
+	}
 	if(l == L_DATA && d->kind[off] == K_DATA)
 	{
 		uint32_t limit = off;

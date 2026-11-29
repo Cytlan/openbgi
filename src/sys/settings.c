@@ -172,7 +172,7 @@ const uint8_t* Settings_Picture(OpenBGI_t* o, int* w, int* h, int* pitch, int* c
 	OpenBGI_t* p = o->settings.panel;
 	*w = *h = *pitch = *changes = 0;
 	*change = NULL;
-	// (only a picture with alpha can lie over the game: one without is a program that has not said "EF 31" yet)
+	// (only a picture with alpha can lie over the game: one without is a program that has not said "C8 31" yet)
 	if(!p || !f->pixels || f->bpp != 32 || p->screen.pic.mode != PM_ARGB32)
 		return NULL;
 	*w = f->width;

@@ -67,7 +67,7 @@ static int32_t MulShr(int32_t a, uint32_t b, int sh)
 	return (int32_t)((int64_t)p >> sh);
 }
 
-// the effects the transform, cross-fade and wipe blitters apply themselves (0 alpha copy, 1 and 0x20 blend) - into an RGB32 screen, which is all they draw into; any other, and any screen with alpha ("EF 31"), goes through a temporary and Bmp_BlitEffect
+// the effects the transform, cross-fade and wipe blitters apply themselves (0 alpha copy, 1 and 0x20 blend) - into an RGB32 screen, which is all they draw into; any other, and any screen with alpha ("C8 31"), goes through a temporary and Bmp_BlitEffect
 static int DirectEffect(int e)
 {
 	return e == 0 || e == 1 || e == 0x20;

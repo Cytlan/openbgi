@@ -18,7 +18,7 @@
  * (src/sys/launcher_src.c).
  *
  * What the program cannot do with the original's instructions it asks of
- * the engine with OpenBGI's own ("EF 2x", docs/modding/obgi.md), which this
+ * the engine with OpenBGI's own ("C8 2x", docs/modding/obgi.md), which this
  * module carries out: reading a folder of the host, looking at a folder
  * or an archive for a game, starting one, keeping settings.  The paths
  * and names here are UTF-8; the instructions convert from and to the
@@ -84,13 +84,13 @@ typedef struct LauncherState
 	uint32_t shotMs;              // .. and when the next picture of it is due
 	uint8_t* shot;                // the last picture kept of the running game: shotW x shotH pixels, B G R x; NULL for none
 	int shotW, shotH;
-	char* relaunch;                          // the command line "EF 29" left: the run is replaced at the frame's end
+	char* relaunch;                          // the command line "C8 29" left: the run is replaced at the frame's end
 	char* back;                              // the launcher's own command line while a game it started runs: the run after the game's (BGI_Free)
 	char backDir[0x408];                     // .. and the game directory that start began in
 	int hostQuit;                            // the host asked for the end (OpenBGI_Quit): no run follows this one
-	int cfgChanged;                          // "EF 2D" changed the settings since they were written,
+	int cfgChanged;                          // "C8 2D" changed the settings since they were written,
 	uint32_t cfgSaveMs;                      // .. and the host's clock at which they are written
-	struct LauncherDir* dirs[LAUNCHER_DIRS]; // the listings "EF 20" opened
+	struct LauncherDir* dirs[LAUNCHER_DIRS]; // the listings "C8 20" opened
 	char* dropped[LAUNCHER_DROPS];           // the paths dropped on the window that the program has not taken yet (UTF-8)
 	int droppedCount;
 	char gameIcon[40];                 // the launched game's icon: a file's name in LAUNCHER_ICONS, "" for none
@@ -127,7 +127,7 @@ typedef struct LauncherGame
 
 #define LAUNCHER_ENTRY_FILE   1
 #define LAUNCHER_ENTRY_FOLDER 2
-// Launcher_DirOpen's flags ("EF 20")
+// Launcher_DirOpen's flags ("C8 20")
 #define LAUNCHER_DIR_HIDDEN   1 // hidden entries too
 #define LAUNCHER_DIR_GAMES    2 // a search for games: what could be one among the entries is looked at ahead (Launcher_JobFor)
 #define LAUNCHER_DIR_DEEPER   4 // .. and the folders among them are listed ahead, each as with LAUNCHER_DIR_GAMES
@@ -180,7 +180,7 @@ int Launcher_DirEntry(OpenBGI_t* o, int h, int i, char* dst, size_t size); // LA
 void Launcher_DirClose(OpenBGI_t* o, int h);                               // 0 and unknown handles are ignored
 void Launcher_DirCloseAll(OpenBGI_t* o);
 
-/* What a program asks about the host through the settings ("EF 2C" with
+/* What a program asks about the host through the settings ("C8 2C" with
  * an empty path): "home", the folder the user's documents are in ("" when
  * the host names none) - where a folder browser starts; "separator", what
  * stands between the names of a path; and "language", the language of the
@@ -276,7 +276,7 @@ int Launcher_Return(OpenBGI_t* o);
  * ("90 C4").
  *
  * In a frame of the launcher's own run Launcher_Frame writes the settings
- * a moment after "EF 2D" changed them (Launcher_SettingsChanged);
+ * a moment after "C8 2D" changed them (Launcher_SettingsChanged);
  * Launcher_SaveSettings does so at once, as does the run's end. */
 void Launcher_Frame(OpenBGI_t* o, const OpenBGI_Frame_t* f);
 void Launcher_GameEnded(OpenBGI_t* o);
@@ -287,13 +287,13 @@ void Launcher_SaveSettings(OpenBGI_t* o);
 void Launcher_Free(OpenBGI_t* o);
 void Launcher_RunEnded(OpenBGI_t* o);
 
-/* The program lists the game at `path` ("EF 2D" with the key "preview"):
+/* The program lists the game at `path` ("C8 2D" with the key "preview"):
  * once in a run, it joins the games a host is handed (OpenBGI_PreviewNext)
  * when its settings name no icon, or no picture while first pictures are
  * made (Launcher_PreviewsOff says when not) and none was tried in vain.
  * 1 when it was looked at now. */
 int Launcher_Listed(OpenBGI_t* o, const char* path);
-// the number of first pictures that came in during this run, as text ("EF 2C" with the key "previews")
+// the number of first pictures that came in during this run, as text ("C8 2C" with the key "previews")
 int Launcher_PreviewCount(OpenBGI_t* o, char* dst, size_t size);
 /* The icon of the game at the native path `native` (a folder, a zip
  * archive or a disc image): that of its main program - not the setup,

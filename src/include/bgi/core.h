@@ -312,7 +312,7 @@ struct OpenBGI
 		VmHandler_t optable81[256];   // "81 xx", 1.69 build 472 on (ops_sys81.c)
 		VmHandler_t optableD0[256];   // "D0 xx", 1.535 on
 		VmHandler_t optableE0[256];   // "E0 xx", 1.588 on
-		VmHandler_t optableEF[256];   // "EF xx", the OpenBGI extensions (ops_obgi.c): every generation
+		VmHandler_t optableEF[256];   // "C8 xx", the OpenBGI extensions (ops_obgi.c): every generation
 		VmHandler_t optablemain[256]; // the base instructions and the family dispatchers
 		// src/vm/ops_sys.c
 		VmHandler_t optable80[256]; // system control
@@ -694,7 +694,7 @@ struct OpenBGI
 		BmpMgr_t* bmpMgr; // the one manager of the engine
 		// src/gfx/bitmap.c
 		int screenMode;                    // pixel mode of the back buffer
-		int seeThrough;                    // "EF 31": a 32-bit screen is made with alpha (ARGB32), and no background is drawn
+		int seeThrough;                    // "C8 31": a 32-bit screen is made with alpha (ARGB32), and no background is drawn
 		int bmpOption;                     // "90 0F": the key colour put ARGB32 pictures were composited over, 0 = none
 		int blitSse, blitSse2, blitTuning; // the CPU switches of the original's blitter selection
 		int blitTablesReady;               // Blit_InitTables was called
@@ -784,9 +784,9 @@ struct OpenBGI
 		int32_t linkSize, linkWidthPct, linkBold, linkItalic; // 0 = the text's
 		int32_t linkColour;                                   // -1 = the text's
 		// src/gfx/text/textext.c
-		int32_t textDirection;     // "EF 01": 0 the original left-to-right layout, 1 right-to-left paragraphs, 2 left-to-right paragraphs that may hold right-to-left text
-		int32_t textWordWrap;      // "EF 03": lines break between words in the generations before 1.492 too
-		int32_t textScroll;        // "EF 08": message text that does not fit its window scrolls (window.h: the text document)
+		int32_t textDirection;     // "C8 01": 0 the original left-to-right layout, 1 right-to-left paragraphs, 2 left-to-right paragraphs that may hold right-to-left text
+		int32_t textWordWrap;      // "C8 03": lines break between words in the generations before 1.492 too
+		int32_t textScroll;        // "C8 08": message text that does not fit its window scrolls (window.h: the text document)
 		int32_t textScrollMs;      // the time a scroll of one line takes, ms
 		TextArrow_t textArrows[2]; // [0] up, [1] down
 		// src/gfx/text/glyphs.c

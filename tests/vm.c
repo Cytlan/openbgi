@@ -34,7 +34,7 @@
  *   heap         - lalloc / lfree: tagged, non-overlapping blocks
  *   errors       - a jump to NULL raises a script error; an undefined
  *                  opcode has no handler
- *   extensions   - the "EF xx" family of OpenBGI's own instructions exists
+ *   extensions   - the "C8 xx" family of OpenBGI's own instructions exists
  *                  in the profile, reports its level and sets the text
  *                  switches it is there for
  *   later builds - the services that instructions of the later builds rely
@@ -48,7 +48,7 @@
  *   files        - "80 27" moving a file, the file accessor "81 28" ..
  *                  "81 2B" in both of its generations, the result codes
  *                  of the file dialog "81 38"
- *   launcher     - the instructions a launcher needs ("EF 2x"): a
+ *   launcher     - the instructions a launcher needs ("C8 2x"): a
  *                  folder's listing, the settings and what the engine says
  *                  of the host through them, no game where there is none
  *   program file - "81 3F" and what a program makes of the engine's own
@@ -806,7 +806,7 @@ static void TestErrors(OpenBGI_t* o)
 	}
 }
 
-/* The "EF xx" family (src/vm/ops_obgi.c, docs/modding/obgi.md): "EF 00" pushes
+/* The "C8 xx" family (src/vm/ops_obgi.c, docs/modding/obgi.md): "C8 00" pushes
  * the level of the extensions; the switches take their arguments off the
  * stack, push nothing, and land in the text engine's variables - a
  * direction other than 1 or 2 is 0, an encoding other than 0 or 1 changes
@@ -821,14 +821,14 @@ static void TestExtensions(OpenBGI_t* o)
 	static const int dirs[][2] = {{1, 1}, {2, 2}, {0, 0}, {5, 0}, {-1, 0}};
 	printf("extensions\n");
 	a.len = 0;
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x00); // obgi.version
 	CHECK(Eval(o, &a) == 3);
 	for(mode = 0; mode < 5; mode++)
 	{
 		a.len = 0;
 		PushI8(&a, dirs[mode][0]);
-		Op(&a, 0xef);
+		Op(&a, OBGI_BYTE);
 		A8(&a, 0x01);  // obgi.text_direction
 		PushI8(&a, 7); // (what Eval expects to find: the instruction itself pushes nothing)
 		CHECK(Eval(o, &a) == 7);
@@ -836,52 +836,52 @@ static void TestExtensions(OpenBGI_t* o)
 	}
 	a.len = 0;
 	PushI8(&a, 1);
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x02); // obgi.text_encoding(1): UTF-8
 	PushI8(&a, 7);
 	CHECK(Eval(o, &a) == 7);
 	CHECK(o->enc.textUtf8 == 1);
 	a.len = 0;
 	PushI8(&a, 9); // not an encoding: nothing changes
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x02);
 	PushI8(&a, 0);
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x02); // and back to Shift-JIS
 	PushI8(&a, 7);
 	CHECK(Eval(o, &a) == 7);
 	CHECK(o->enc.textUtf8 == 0);
 	a.len = 0;
 	PushI8(&a, 1);
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x03); // obgi.text_word_wrap(1)
 	PushI8(&a, 1);
 	PushI16(&a, 200);
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x08); // obgi.text_scroll(1, 200)
 	PushI8(&a, 7);
 	CHECK(Eval(o, &a) == 7);
 	CHECK(o->text.textWordWrap == 1 && o->text.textScroll == 1 && o->text.textScrollMs == 200);
 	a.len = 0;
 	PushI8(&a, 0);
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x03);
 	PushI8(&a, 0);
 	PushI8(&a, 0); // a time of 0 keeps the 200
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x08);
 	PushI8(&a, 7);
 	CHECK(Eval(o, &a) == 7);
 	CHECK(o->text.textWordWrap == 0 && o->text.textScroll == 0 && o->text.textScrollMs == 200);
 	a.len = 0;
-	Op(&a, 0xef);
+	Op(&a, OBGI_BYTE);
 	A8(&a, 0x7f); // no such instruction in the family
 	Ret(&a);
 	if(BGI_TRY(o, f))
 	{
 		Run(o, &a);
 		BGI_END_TRY(o, f);
-		CHECK(!"an undefined EF instruction must raise");
+		CHECK(!"an undefined obgi instruction must raise");
 	}
 	else
 	{
@@ -1363,13 +1363,13 @@ static void TestLauncherWaits(OpenBGI_t* o)
 	list.len = 0;
 	PushI32(&list, path);
 	PushI8(&list, 6); // the flags: for games, and deeper
-	A8(&list, 0xef);
+	A8(&list, OBGI_BYTE);
 	A8(&list, 0x20);
 	Ret(&list);
 	look.len = 0;
 	PushI32(&look, path);
 	PushI32(&look, info);
-	A8(&look, 0xef);
+	A8(&look, OBGI_BYTE);
 	A8(&look, 0x28);
 	Ret(&look);
 	o->launcher.running = 1;
@@ -1384,10 +1384,10 @@ static void TestLauncherWaits(OpenBGI_t* o)
 	OpenBGI_JobDone(o, job);
 	CHECK(Thread_PollWait(o, gT) == 1 && Depth() == 1 && !(Thread_GetFlags(gT) & THR_FLAG_WAITING));
 	h = Top();
-	CHECK(Step(o, gT) == 4 && h >= 1 && Call(o, 0xef, 0x21, &h, 1) == 3);
+	CHECK(Step(o, gT) == 4 && h >= 1 && Call(o, OBGI_BYTE, 0x21, &h, 1) == 3);
 	close.len = 0;
 	PushI32(&close, h);
-	A8(&close, 0xef);
+	A8(&close, OBGI_BYTE);
 	A8(&close, 0x23);
 	PushI8(&close, 7);
 	CHECK(Eval(o, &close) == 7);
@@ -1424,16 +1424,16 @@ static void TestLauncherWaits(OpenBGI_t* o)
 	OpenBGI_Delete(w);
 }
 
-/* The launcher's instructions, with a folder made under bin/.  "EF 20"
+/* The launcher's instructions, with a folder made under bin/.  "C8 20"
  * reads a folder: its folders first, then its files, each by name without
- * regard to case, the hidden ones only with flag 1 and then last; "EF 22"
- * gives an entry's name and kind (2 a folder, 1 a file, 0 none).  "EF 2C"
- * and "EF 2D" read and write the settings: -1 for a value that is not
+ * regard to case, the hidden ones only with flag 1 and then last; "C8 22"
+ * gives an entry's name and kind (2 a folder, 1 a file, 0 none).  "C8 2C"
+ * and "C8 2D" read and write the settings: -1 for a value that is not
  * there, a value 0 deletes; "separator" and "language" are the engine's
- * word about the host and cannot be set.  "EF 28" finds no game in a
- * folder without one, and "EF 29" then starts nothing.  In a launcher's
- * run on a host that reads beside the frames (OPENBGI_CAP_JOBS), "EF 20"
- * and "EF 28" wait: the thread goes on with the same results once the
+ * word about the host and cannot be set.  "C8 28" finds no game in a
+ * folder without one, and "C8 29" then starts nothing.  In a launcher's
+ * run on a host that reads beside the frames (OPENBGI_CAP_JOBS), "C8 20"
+ * and "C8 28" wait: the thread goes on with the same results once the
  * host has run the job and handed it back, at once when the answer was
  * read ahead, and with 0 when the run ends first; a thread that stops
  * waiting leaves a job the host can still hand back. */
@@ -1456,46 +1456,46 @@ static void TestLauncher(OpenBGI_t* o)
 
 	args[0] = path;
 	args[1] = 0;
-	h = Call(o, 0xef, 0x20, args, 2);
-	CHECK(h >= 1 && Call(o, 0xef, 0x21, &h, 1) == 3);
+	h = Call(o, OBGI_BYTE, 0x20, args, 2);
+	CHECK(h >= 1 && Call(o, OBGI_BYTE, 0x21, &h, 1) == 3);
 	args[0] = h;
 	args[2] = out;
 	args[3] = 64;
 	args[1] = 0;
-	CHECK(Call(o, 0xef, 0x22, args, 4) == 2 && strcmp((char*)d + 0x400, "Sub") == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x22, args, 4) == 2 && strcmp((char*)d + 0x400, "Sub") == 0);
 	args[1] = 1;
-	CHECK(Call(o, 0xef, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, "A.zip") == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, "A.zip") == 0);
 	args[1] = 2;
-	CHECK(Call(o, 0xef, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, "b.txt") == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, "b.txt") == 0);
 	args[1] = 3;
-	CHECK(Call(o, 0xef, 0x22, args, 4) == 0 && d[0x400] == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x22, args, 4) == 0 && d[0x400] == 0);
 	args[1] = 1;
 	args[3] = 3; // room for two characters
-	CHECK(Call(o, 0xef, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, "A.") == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, "A.") == 0);
 	{
 		Asm_t a;
 		a.len = 0;
 		PushI32(&a, h);
-		A8(&a, 0xef);
+		A8(&a, OBGI_BYTE);
 		A8(&a, 0x23); // dir_close pushes nothing
 		PushI8(&a, 7);
 		CHECK(Eval(o, &a) == 7);
 	}
-	CHECK(Call(o, 0xef, 0x21, &h, 1) == 0); // closed
+	CHECK(Call(o, OBGI_BYTE, 0x21, &h, 1) == 0); // closed
 	args[0] = path;
 	args[1] = 1;
-	h = Call(o, 0xef, 0x20, args, 2);
-	CHECK(h >= 1 && Call(o, 0xef, 0x21, &h, 1) == 4);
+	h = Call(o, OBGI_BYTE, 0x20, args, 2);
+	CHECK(h >= 1 && Call(o, OBGI_BYTE, 0x21, &h, 1) == 4);
 	args[0] = h;
 	args[1] = 3;
 	args[2] = out;
 	args[3] = 64;
-	CHECK(Call(o, 0xef, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, ".hidden") == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x22, args, 4) == 1 && strcmp((char*)d + 0x400, ".hidden") == 0);
 	{
 		Asm_t a;
 		a.len = 0;
 		PushI32(&a, h);
-		A8(&a, 0xef);
+		A8(&a, OBGI_BYTE);
 		A8(&a, 0x23);
 		PushI8(&a, 7);
 		CHECK(Eval(o, &a) == 7);
@@ -1503,20 +1503,20 @@ static void TestLauncher(OpenBGI_t* o)
 	strcpy((char*)d + 0x100, "bin/test_vm_dir/none");
 	args[0] = path;
 	args[1] = 0;
-	CHECK(Call(o, 0xef, 0x20, args, 2) == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x20, args, 2) == 0);
 
 	// no game here: nothing to find, nothing to start
 	strcpy((char*)d + 0x100, DIR);
 	memset(d + 0x600, 0xff, 212);
 	args[0] = path;
 	args[1] = info;
-	CHECK(Call(o, 0xef, 0x28, args, 2) == 0 && d[0x600] == 0 && d[0x600 + 211] == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x28, args, 2) == 0 && d[0x600] == 0 && d[0x600 + 211] == 0);
 	d[0x300] = 0;
 	args[0] = path;
 	args[1] = key; // the profile: ""
 	args[2] = 0;   // no patches
 	args[3] = key; // no options
-	CHECK(Call(o, 0xef, 0x29, args, 4) == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x29, args, 4) == 0);
 	TestLauncherWaits(o);
 
 	// the settings: path "" is the launcher's own place
@@ -1528,30 +1528,30 @@ static void TestLauncher(OpenBGI_t* o)
 	args[2] = 0;
 	args[3] = out;
 	args[4] = 64;
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 0xffffffffu && d[0x400] == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 0xffffffffu && d[0x400] == 0);
 	args[3] = val;
-	CHECK(Call(o, 0xef, 0x2d, args, 4) == 1);
+	CHECK(Call(o, OBGI_BYTE, 0x2d, args, 4) == 1);
 	args[3] = out;
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 5 && strcmp((char*)d + 0x400, "waves") == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 5 && strcmp((char*)d + 0x400, "waves") == 0);
 	args[2] = 1;
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 0xffffffffu);
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 0xffffffffu);
 	args[2] = 0;
 	args[3] = 0; // a value 0 deletes
-	CHECK(Call(o, 0xef, 0x2d, args, 4) == 1);
+	CHECK(Call(o, OBGI_BYTE, 0x2d, args, 4) == 1);
 	args[3] = out;
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 0xffffffffu);
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 0xffffffffu);
 	// what the engine says of the host
 	strcpy((char*)d + 0x300, "separator");
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 1 && (d[0x400] == '/' || d[0x400] == '\\') && d[0x401] == 0);
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 1 && (d[0x400] == '/' || d[0x400] == '\\') && d[0x401] == 0);
 	args[3] = val;
-	CHECK(Call(o, 0xef, 0x2d, args, 4) == 0); // not a setting
+	CHECK(Call(o, OBGI_BYTE, 0x2d, args, 4) == 0); // not a setting
 	args[3] = out;
 	strcpy((char*)d + 0x300, "language");
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 2 && (strcmp((char*)d + 0x400, "en") == 0 || strcmp((char*)d + 0x400, "ja") == 0));
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 2 && (strcmp((char*)d + 0x400, "en") == 0 || strcmp((char*)d + 0x400, "ja") == 0));
 	strcpy((char*)d + 0x300, "home");
-	CHECK(Call(o, 0xef, 0x2c, args, 5) != 0xffffffffu);
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) != 0xffffffffu);
 	args[2] = 1;
-	CHECK(Call(o, 0xef, 0x2c, args, 5) == 0xffffffffu); // one value
+	CHECK(Call(o, OBGI_BYTE, 0x2c, args, 5) == 0xffffffffu); // one value
 
 	snprintf(file, sizeof file, "%s/b.txt", DIR);
 	remove(file);

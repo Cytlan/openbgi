@@ -608,7 +608,7 @@ int BmpMgr_DrawTextEx(OpenBGI_t* o, BmpMgr_t* m, Bmp_t* dst, int* measure, int x
 }
 
 /* BmpMgr_DrawTextEx without wrapping; *measure receives the widest line.
- * (OpenBGI: while the text direction of "EF 01" is not 0 the string goes
+ * (OpenBGI: while the text direction of "C8 01" is not 0 the string goes
  * through the bidirectional layout, so that a caption in Arabic or Hebrew
  * is joined and ordered like the message text.) */
 int BmpMgr_DrawText(OpenBGI_t* o, BmpMgr_t* m, Bmp_t* dst, int* measure, int x, int y, const char* str, int handle,

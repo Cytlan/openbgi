@@ -19,7 +19,7 @@
  *           tap; moving them makes SCROLL
  *   SCROLL  two fingers moving: a wheel notch for every scroll step their
  *           middle moves up or down
- *   HOLD    a program asked for the finger itself ("EF 32", `drag`): from
+ *   HOLD    a program asked for the finger itself ("C8 32", `drag`): from
  *           when it goes down until it lifts it is the left button, held
  *           where the finger is, and the pointer follows it.  Nothing is
  *           aimed, no long press, no flick, no second finger: the program

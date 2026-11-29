@@ -68,7 +68,7 @@
 #define MESSAGE_WIDTH 96         // .. and characters of each
 #define FILE_MAX      0x1000000u // a source file larger than this is none
 #define CACHE_FILES   64         // files a compile may read or look for and still be kept,
-#define CACHE_FORMAT  1          // .. and the cache file's layout
+#define CACHE_FORMAT  2          // .. and the cache file's layout (2: what OpenBGI's own instructions begin with changed, EF to C8)
 static const char kPackMagic[8] = {'O', 'B', 'G', 'I', 'P', 'A', 'C', 'K'};
 static const char kCacheMagic[8] = {'O', 'B', 'G', 'I', 'C', 'A', 'C', 'H'};
 

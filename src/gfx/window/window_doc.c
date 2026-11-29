@@ -6,7 +6,7 @@
  *                text layer kept as a list, so that text which does not
  *                fit the text area can be scrolled (src/include/bgi/gfx/window.h)
  *
- * An OpenBGI extension ("EF 08", docs/modding/obgi.md).  The original draws
+ * An OpenBGI extension ("C8 08", docs/modding/obgi.md).  The original draws
  * glyphs into the text layer and forgets them: a message longer than the
  * text area is cut off at its bottom.  With scrolling on, the rich text
  * outputs (the paced one of src/wait/wait_text.c and the immediate
@@ -20,7 +20,7 @@
 #include "window_internal.h"
 #include "bgi/core.h"
 
-// scrolling is on ("EF 08") and the window writes horizontally: its text goes through a document
+// scrolling is on ("C8 08") and the window writes horizontally: its text goes through a document
 int Window_DocActive(OpenBGI_t* o, Window_t* w)
 {
 	return o->text.textScroll && Window_GetDrawStyle(w) == 0;

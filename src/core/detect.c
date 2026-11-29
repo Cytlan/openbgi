@@ -436,7 +436,7 @@ static OpFamily_t FamilyIndex(int fam)
 		int byte;
 		OpFamily_t fam;
 	} kMap[] = {{0x7f, OPFAM_7F}, {0x80, OPFAM_80}, {0x81, OPFAM_81}, {0x90, OPFAM_90}, {0x91, OPFAM_91}, {0x92, OPFAM_92},
-		{0xa0, OPFAM_A0}, {0xb0, OPFAM_B0}, {0xc0, OPFAM_C0}, {0xd0, OPFAM_D0}, {0xe0, OPFAM_E0}, {0xef, OPFAM_EF}};
+		{0xa0, OPFAM_A0}, {0xb0, OPFAM_B0}, {0xc0, OPFAM_C0}, {0xd0, OPFAM_D0}, {0xe0, OPFAM_E0}, {OBGI_BYTE, OPFAM_OBGI}};
 	size_t i;
 	if(fam == 0)
 		return OPFAM_MAIN;
@@ -551,7 +551,7 @@ static void CheckArgs(const DisMap_t* m, const AsmInsn_t* in, const uint32_t* hi
 /* Collect the instructions of every program as the disassembler's flow
  * analysis finds them under `gen`: base instructions by their opcode,
  * family instructions by family and second byte (the user instructions
- * "FF xx" and OpenBGI's own "EF xx" are not engine evidence). */
+ * "FF xx" and OpenBGI's own "C8 xx" are not engine evidence). */
 static void CollectUse(const DetectSet_t* s, EngineGen_t gen, OpUse_t* u)
 {
 	uint32_t hist[ARG_LOOKBACK];
@@ -584,7 +584,7 @@ static void CollectUse(const DetectSet_t* s, EngineGen_t gen, OpUse_t* u)
 				n++;
 			hist[n - 1] = off;
 			f = FamilyIndex(in.fam);
-			if(f == OPFAM_COUNT || f == OPFAM_EF)
+			if(f == OPFAM_COUNT || f == OPFAM_OBGI)
 				continue;
 			if(!u->used[f][in.op])
 			{
@@ -625,7 +625,7 @@ static void FitGeneration(const OpUse_t* u, EngineGen_t gen, GenFit_t* fit)
 	memset(fit, 0, sizeof *fit);
 	for(f = 0; f < OPFAM_COUNT; f++)
 	{
-		if(f == OPFAM_EF)
+		if(f == OPFAM_OBGI)
 			continue;
 		for(op = 0; op < 256; op++)
 		{

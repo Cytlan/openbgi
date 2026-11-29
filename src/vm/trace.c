@@ -105,8 +105,8 @@ static int TraceFamilyOf(const uint8_t* code, int* op)
 		return OPFAM_D0;
 	if(code[0] == 0xe0)
 		return OPFAM_E0;
-	if(code[0] == 0xef)
-		return OPFAM_EF;
+	if(code[0] == OBGI_BYTE)
+		return OPFAM_OBGI;
 	for(i = 0; i < 8; i++)
 		if(code[0] == kLead[i])
 			return kFam[i];

@@ -4,7 +4,7 @@
  *
  * tests/settings.c - unit test of the settings over a running game
  *                    (src/sys/settings.c, bgi/settings.h): the panel's
- *                    engine, its see-through picture ("EF 31") in the
+ *                    engine, its see-through picture ("C8 31") in the
  *                    screen layer, the input it takes and what its
  *                    program reads and sets; built as test_settings by
  *                    `make test`

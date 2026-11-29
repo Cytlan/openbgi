@@ -183,8 +183,8 @@ void Menu_SetCursorColours(OpenBGI_t* o, uint32_t c0, uint32_t c1);             
 void Menu_SetWheelMove(OpenBGI_t* o, int on, int curve, int duration, int fps); // "90 A6": the wheel moves the pointer
 int WaitTextOut_IsDirty(OpenBGI_t* o, Wait_t* w);                               // wait_text.c, also the menus' isDirty: nothing to present below the draw limit
 
-/* The launcher's instructions that read from a drive ("EF 20" a folder's
- * listing, "EF 28" a look at a game) on a host that does such work beside
+/* The launcher's instructions that read from a drive ("C8 20" a folder's
+ * listing, "C8 28" a look at a game) on a host that does such work beside
  * the frames (bgi/launcher.h, Launcher_JobFor): the thread waits for the
  * job and gets the instruction's result when it is back (vm/ops_obgi.c).
  * Launcher_JobGone tells the wait that its job went with the run. */

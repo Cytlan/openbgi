@@ -12,7 +12,7 @@
  *                  fade ("91 90", "91 92", "92 90")
  *   WaitTextRichV  the same for vertical writing (a window with draw style 1)
  *
- * OpenBGI adds one thing the original does not have: with "EF 08" a
+ * OpenBGI adds one thing the original does not have: with "C8 08" a
  * horizontal WaitTextRich whose text is longer than the window scrolls.
  * That lives in wait_text_scroll.c; the hooks here are marked "(OpenBGI)".
  *
@@ -267,7 +267,7 @@ static int WaitTextOut_Poll(OpenBGI_t* o, Wait_t* base)
 		w->input &= 0x7fffffffu;
 	if(!w->allowKeys)
 		w->input &= ~0x2080u;
-	scrolling = WaitTextScroll_Active(w); // OpenBGI "EF 08": a long message scrolls
+	scrolling = WaitTextScroll_Active(w); // OpenBGI "C8 08": a long message scrolls
 	if(scrolling)
 		WaitTextScroll_Input(o, w); // the wheel, the up / down keys and the arrows move the view
 	if(w->input)
@@ -743,7 +743,7 @@ int WaitTextRich_Prepare(OpenBGI_t* o, WaitTextRich_t* w, const char* str, int r
 	int32_t cur[2], style[5], lines;
 	Rect_t area;
 	int adv, font, proportional, ok;
-	/* OpenBGI "EF 08": with scrolling on, a horizontal output lays its text
+	/* OpenBGI "C8 08": with scrolling on, a horizontal output lays its text
 	 * out in the coordinates of the window's text document and hands the
 	 * nodes to it (window.h); wait_text_scroll.c then does the stepping */
 	TextDoc_t* doc = (Window_DocActive(o, win) && w->t.w.vt == &WaitTextRich_Vtbl.base) ? Window_Doc(o, win) : NULL;
@@ -901,7 +901,7 @@ static void RichShowStep(OpenBGI_t* o, WaitTextRich_t* w)
 static int WaitTextRich_Step(OpenBGI_t* o, WaitTextOut_t* t)
 {
 	WaitTextRich_t* w = (WaitTextRich_t*)t;
-	if(WaitTextScroll_Active(t)) // OpenBGI "EF 08"
+	if(WaitTextScroll_Active(t)) // OpenBGI "C8 08"
 		return WaitTextScroll_Step(o, t);
 	if(!(Wait_TimerExpired(o, &t->w) || t->fast || t->finishNow || t->autoAdvanceAt != 0))
 		return 0;

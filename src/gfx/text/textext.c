@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: GPL-2.0-only
  *
  * textext.c - the OpenBGI extensions of the text engine: their settings
- *             and the helpers the "EF xx" instructions call
+ *             and the helpers the "C8 xx" instructions call
  *             (src/include/bgi/gfx/text.h, docs/modding/obgi.md)
  *
  * No original build has any of this.  The settings sit in o->text beside
  * the engine's own (text.c) and start out off, so a game that never issues
- * an "EF" instruction is laid out exactly as before:
+ * an "C8" instruction is laid out exactly as before:
  *
  *   textDirection  right-to-left and mixed-direction text (layout_bidi.c)
  *   textWordWrap   line breaks between words for the generations whose
@@ -25,24 +25,24 @@
 #include "text_internal.h"
 #include "bgi/core.h"
 
-void Text_SetDirection(OpenBGI_t* o, int mode) // "EF 01"
+void Text_SetDirection(OpenBGI_t* o, int mode) // "C8 01"
 {
 	o->text.textDirection = (mode == 1 || mode == 2) ? mode : 0;
 }
 
-void Text_SetWordWrap(OpenBGI_t* o, int on) // "EF 03"
+void Text_SetWordWrap(OpenBGI_t* o, int on) // "C8 03"
 {
 	o->text.textWordWrap = on != 0;
 }
 
-void Text_SetScrolling(OpenBGI_t* o, int on, int msPerLine) // "EF 08"
+void Text_SetScrolling(OpenBGI_t* o, int on, int msPerLine) // "C8 08"
 {
 	o->text.textScroll = on != 0;
 	if(msPerLine > 0)
 		o->text.textScrollMs = msPerLine;
 }
 
-/* "EF 09" (one arrow of the two): take a private copy of script bitmap
+/* "C8 09" (one arrow of the two): take a private copy of script bitmap
  * `bmp` as the picture of arrow `which` (0 up, 1 down), or go back to the
  * built-in triangle for -1, and remember where the arrow goes.  1 ok, 0
  * when the bitmap does not exist (the position is stored anyway). */
@@ -110,7 +110,7 @@ static int BreaksAnywhere(OpenBGI_t* o, uint32_t code, int len)
 		(code >= 0xff00 && code <= 0xffef) || code >= 0x20000;
 }
 
-/* The word starting at `p` for the word wrap of "EF 03": everything up to
+/* The word starting at `p` for the word wrap of "C8 03": everything up to
  * a space, a control byte or a character lines may break next to.  It is
  * copied to `out` (which must hold strlen(p) + 1 bytes); the byte count, 0
  * when `p` does not start a word. */
@@ -130,7 +130,7 @@ int Text_WrapWordRun(OpenBGI_t* o, char* out, const char* p)
 	return n;
 }
 
-/* "EF 0A": see text.h.  The string is laid out by the message layout from
+/* "C8 0A": see text.h.  The string is laid out by the message layout from
  * the start of a line of the window; the first glyph that lands on line
  * `lines` (counted from 0) marks the cut.  When that leaves more than
  * `maxBytes` bytes, the cut moves back to the start of the last line that
@@ -201,7 +201,7 @@ int Text_Fit(OpenBGI_t* o, Window_t* win, char* dst, const char* src, int lines,
 	return cut;
 }
 
-/* "EF 0B": the width of `str` set on one line in font `font`: from the
+/* "C8 0B": the width of `str` set on one line in font `font`: from the
  * left edge of its first glyph to the right edge of its last, in whatever
  * order the layout places them.  0 for an empty string or an unknown font. */
 int Text_LineWidth(OpenBGI_t* o, const char* str, int font, int proportional)

@@ -59,7 +59,7 @@ static int LayoutAndBlit(OpenBGI_t* o, int vertical, Bmp_t* text, int* outRectCo
 	return ok;
 }
 
-/* OpenBGI ("EF 08"): the horizontal immediate layout up to the blit - the
+/* OpenBGI ("C8 08"): the horizontal immediate layout up to the blit - the
  * dictionary from `tags`, the layout, the readings, the alignment - with
  * the nodes left in `rich` for the caller (the text document of a
  * scrolling window, src/gfx/window/window_doc.c).  1 ok, 0 for an unknown

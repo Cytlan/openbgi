@@ -112,6 +112,12 @@ int Engine_SelectProfile(OpenBGI_t* o, const char* name)
 	return 0;
 }
 
+uint8_t Engine_ObgiByte(EngineGen_t gen)
+{
+	BGI_UNUSED(gen); // every generation so far
+	return OBGI_BYTE;
+}
+
 const EngineProfile_t* Engine_ProfileOfGen(EngineGen_t gen)
 {
 	return &kDefaultProfiles[gen];
@@ -1092,10 +1098,10 @@ int Engine_SaveGamesJson(OpenBGI_t* o, const char* path)
 
 // ---- opcode overrides ------------------------------------------------------------
 
-// the family of a spec's "main" / "7F" / "80" .. "EF" prefix (n characters); -1 when unknown
+// the family of a spec's "main" / "7F" / "80" .. "E0", "C8" prefix (n characters); -1 when unknown
 static int FamilyOf(const char* s, size_t n)
 {
-	static const char* const names[OPFAM_COUNT] = {"main", "7F", "80", "81", "90", "91", "92", "A0", "B0", "C0", "D0", "E0", "EF"};
+	static const char* const names[OPFAM_COUNT] = {"main", "7F", "80", "81", "90", "91", "92", "A0", "B0", "C0", "D0", "E0", "C8"};
 	int i;
 	for(i = 0; i < OPFAM_COUNT; i++)
 		if(strlen(names[i]) == n && strncmp(names[i], s, n) == 0)

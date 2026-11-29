@@ -1062,7 +1062,7 @@ void Asm_AssembleTo(OpenBGI_t* o, const char* text, size_t len, EngineGen_t gen,
 				: fam == 0xc0                                  ? OPFAM_C0
 				: fam == 0xd0                                  ? OPFAM_D0
 				: fam == 0xe0                                  ? OPFAM_E0
-				: fam == 0xef                                  ? OPFAM_EF
+				: fam == OBGI_BYTE                                  ? OPFAM_OBGI
 															   : OPFAM_COUNT;
 			if(f != OPFAM_COUNT && !OpSet_Has(f, st->op, a.gen))
 				Warn(&a, st->line, "%s%s0x%02x is not defined in engine %s", fam ? Asm_FamilyName(fam) : "", fam ? "." : "op ", st->op, kGenNames[a.gen]);

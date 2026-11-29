@@ -92,7 +92,7 @@ Memory an instruction allocates before such a load is taken with
 - One opcode byte. `80`, `81`, `90`, `91`, `92`, `A0`, `B0`, `C0`,
   `D0`, `E0`, `7F` read a second byte and dispatch through a family
   table. `FF` is the user-defined instruction mechanism (`userop.c`).
-  `EF` is OpenBGI's own family (`ops_obgi.c`,
+  `C8` is OpenBGI's own family (`ops_obgi.c`,
   [../modding/obgi.md](../modding/obgi.md)).
 - Base instructions `00 .. 7F` (`ops_base.c`) take operands from the
   evaluation stack; a few read inline bytes after the opcode (`00` i8,

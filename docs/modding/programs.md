@@ -289,7 +289,7 @@ archive. `-b` adds the instruction bytes, `-O` the offsets. `-e any`
 | `sys` | 80 | | `snd` | A0 |
 | `sys81` | 81 | | `ext0`, `ext1`, `ext2` | B0, C0, E0 |
 | `sys7f` | 7F (1.667 and later) | | `eval` | D0 |
-| `gfx0`, `gfx1`, `gfx2` | 90, 91, 92 | | `obgi` | EF (OpenBGI's own) |
+| `gfx0`, `gfx1`, `gfx2` | 90, 91, 92 | | `obgi` | C8 (OpenBGI's own) |
 | | | | `user` | FF |
 
 | Instruction | Operands |

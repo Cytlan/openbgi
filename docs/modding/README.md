@@ -24,6 +24,7 @@ Nothing writes into the game's folder at any step.
 | [patches.md](patches.md) | Making and using patch zips |
 | [obgi.md](obgi.md) | OpenBGI's own instructions: UTF-8, right-to-left text, word wrap, scrolling messages, patterns |
 | [launcher.md](launcher.md) | Changing OpenBGI's launcher |
+| [migrating.md](migrating.md) | Moving a mod from OpenBGI 1.0 to 1.1 |
 | [debugger.md](debugger.md) | Watching and stepping a game's scripts |
 
 ## The tools

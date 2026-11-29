@@ -157,12 +157,12 @@ sanitizer.
 
 ## Adding an instruction of OpenBGI's own
 
-The `EF` family is kept small on purpose. Propose a new instruction on
+The `C8` family is kept small on purpose. Propose a new instruction on
 the issue tracker before writing it.
 
 1. The handler in `src/vm/ops_obgi.c`, and its line in
    `Vm_OptableEFInit`.
-2. Its number in the "family EF" row of `src/vm/opset.c`.
+2. Its number in the "family C8" row of `src/vm/opset.c`.
 3. Its name in `src/asm/opnames.c` and its stack effect in
    `src/asm/opstack.c`.
 4. `OBGI_VERSION` one higher.

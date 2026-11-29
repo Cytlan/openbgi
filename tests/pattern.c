@@ -2,7 +2,7 @@
  * This file is part of OpenBGI (https://openbgi.net).
  * SPDX-License-Identifier: GPL-2.0-only
  *
- * tests/pattern.c - unit test of the gray patterns of "EF 30"
+ * tests/pattern.c - unit test of the gray patterns of "C8 30"
  *                   (src/gfx/pattern.c, declared in src/include/bgi/gfx/pattern.h);
  *                   built as test_pattern by `make test`
  *

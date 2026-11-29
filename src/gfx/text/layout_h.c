@@ -28,9 +28,9 @@
  * are gated on the generation.  *outLines receives the line count, `cur`
  * the cursor behind the text.  1 ok, 0 when the font is unknown.
  *
- * OpenBGI extensions (docs/modding/obgi.md): with o->text.textWordWrap ("EF 03")
+ * OpenBGI extensions (docs/modding/obgi.md): with o->text.textWordWrap ("C8 03")
  * the word keeping and the swallowed space also apply before 1.492, and
- * while o->text.textDirection ("EF 01") is not 0 the whole layout is done
+ * while o->text.textDirection ("C8 01") is not 0 the whole layout is done
  * by Text_LayoutCoreBidi instead. */
 int Text_LayoutCoreH(OpenBGI_t* o, RichState_t* rich, int32_t* outLines, const char* str, int rubyOn, RubyDict_t* dict,
 	int32_t cur[2], const Rect_t* area, int adv, int font, int proportional,
@@ -50,7 +50,7 @@ int Text_LayoutCoreH(OpenBGI_t* o, RichState_t* rich, int32_t* outLines, const c
 	char word[0x400], run[0x100], tagBuf[0x100], buf[TEXT_CHAR_MAX];
 	char* wordRun;
 
-	if(o->text.textDirection != 0) // OpenBGI "EF 01": bidirectional text has a layout of its own
+	if(o->text.textDirection != 0) // OpenBGI "C8 01": bidirectional text has a layout of its own
 		return Text_LayoutCoreBidi(o, rich, outLines, str, rubyOn, dict, cur, area, adv, font, proportional, hang, colour, style);
 	if(!BmpMgr_FontInfo(o->text.textBmpMgr, &fi, font))
 		return 0;
@@ -249,7 +249,7 @@ int Text_LayoutCoreH(OpenBGI_t* o, RichState_t* rich, int32_t* outLines, const c
 		{
 			/* the word that starts here; `chars` is its length in characters.
 			 * The original's runs are single-byte text, where that is the
-			 * byte count n; the runs of the "EF 03" word wrap for the older
+			 * byte count n; the runs of the "C8 03" word wrap for the older
 			 * generations may hold multi-byte letters. */
 			int n = m.on ? Markup_WordRun(o, wordRun, p) : Text_WrapWordRun(o, wordRun, p);
 			int chars = n;

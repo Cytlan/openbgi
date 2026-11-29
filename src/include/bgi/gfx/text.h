@@ -211,10 +211,10 @@ int Text_DrawToBitmap(OpenBGI_t* o, Bmp_t* dst, int* outLines, int x, int y, con
 	const char* tags, int font, int proportional, int hang, int swing, int spacing,
 	uint32_t colour, uint32_t rubyColour, const int32_t style[5], int effect, int level);
 
-/* ---- the OpenBGI extensions ("EF xx", src/vm/ops_obgi.c; docs/modding/obgi.md) ---------
+/* ---- the OpenBGI extensions ("C8 xx", src/vm/ops_obgi.c; docs/modding/obgi.md) ---------
  * None of this is in an original build.  Everything is off until a script
  * asks for it, and the engine then lays text out as the original does. */
-typedef struct TextArrow // one of the two scroll arrows shown on a window with more text than fits ("EF 09")
+typedef struct TextArrow // one of the two scroll arrows shown on a window with more text than fits ("C8 09")
 {
 	Bmp_t bmp;    // the picture (a private copy; pixels NULL: the built-in triangle)
 	int32_t x, y; // where it goes in the window, pixels; -1: at the end of the first / last text line
@@ -222,14 +222,14 @@ typedef struct TextArrow // one of the two scroll arrows shown on a window with 
 
 void Text_SetDirection(OpenBGI_t* o, int mode); // 0 .. 2; anything else is taken as 0
 void Text_SetWordWrap(OpenBGI_t* o, int on);
-void Text_SetScrolling(OpenBGI_t* o, int on, int msPerLine); // "EF 08"; msPerLine <= 0 keeps the time (120 at start)
+void Text_SetScrolling(OpenBGI_t* o, int on, int msPerLine); // "C8 08"; msPerLine <= 0 keeps the time (120 at start)
 // the picture of script bitmap `bmp` (-1: the built-in one) and the position of arrow `which`; 1 ok, 0 no such bitmap
 int Text_SetArrow(OpenBGI_t* o, int which, int bmp, int x, int y);
 /* the picture of arrow `which` for a window whose font is `size` pixels,
  * in `colour`: the script's, or the built-in triangle painted into *tmp
  * (the caller frees tmp->pixels); the result points to one of the two */
 const Bmp_t* Text_ArrowBitmap(OpenBGI_t* o, int which, int size, uint32_t colour, Bmp_t* tmp);
-/* the no-break run starting at `p` for the word wrap of "EF 03" (letters,
+/* the no-break run starting at `p` for the word wrap of "C8 03" (letters,
  * digits and the punctuation attached to them, up to a space or a
  * full-width character) copied to out; the byte count, 0 when `p` starts
  * none */
@@ -248,14 +248,14 @@ int Text_DrawBidiLine(OpenBGI_t* o, Bmp_t* dst, int* measure, int x, int y, cons
 	int level, int proportional);
 // the "swing" alignment of right-to-left lines: 1 centres each line in the area; 2 (right) is where they are already
 void Text_AlignBidi(RichState_t* rich, int32_t cur[2], const Rect_t* area, int swing);
-/* "EF 0A": how much of `src` fits into `lines` lines of window `win`
+/* "C8 0A": how much of `src` fits into `lines` lines of window `win`
  * (its font, width and line advance), laid out as a message from the start
  * of a line.  That part - cut at the end of a line, at most `maxBytes`
  * bytes, without the line break that ended it - is copied to `dst`
  * (maxBytes + 1 bytes); the result is the number of bytes of `src` used
  * up, break included.  0 when the window has no font. */
 int Text_Fit(OpenBGI_t* o, Window_t* win, char* dst, const char* src, int lines, int maxBytes, int rubyOn, int hang);
-// "EF 0B": the width in pixels of `str` on one line in font `font`, as the message layout would place it; 0 for an unknown font
+// "C8 0B": the width in pixels of `str` on one line in font `font`, as the message layout would place it; 0 for an unknown font
 int Text_LineWidth(OpenBGI_t* o, const char* str, int font, int proportional);
 /* lay `str` out as Window_DrawText does (dictionary from `tags`, readings,
  * alignment) but keep the nodes instead of drawing them: the text document
@@ -313,7 +313,7 @@ struct WaitTextOut
 	int32_t linesLeft;      // lines still to scroll away in that clear
 	int32_t finishNow;      // end the wait at the next step
 	uint32_t layerKey;      // the input layer key pushed for the output
-	uint32_t rawInput;      // (OpenBGI) everything Input_Poll reported in this poll, for the scrolling of "EF 08"
+	uint32_t rawInput;      // (OpenBGI) everything Input_Poll reported in this poll, for the scrolling of "C8 08"
 };
 
 typedef struct WaitTextRich // the paced rich output ("91 90", "91 92", "92 90")
@@ -323,7 +323,7 @@ typedef struct WaitTextRich // the paced rich output ("91 90", "91 92", "92 90")
 	int32_t rubyOn;      // readings are shown
 	int32_t style[5];    // the shadow style the glyphs were built with
 	uint32_t rubyColour; // the readings' colour
-	// (OpenBGI) the scrolling output of "EF 08", see wait_text_scroll.c; all zero in the original's mode
+	// (OpenBGI) the scrolling output of "C8 08", see wait_text_scroll.c; all zero in the original's mode
 	int32_t scrollOn;      // the nodes belong to the window's text document, which may scroll
 	uint32_t docSerial;    // that document's serial number
 	RichChar_t** docLink;  // where this output's nodes hang in the document
@@ -366,7 +366,7 @@ int WaitTextRich_Prepare(OpenBGI_t* o, WaitTextRich_t* w, const char* str, int r
 int WaitTextRich_SetTextEx(OpenBGI_t* o, WaitTextRich_t* w, const char* str, int rubyOn, int hang, int plainStyle);
 void WaitTextRich_SetColours(OpenBGI_t* o, WaitTextRich_t* w, uint32_t colour, uint32_t rubyColour);
 void WaitTextRich_SetStyle(OpenBGI_t* o, WaitTextRich_t* w, const int32_t s[5]);
-// the scrolling output of the OpenBGI extension "EF 08" (src/wait/wait_text_scroll.c), called by the classes above
+// the scrolling output of the OpenBGI extension "C8 08" (src/wait/wait_text_scroll.c), called by the classes above
 int WaitTextScroll_Active(WaitTextOut_t* t);               // the output's glyphs are in the window's text document
 void WaitTextScroll_Input(OpenBGI_t* o, WaitTextOut_t* t); // take the scroll input out of this poll's input
 int WaitTextScroll_HasMore(WaitTextOut_t* t);              // text lies below the view

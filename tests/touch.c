@@ -47,7 +47,7 @@
  *   knob     - a drag from the knob's thumb holds the left button and
  *              moves the thumb; one from beside it too (the thumb taken at
  *              its click point); one from another target beside it points
- *   hold     - a program that asked for the finger itself ("EF 32",
+ *   hold     - a program that asked for the finger itself ("C8 32",
  *              Touch_SetDrag): the pointer where the finger goes down
  *              and the left button held from the next frame, the pointer
  *              with the finger at once, the button released where it

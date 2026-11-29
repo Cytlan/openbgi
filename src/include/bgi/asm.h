@@ -162,7 +162,7 @@ size_t Asm_Format(const AsmInsn_t* in, EngineGen_t gen, char* buf, size_t n);
  * UTF-8 text; normally a literal is converted to Shift-JIS (code page
  * 932), which is what every engine before 1.653 expects.  For a game that
  * runs with UTF-8 text ("81 00" of 1.653 on, or the OpenBGI instruction
- * "EF 02" in any generation) the literals are kept as they are instead:
+ * "C8 02" in any generation) the literals are kept as they are instead:
  * the tools' `-u` option sets that as the default, a `#encoding utf-8`
  * (or `#encoding sjis`) line in a source sets it from that line on. */
 void Asm_SetDefaultStringEncoding(OpenBGI_t* o, int utf8); // the tools' -u option

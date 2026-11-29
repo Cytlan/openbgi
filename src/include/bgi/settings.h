@@ -19,14 +19,14 @@
  *   * Its program is the launcher's as the game's engine keeps it
  *     (Launcher_Program), started without a command line
  *     (Engine_StartBuiltin).
- *   * Its picture has the surface's size and is see-through ("EF 31").
+ *   * Its picture has the surface's size and is see-through ("C8 31").
  *     The game's engine runs a frame of it with each of its own and puts
  *     the picture into the screen layer, under the on-screen controls
  *     (overlay.c).
  *   * While it is up the touches beside the controls, the on-screen pad,
  *     the keys and the buttons are the panel's.  The game gets none.
  *   * The program reaches the game's engine through settings of the path
- *     "" ("EF 2C", "EF 2D"; Settings_Value, Settings_Set):
+ *     "" ("C8 2C", "C8 2D"; Settings_Value, Settings_Set):
  *
  *       "mode"      "settings" in a panel, "launcher" in any other run
  *       "surface"   the panel's surface: its width, its height, its

@@ -2,7 +2,7 @@
  * This file is part of OpenBGI (https://openbgi.net).
  * SPDX-License-Identifier: GPL-2.0-only
  *
- * pattern.h - gray patterns made by rule ("EF 30", obgi.generate_pattern)
+ * pattern.h - gray patterns made by rule ("C8 30", obgi.generate_pattern)
  *
  * The games ship their masks and wipe patterns as gray pictures: ramps at
  * an angle, rings, clock sweeps, mosaics, crystal cells, bursts of rays,

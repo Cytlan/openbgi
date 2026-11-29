@@ -5,7 +5,7 @@
  * layout_bidi.c - the rich text layout for right-to-left and
  *                 mixed-direction text (src/include/bgi/gfx/text.h)
  *
- * An OpenBGI extension ("EF 01", docs/modding/obgi.md): Text_LayoutCoreH hands the
+ * An OpenBGI extension ("C8 01", docs/modding/obgi.md): Text_LayoutCoreH hands the
  * string to Text_LayoutCoreBidi while o->text.textDirection is not 0, and
  * gets back the same kind of node list, so the paced output, the immediate
  * drawing and the bitmap text all work unchanged.  Direction 2 is also the

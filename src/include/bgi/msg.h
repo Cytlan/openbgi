@@ -216,9 +216,9 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_UNDEF_EXTE0_EN "Undefined extended instruction $E0%02X encountered"
 #define MSG_UNDEF_EXTE0 MSG_SELECT(MSG_UNDEF_EXTE0_JA, MSG_UNDEF_EXTE0_EN)
 
-// 未定義の OpenBGI 拡張命令 $EF%02X を検出しました
-#define MSG_UNDEF_OBGI_JA "\226\242\222\350\213`\202\314 OpenBGI \212g\222\243\226\275\227\337 $EF%02X \202\360\214\237\217o\202\265\202\334\202\265\202\275"
-#define MSG_UNDEF_OBGI_EN "Undefined OpenBGI extension instruction $EF%02X encountered"
+// 未定義の OpenBGI 拡張命令 $C8%02X を検出しました
+#define MSG_UNDEF_OBGI_JA "\226\242\222\350\213`\202\314 OpenBGI \212g\222\243\226\275\227\337 $C8%02X \202\360\214\237\217o\202\265\202\334\202\265\202\275"
+#define MSG_UNDEF_OBGI_EN "Undefined OpenBGI extension instruction $C8%02X encountered"
 #define MSG_UNDEF_OBGI MSG_SELECT(MSG_UNDEF_OBGI_JA, MSG_UNDEF_OBGI_EN)
 
 // 生成されたスレッドのコード領域のサイズが不足しているので、プログラム [ %s : %s ] を読み込むことができません

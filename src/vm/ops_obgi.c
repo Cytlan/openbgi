@@ -2,18 +2,18 @@
  * This file is part of OpenBGI (https://openbgi.net).
  * SPDX-License-Identifier: GPL-2.0-only
  *
- * ops_obgi.c - the "EF xx" instruction family: OpenBGI's own extensions
+ * ops_obgi.c - the "C8 xx" instruction family: OpenBGI's own extensions
  *
- * No original build has an instruction that starts with the byte EF, in
+ * No original build has an instruction that starts with the byte C8, in
  * any generation, which is why the extensions live there: a program that
  * uses them cannot be mistaken for anything else, and one that does not is
  * unaffected.  The family exists in every engine profile (kOpSet, opset.c)
  * and is called "obgi" by the assembler and the compiler ("obgi.version",
- * "EF 00").  docs/modding/obgi.md describes the instructions from a script
+ * "C8 00").  docs/modding/obgi.md describes the instructions from a script
  * writer's point of view.
  *
  * A program built with these instructions does not run on the original
- * engine, which stops at the first EF byte with "undefined instruction".
+ * engine, which stops at the first C8 byte with "undefined instruction".
  *
  * The conventions are those of ops_sys.c: the trailing comment of a
  * handler gives its stack effect, the inputs in the order the script
@@ -42,7 +42,7 @@
 #include "bgi/input.h"
 #include "bgi/core.h"
 
-#define OBGI_VERSION 3 // the level of the extension family: raised whenever instructions are added (3: "EF 31", "EF 32")
+#define OBGI_VERSION 3 // the level of the extension family: raised whenever instructions are added (3: "C8 31", "C8 32")
 
 // raise a script error on thread t with a formatted MSG_* text; does not return
 #define GFX_ERROR(o, t, ...)        \
@@ -54,7 +54,7 @@
 	} while(0)
 
 // the level of the extensions this engine has, so that a program can ask before it uses a later addition
-static int Opcode_Obgi_Version(OpenBGI_t* o, Thread_t* t) // EF 00: → level
+static int Opcode_Obgi_Version(OpenBGI_t* o, Thread_t* t) // C8 00: → level
 {
 	Thread_Push(t, OBGI_VERSION);
 	return 0;
@@ -68,8 +68,8 @@ static int Opcode_Obgi_Version(OpenBGI_t* o, Thread_t* t) // EF 00: → level
  * In 1 and 2 a character that is not East Asian is as wide as its font
  * makes it - the original gives everything beyond ASCII a full cell - so 2
  * is the setting for European languages.  Text beyond the code page needs
- * the UTF-8 text encoding ("EF 02"). */
-static int Opcode_Obgi_TextDirection(OpenBGI_t* o, Thread_t* t) // EF 01: mode →
+ * the UTF-8 text encoding ("C8 02"). */
+static int Opcode_Obgi_TextDirection(OpenBGI_t* o, Thread_t* t) // C8 01: mode →
 {
 	Text_SetDirection(o, (int)Thread_Pop(t));
 	return 0;
@@ -80,7 +80,7 @@ static int Opcode_Obgi_TextDirection(OpenBGI_t* o, Thread_t* t) // EF 01: mode �
  * available to every generation.  It belongs at the very start of the boot
  * program: every string the scripts hold must be in the encoding, and
  * glyphs drawn before a switch stay cached under their old codes. */
-static int Opcode_Obgi_TextEncoding(OpenBGI_t* o, Thread_t* t) // EF 02: mode →
+static int Opcode_Obgi_TextEncoding(OpenBGI_t* o, Thread_t* t) // C8 02: mode →
 {
 	uint32_t mode = Thread_Pop(t);
 	if(mode <= 1)
@@ -92,7 +92,7 @@ static int Opcode_Obgi_TextEncoding(OpenBGI_t* o, Thread_t* t) // EF 02: mode �
  * wherever it is full, also inside a Latin word.  With this on they keep a
  * word together and drop the space a line would end with, as the later
  * generations do (which this does not change). */
-static int Opcode_Obgi_TextWordWrap(OpenBGI_t* o, Thread_t* t) // EF 03: on →
+static int Opcode_Obgi_TextWordWrap(OpenBGI_t* o, Thread_t* t) // C8 03: on →
 {
 	Text_SetWordWrap(o, (int)Thread_Pop(t));
 	return 0;
@@ -102,10 +102,10 @@ static int Opcode_Obgi_TextWordWrap(OpenBGI_t* o, Thread_t* t) // EF 03: on →
  * text area of its window is no longer cut off.  The text scrolls up as
  * it is printed, pauses when a hurried output has filled the window, and
  * can be scrolled back and forth while the output waits for the click
- * (wheel, up / down keys, the arrows of "EF 09").  `msPerLine` is the time
+ * (wheel, up / down keys, the arrows of "C8 09").  `msPerLine` is the time
  * a scroll of one line takes; 0 or less keeps the current one (120 at
  * start). */
-static int Opcode_Obgi_TextScroll(OpenBGI_t* o, Thread_t* t) // EF 08: on, msPerLine →
+static int Opcode_Obgi_TextScroll(OpenBGI_t* o, Thread_t* t) // C8 08: on, msPerLine →
 {
 	int ms = (int)Thread_Pop(t);
 	int on = (int)Thread_Pop(t);
@@ -121,7 +121,7 @@ static int Opcode_Obgi_TextScroll(OpenBGI_t* o, Thread_t* t) // EF 08: on, msPer
  * text direction is right to left).  The pictures are copied, so the
  * bitmaps may be freed afterwards.  A bitmap that does not exist is a
  * script error. */
-static int Opcode_Obgi_TextScrollArrows(OpenBGI_t* o, Thread_t* t) // EF 09: bmpUp, upX, upY, bmpDown, downX, downY →
+static int Opcode_Obgi_TextScrollArrows(OpenBGI_t* o, Thread_t* t) // C8 09: bmpUp, upX, upY, bmpDown, downX, downY →
 {
 	int downY = (int)Thread_Pop(t), downX = (int)Thread_Pop(t), bmpDown = (int)Thread_Pop(t);
 	int upY = (int)Thread_Pop(t), upX = (int)Thread_Pop(t), bmpUp = (int)Thread_Pop(t);
@@ -143,7 +143,7 @@ static int Opcode_Obgi_TextScrollArrows(OpenBGI_t* o, Thread_t* t) // EF 09: bmp
  * break or space it ended with - and the number of bytes of `src` it used
  * up is pushed (0 only for an empty string or a window without a font).
  * Calling it in a loop cuts a long text into pieces of a few lines each. */
-static int Opcode_Obgi_TextFit(OpenBGI_t* o, Thread_t* t) // EF 0A: h, dst, src, lines, maxBytes, rubyOn, hang → used
+static int Opcode_Obgi_TextFit(OpenBGI_t* o, Thread_t* t) // C8 0A: h, dst, src, lines, maxBytes, rubyOn, hang → used
 {
 	int hang = (int)Thread_Pop(t), rubyOn = (int)Thread_Pop(t);
 	int maxBytes = (int)Thread_Pop(t), lines = (int)Thread_Pop(t);
@@ -165,7 +165,7 @@ static int Opcode_Obgi_TextFit(OpenBGI_t* o, Thread_t* t) // EF 0A: h, dst, src,
  * the rich text layout places it (so it is right for proportional fonts
  * and for joined Arabic too); 0 for an empty string.  For centring a name
  * or a caption. */
-static int Opcode_Obgi_TextWidth(OpenBGI_t* o, Thread_t* t) // EF 0B: str, fontNo, size, widthPct, bold, prop → width
+static int Opcode_Obgi_TextWidth(OpenBGI_t* o, Thread_t* t) // C8 0B: str, fontNo, size, widthPct, bold, prop → width
 {
 	int prop = (int)Thread_Pop(t), bold = (int)Thread_Pop(t), widthPct = (int)Thread_Pop(t);
 	int size = (int)Thread_Pop(t), fontNo = (int)Thread_Pop(t);
@@ -186,7 +186,7 @@ static int Opcode_Obgi_TextWidth(OpenBGI_t* o, Thread_t* t) // EF 0B: str, fontN
  * scroll the position reached so far.  A program that gives the mouse
  * wheel a meaning of its own (wheel up opens the backlog) asks this to
  * leave the wheel to the text while there is something to scroll back to. */
-static int Opcode_Obgi_TextScrollPos(OpenBGI_t* o, Thread_t* t) // EF 0C: h → y
+static int Opcode_Obgi_TextScrollPos(OpenBGI_t* o, Thread_t* t) // C8 0C: h → y
 {
 	uint32_t h = Thread_Pop(t);
 	Window_t* win = (Window_t*)Gfx_FindWindow(o->gfx.gfx, h);
@@ -197,12 +197,12 @@ static int Opcode_Obgi_TextScrollPos(OpenBGI_t* o, Thread_t* t) // EF 0C: h → 
 }
 
 // -------------------------------------------------------------------------
-// EF 20 .. EF 2D : the host's folders, the games and the settings, for a
+// C8 20 .. C8 2D : the host's folders, the games and the settings, for a
 // program that chooses a game (src/sys/launcher.c, docs/dev/launcher.md)
 // -------------------------------------------------------------------------
 
 /* The strings of these instructions are in the scripts' text encoding
- * ("EF 02"); the engine's side of them is UTF-8.  A path is the host's
+ * ("C8 02"); the engine's side of them is UTF-8.  A path is the host's
  * own, as text: it is not one of the game's. */
 static void FromScript(OpenBGI_t* o, const char* s, char* out, size_t n)
 {
@@ -254,7 +254,7 @@ typedef struct WaitJob
 {
 	Wait_t base;
 	struct OpenBGI_Job* job; // NULL once it went with the run
-	uint8_t* info;           // "EF 28": where the program wants what was found
+	uint8_t* info;           // "C8 28": where the program wants what was found
 } WaitJob_t;
 
 static void WaitJob_Destroy(OpenBGI_t* o, Wait_t* w);
@@ -348,7 +348,7 @@ static int JobAsk(OpenBGI_t* o, Thread_t* t, int kind, const char* path, int fla
 	return 2;
 }
 
-static int Opcode_Obgi_DirOpen(OpenBGI_t* o, Thread_t* t) // EF 20: path, flags → h
+static int Opcode_Obgi_DirOpen(OpenBGI_t* o, Thread_t* t) // C8 20: path, flags → h
 {
 	int flags = (int)Thread_Pop(t);
 	char path[LAUNCHER_PATH * 2];
@@ -362,14 +362,14 @@ static int Opcode_Obgi_DirOpen(OpenBGI_t* o, Thread_t* t) // EF 20: path, flags 
 	return 0;
 }
 
-static int Opcode_Obgi_DirCount(OpenBGI_t* o, Thread_t* t) // EF 21: h → n
+static int Opcode_Obgi_DirCount(OpenBGI_t* o, Thread_t* t) // C8 21: h → n
 {
 	Thread_Push(t, (uint32_t)Launcher_DirCount(o, (int)Thread_Pop(t)));
 	return 0;
 }
 
 // the name of entry `i` into dst (at most `size` bytes with the terminator) and what it is: 0 none, 1 a file, 2 a folder
-static int Opcode_Obgi_DirEntry(OpenBGI_t* o, Thread_t* t) // EF 22: h, i, dst, size → kind
+static int Opcode_Obgi_DirEntry(OpenBGI_t* o, Thread_t* t) // C8 22: h, i, dst, size → kind
 {
 	int size = (int)Thread_Pop(t);
 	char* dst = (char*)PopPtr(o, t);
@@ -382,7 +382,7 @@ static int Opcode_Obgi_DirEntry(OpenBGI_t* o, Thread_t* t) // EF 22: h, i, dst, 
 	return 0;
 }
 
-static int Opcode_Obgi_DirClose(OpenBGI_t* o, Thread_t* t) // EF 23: h →
+static int Opcode_Obgi_DirClose(OpenBGI_t* o, Thread_t* t) // C8 23: h →
 {
 	Launcher_DirClose(o, (int)Thread_Pop(t));
 	return 0;
@@ -393,7 +393,7 @@ static int Opcode_Obgi_DirClose(OpenBGI_t* o, Thread_t* t) // EF 23: h →
  * the detection chose (16), its product name (64) and its kind (a
  * number: 1 a folder, 2 a zip archive, 3 a disc image); all zero when
  * there is none */
-static int Opcode_Obgi_GameProbe(OpenBGI_t* o, Thread_t* t) // EF 28: path, info → found
+static int Opcode_Obgi_GameProbe(OpenBGI_t* o, Thread_t* t) // C8 28: path, info → found
 {
 	uint8_t* info = (uint8_t*)PopPtr(o, t);
 	char path[LAUNCHER_PATH * 2];
@@ -414,7 +414,7 @@ static int Opcode_Obgi_GameProbe(OpenBGI_t* o, Thread_t* t) // EF 28: path, info
  * an empty one at the end; 0 for none) and more options of the command
  * line.  The machine stops and the game boots in a run of its own; 0
  * comes back only when there is no game to start. */
-static int Opcode_Obgi_LaunchGame(OpenBGI_t* o, Thread_t* t) // EF 29: path, profile, patches, options → ok
+static int Opcode_Obgi_LaunchGame(OpenBGI_t* o, Thread_t* t) // C8 29: path, profile, patches, options → ok
 {
 	char path[LAUNCHER_PATH * 2], profile[64], options[0x400], block[0x1000];
 	const char* p;
@@ -447,7 +447,7 @@ static int Opcode_Obgi_LaunchGame(OpenBGI_t* o, Thread_t* t) // EF 29: path, pro
  *
  * value `i` of a setting into dst: its length, -1 when there is none - a
  * list is read from 0 on until that comes back */
-static int Opcode_Obgi_CfgGet(OpenBGI_t* o, Thread_t* t) // EF 2C: path, key, i, dst, size → len
+static int Opcode_Obgi_CfgGet(OpenBGI_t* o, Thread_t* t) // C8 2C: path, key, i, dst, size → len
 {
 	int size = (int)Thread_Pop(t);
 	char* dst = (char*)PopPtr(o, t);
@@ -478,7 +478,7 @@ static int Opcode_Obgi_CfgGet(OpenBGI_t* o, Thread_t* t) // EF 2C: path, key, i,
 /* value `i` of a setting becomes `value`, a new last one when `i` is the
  * number of values; the value 0 deletes it.  The engine writes the file
  * itself, a moment after the last change and when the program ends. */
-static int Opcode_Obgi_CfgSet(OpenBGI_t* o, Thread_t* t) // EF 2D: path, key, i, value → ok
+static int Opcode_Obgi_CfgSet(OpenBGI_t* o, Thread_t* t) // C8 2D: path, key, i, value → ok
 {
 	uint32_t raw = Thread_Pop(t);
 	const char* value = raw ? (const char*)ResolvePtr(o, raw, t) : NULL;
@@ -514,7 +514,7 @@ static int Opcode_Obgi_CfgSet(OpenBGI_t* o, Thread_t* t) // EF 2D: path, key, i,
 }
 
 // -------------------------------------------------------------------------
-// EF 30 : gray patterns made by rule (src/gfx/pattern.c)
+// C8 30 : gray patterns made by rule (src/gfx/pattern.c)
 // -------------------------------------------------------------------------
 
 /* draw a pattern into the gray bitmap `bmp` ("90 11" with mode 3) over
@@ -526,7 +526,7 @@ static int Opcode_Obgi_CfgSet(OpenBGI_t* o, Thread_t* t) // EF 2D: path, key, i,
  * ("91 1E"), as the pattern of a wipe ("90 19", "90 43", "90 5A"), as a
  * mask ("90 55").  ok 0, and nothing drawn, when the bitmap is not a gray
  * one or the numbers do not fit the kind. */
-static int Opcode_Obgi_GeneratePattern(OpenBGI_t* o, Thread_t* t) // EF 30: bmp, kind, mode, params, count → ok
+static int Opcode_Obgi_GeneratePattern(OpenBGI_t* o, Thread_t* t) // C8 30: bmp, kind, mode, params, count → ok
 {
 	int count = (int)Thread_Pop(t);
 	const int32_t* params = (const int32_t*)PopPtr(o, t);
@@ -542,7 +542,7 @@ static int Opcode_Obgi_GeneratePattern(OpenBGI_t* o, Thread_t* t) // EF 30: bmp,
 }
 
 // -------------------------------------------------------------------------
-// EF 31 : a see-through picture
+// C8 31 : a see-through picture
 // -------------------------------------------------------------------------
 
 /* The picture gets an alpha channel (on 1) or loses it again (0): a
@@ -553,7 +553,7 @@ static int Opcode_Obgi_GeneratePattern(OpenBGI_t* o, Thread_t* t) // EF 30: bmp,
  * colours.  A screen that is up is made anew, so the program says it
  * before it sets its display mode.  Not every effect draws into such a
  * picture (docs/modding/obgi.md). */
-static int Opcode_Obgi_SeeThrough(OpenBGI_t* o, Thread_t* t) // EF 31: on →
+static int Opcode_Obgi_SeeThrough(OpenBGI_t* o, Thread_t* t) // C8 31: on →
 {
 	int on = Thread_Pop(t) != 0;
 	if(on != o->gfx.seeThrough)
@@ -566,7 +566,7 @@ static int Opcode_Obgi_SeeThrough(OpenBGI_t* o, Thread_t* t) // EF 31: on →
 }
 
 // -------------------------------------------------------------------------
-// EF 32 : the finger as a held button
+// C8 32 : the finger as a held button
 // -------------------------------------------------------------------------
 
 /* A finger on a touch screen is the left button from now on (on 1): held
@@ -575,7 +575,7 @@ static int Opcode_Obgi_SeeThrough(OpenBGI_t* o, Thread_t* t) // EF 31: on →
  * its list under the finger.  The engine's own gestures - the tap aimed
  * at a target, the long press, the flick, two fingers - are off for as
  * long; 0 brings them back.  A mouse and a pad are as ever. */
-static int Opcode_Obgi_TouchDrag(OpenBGI_t* o, Thread_t* t) // EF 32: on →
+static int Opcode_Obgi_TouchDrag(OpenBGI_t* o, Thread_t* t) // C8 32: on →
 {
 	Touch_SetDrag(o, Thread_Pop(t) != 0);
 	return 0;
@@ -605,5 +605,5 @@ void Vm_OptableEFInit(OpenBGI_t* o)
 		{0x31, Opcode_Obgi_SeeThrough, GEN_FIRST, GEN_LAST},
 		{0x32, Opcode_Obgi_TouchDrag, GEN_FIRST, GEN_LAST},
 	};
-	Vm_FillTable(o, o->vm.optableEF, OPFAM_EF, ops, BGI_COUNTOF(ops));
+	Vm_FillTable(o, o->vm.optableEF, OPFAM_OBGI, ops, BGI_COUNTOF(ops));
 }

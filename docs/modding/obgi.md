@@ -1,4 +1,4 @@
-# OpenBGI's own instructions (`obgi`, "EF xx")
+# OpenBGI's own instructions (`obgi`, "C8 xx")
 
 Instructions the original engine does not have: UTF-8 text, right-to-left
 text, word wrap, scrolling messages, and what a program needs to list
@@ -9,42 +9,43 @@ OpenBGI.
 - In a source: `obgi.text_scroll(1, 150);`
   ([programs.md](programs.md)).
 - A program that uses one does not run on the original engine, which
-  stops at the first `EF` byte.
+  stops at the first `C8` byte.
 - Every switch is off until a program turns it on.
 
 | Code | Name | Arguments -> result | Does |
 |---|---|---|---|
-| `EF 00` | `obgi.version` | -> level | The level of the extensions: 3 |
-| `EF 01` | `obgi.text_direction` | mode | Layout of rich text |
-| `EF 02` | `obgi.text_encoding` | mode | Encoding of every string: 0 Shift-JIS, 1 UTF-8 |
-| `EF 03` | `obgi.text_word_wrap` | on | Break lines between words |
-| `EF 08` | `obgi.text_scroll` | on, msPerLine | A message longer than its window scrolls |
-| `EF 09` | `obgi.text_scroll_arrows` | bmpUp, upX, upY, bmpDown, downX, downY | Pictures and places of the scroll arrows |
-| `EF 0A` | `obgi.text_fit` | h, dst, src, lines, maxBytes, rubyOn, hang -> used | How much of a string fills so many lines |
-| `EF 0B` | `obgi.text_width` | str, fontNo, size, widthPct, bold, prop -> width | Width of a string in pixels |
-| `EF 0C` | `obgi.text_scroll_pos` | h -> y | How far a window's text is scrolled |
-| `EF 20` | `obgi.dir_open` | path, flags -> h | Read a folder of the computer |
-| `EF 21` | `obgi.dir_count` | h -> n | Number of entries |
-| `EF 22` | `obgi.dir_entry` | h, i, dst, size -> kind | Name of entry i; 1 file, 2 folder, 0 none |
-| `EF 23` | `obgi.dir_close` | h | Free the listing |
-| `EF 28` | `obgi.game_probe` | path, info -> found | Is this folder, `.zip` or `.iso` a game |
-| `EF 29` | `obgi.launch_game` | path, profile, patches, options -> ok | Start that game in place of this program |
-| `EF 2C` | `obgi.cfg_get` | path, key, i, dst, size -> len | Read a setting of `openbgi.json` |
-| `EF 2D` | `obgi.cfg_set` | path, key, i, value -> ok | Change, add or delete one |
-| `EF 30` | `obgi.generate_pattern` | bmp, kind, mode, params, count -> ok | Draw a gray pattern by rule |
-| `EF 31` | `obgi.see_through` | on | Give the picture an alpha channel, so that it can lie over another |
-| `EF 32` | `obgi.touch_drag` | on | A finger on a touch screen is the left button, held where the finger is |
+| `C8 00` | `obgi.version` | -> level | The level of the extensions: 3 |
+| `C8 01` | `obgi.text_direction` | mode | Layout of rich text |
+| `C8 02` | `obgi.text_encoding` | mode | Encoding of every string: 0 Shift-JIS, 1 UTF-8 |
+| `C8 03` | `obgi.text_word_wrap` | on | Break lines between words |
+| `C8 08` | `obgi.text_scroll` | on, msPerLine | A message longer than its window scrolls |
+| `C8 09` | `obgi.text_scroll_arrows` | bmpUp, upX, upY, bmpDown, downX, downY | Pictures and places of the scroll arrows |
+| `C8 0A` | `obgi.text_fit` | h, dst, src, lines, maxBytes, rubyOn, hang -> used | How much of a string fills so many lines |
+| `C8 0B` | `obgi.text_width` | str, fontNo, size, widthPct, bold, prop -> width | Width of a string in pixels |
+| `C8 0C` | `obgi.text_scroll_pos` | h -> y | How far a window's text is scrolled |
+| `C8 20` | `obgi.dir_open` | path, flags -> h | Read a folder of the computer |
+| `C8 21` | `obgi.dir_count` | h -> n | Number of entries |
+| `C8 22` | `obgi.dir_entry` | h, i, dst, size -> kind | Name of entry i; 1 file, 2 folder, 0 none |
+| `C8 23` | `obgi.dir_close` | h | Free the listing |
+| `C8 28` | `obgi.game_probe` | path, info -> found | Is this folder, `.zip` or `.iso` a game |
+| `C8 29` | `obgi.launch_game` | path, profile, patches, options -> ok | Start that game in place of this program |
+| `C8 2C` | `obgi.cfg_get` | path, key, i, dst, size -> len | Read a setting of `openbgi.json` |
+| `C8 2D` | `obgi.cfg_set` | path, key, i, value -> ok | Change, add or delete one |
+| `C8 30` | `obgi.generate_pattern` | bmp, kind, mode, params, count -> ok | Draw a gray pattern by rule |
+| `C8 31` | `obgi.see_through` | on | Give the picture an alpha channel, so that it can lie over another |
+| `C8 32` | `obgi.touch_drag` | on | A finger on a touch screen is the left button, held where the finger is |
 
 Arguments are in source order. Check `obgi.version()` before using an
 instruction of a later level:
 
 | Level | Adds |
 |---|---|
-| 1 | `EF 00` to `EF 0C` |
-| 2 | `EF 20` to `EF 30` |
-| 3 | `EF 31`, `EF 32` |
+| 1 | `C8 00` to `C8 0C` |
+| 2 | `C8 20` to `C8 30` |
+| 3 | `C8 31`, `C8 32` |
 
-OpenBGI 1.0 is level 2.
+OpenBGI 1.0 is level 2. In 1.0 the family began with the byte `EF`:
+[migrating.md](migrating.md).
 
 ## Text encoding
 

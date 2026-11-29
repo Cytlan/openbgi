@@ -107,7 +107,7 @@ int Window_DrawText(OpenBGI_t* o, Window_t* w, const char* str, int parseTags, i
 	tags[0] = o->files.emptyPath[0];
 	if(parseTags)
 		Text_ParseTags(o, tags, str);
-	if(Window_DocActive(o, w)) // OpenBGI "EF 08": the glyphs are kept, so that the text can scroll
+	if(Window_DocActive(o, w)) // OpenBGI "C8 08": the glyphs are kept, so that the text can scroll
 		return Window_DocDrawText(o, w, str, parseTags, tags, hang, colour, rubyColour, style);
 
 	font = Window_GetFont(w);

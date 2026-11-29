@@ -1269,7 +1269,7 @@ void Vm_ListMissing(OpenBGI_t* o, FILE* out)
 	} fams[] = {{"main", o->vm.optablemain}, {"7F", o->vm.optable7F}, {"80", o->vm.optable80}, {"81", o->vm.optable81},
 		{"90", o->vm.optable90}, {"91", o->vm.optable91}, {"92", o->vm.optable92}, {"A0", o->vm.optableA0},
 		{"B0", o->vm.optableB0}, {"C0", o->vm.optableC0}, {"D0", o->vm.optableD0}, {"E0", o->vm.optableE0},
-		{"EF", o->vm.optableEF}};
+		{"C8", o->vm.optableEF}};
 	size_t f;
 	int total = 0;
 	for(f = 0; f < BGI_COUNTOF(fams); f++)
@@ -1384,7 +1384,7 @@ static int Opcode_Ext2(OpenBGI_t* o, Thread_t* t) // E0 (1.588 on): the "E0 xx" 
 	return Dispatch(o, t, o->vm.optableE0, MSG_UNDEF_EXTE0);
 }
 
-static int Opcode_Obgi(OpenBGI_t* o, Thread_t* t) // EF: the "EF xx" OpenBGI extension family (ops_obgi.c)
+static int Opcode_Obgi(OpenBGI_t* o, Thread_t* t) // the "C8 xx" OpenBGI extension family (ops_obgi.c)
 {
 	return Dispatch(o, t, o->vm.optableEF, MSG_UNDEF_OBGI);
 }
@@ -1486,7 +1486,13 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x81, Opcode_Sys81, GEN_1_69_451, GEN_LAST},
 		{0xd0, Opcode_Eval, GEN_1_535, GEN_LAST},
 		{0xe0, Opcode_Ext2, GEN_1_588, GEN_LAST},
-		{0xef, Opcode_Obgi, GEN_FIRST, GEN_LAST},
+		{OBGI_BYTE, Opcode_Obgi, GEN_FIRST, GEN_LAST},
 	};
 	Vm_FillTable(o, o->vm.optablemain, OPFAM_MAIN, ops, BGI_COUNTOF(ops));
+	{ // OpenBGI's own family: at the byte the generation gives it (OBGI_BYTE in every one so far)
+		uint8_t at = Engine_ObgiByte(o->engine.profile->gen);
+		if(at != OBGI_BYTE && o->vm.optablemain[OBGI_BYTE] == Opcode_Obgi)
+			o->vm.optablemain[OBGI_BYTE] = NULL;
+		o->vm.optablemain[at] = Opcode_Obgi;
+	}
 }

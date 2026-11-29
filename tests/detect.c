@@ -129,6 +129,27 @@ static void TestProduct(OpenBGI_t* o)
 	CHECK(!Detect_ProductName(s.progs[0].data, s.progs[0].size, found, sizeof found));
 	CHECK(Detect_Game(o, &s, NULL, "", &r) == DETECT_OPCODES && r.product[0] == 0);
 	DetectSet_Free(&s);
+	/* a jump that leaves the code area (a program of a build whose
+	 * encodings this one does not have reads so): nothing is labelled
+	 * there, and nothing outside the analysis's tables is touched - a
+	 * build watched for memory errors (SAN=address) sees it otherwise */
+	DetectSet_Init(&s);
+	CHECK(AddListing(o, &s, "ipl._bp", "\tjmp_rel done\ndone:\n\tret\n", GEN_1_667, 1));
+	{
+		uint8_t* d = s.progs[0].data;
+		uint32_t i, at = 0;
+		for(i = 0; i + 3 <= s.progs[0].size; i++)
+			if(d[i] == 0x12 && d[i + 1] == 0x00 && d[i + 2] == 0x17)
+				at = i; // the last one: the code
+		CHECK(at != 0);
+		if(at)
+		{
+			d[at + 1] = 0x3f; // 63 bytes past the instruction's end
+			CHECK(!Detect_ProductName(d, s.progs[0].size, found, sizeof found));
+			Detect_Game(o, &s, NULL, "", &r); // (whatever it finds: it comes back)
+		}
+	}
+	DetectSet_Free(&s);
 }
 
 static void TestHash(OpenBGI_t* o)

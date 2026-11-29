@@ -166,7 +166,7 @@ int Window_CursorAtLineStart(OpenBGI_t* o, Window_t* w);       // "91 8E"
 void Window_SetTable(Window_t* w, const int32_t* tableOrNull); // "90 A7"
 int Window_GetTable(Window_t* w, int32_t out[16]);             // hasTable
 
-/* ---- the text document (OpenBGI extension "EF 08", window_doc.c) ----------------
+/* ---- the text document (OpenBGI extension "C8 08", window_doc.c) ----------------
  * While message scrolling is on, the glyphs drawn into a window's text
  * layer are also kept as a list ("document") in their own coordinates, so
  * that text below the text area exists and the view can move over it:

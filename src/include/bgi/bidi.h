@@ -5,7 +5,7 @@
  * bidi.h - bidirectional text and Arabic letter joining (src/base/bidi.c)
  *
  * Not part of any original build: this is what the right-to-left text
- * layout of the OpenBGI extensions ("EF 01", docs/modding/obgi.md) is built on.
+ * layout of the OpenBGI extensions ("C8 01", docs/modding/obgi.md) is built on.
  * The functions work on arrays of Unicode code points in logical (reading)
  * order and know nothing about fonts or pixels.
  *
