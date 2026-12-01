@@ -760,6 +760,15 @@ static int Opcode_Sys_GetSpecialFolder(OpenBGI_t* o, Thread_t* t) // 80 3A: buf,
 	return 0;
 }
 
+// 1.529 on: the same, and the result code is the instruction's value: ok 1 found, 0 not
+static int Opcode_Sys_GetSpecialFolder529(OpenBGI_t* o, Thread_t* t) // 80 3A (1.529 on): buf, which → ok
+{
+	uint32_t which = Thread_Pop(t);
+	char* buf = (char*)PopPtr(o, t);
+	Thread_Push(t, (uint32_t)GetSpecialFolder(o, buf, (int)which));
+	return 0;
+}
+
 typedef struct WaitFileDialog
 {
 	WaitAsk_t a;
@@ -2538,6 +2547,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x38, Opcode_Sys_RegisterFilelist, GEN_FIRST, GEN_LAST},
 		{0x39, Opcode_Sys_SetAltDir, GEN_1_69_451, GEN_LAST},
 		{0x3A, Opcode_Sys_GetSpecialFolder, GEN_FIRST, GEN_LAST},
+		{0x3A, Opcode_Sys_GetSpecialFolder529, GEN_1_529, GEN_LAST},
 		{0x3B, Opcode_Sys_FileDialog, GEN_FIRST, GEN_LAST},
 		{0x3C, Opcode_Sys_PromptDisk, GEN_FIRST, GEN_LAST},
 		{0x3D, Opcode_Sys_GetBasePath, GEN_FIRST, GEN_LAST},

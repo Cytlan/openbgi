@@ -642,8 +642,8 @@ int Asm_StackEffect(int fam, int op, EngineGen_t gen, int* pops, int* pushes)
 			if(!best || e->to > best->to || (e->to == best->to && e->from > best->from))
 				best = e;
 		}
-		else if(gen >= e->from && gen <= e->to)
-			best = e;
+		else if(gen >= e->from && gen <= e->to && (!best || e->to - e->from < best->to - best->from))
+			best = e; // the narrowest range, as Vm_FillTable chooses a handler
 	}
 	if(!best)
 		return 0;

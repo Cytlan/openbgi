@@ -175,6 +175,20 @@ static int Opcode_StoreKeep(OpenBGI_t* o, Thread_t* t) // 09: ptr, v → v
 	return 0;
 }
 
+/* 1.685: the same store, but the value does not stay.  The programs of
+ * that build use it for a plain assignment and take nothing back. */
+static int Opcode_StoreDrop(OpenBGI_t* o, Thread_t* t) // 09 (1.685 on): ptr, v →
+{
+	uint8_t mark = Thread_TopMark(t);
+	uint32_t v = Thread_Pop(t);
+	uint8_t* p = (uint8_t*)PopMem(o, t);
+	uint32_t sz = RdU8(t);
+	StoreSized(p, sz, v);
+	if((mark || o->vm.follow.live) && sz <= 2)
+		Follow_Stored(o, p, 1u << sz, v, mark);
+	return 0;
+}
+
 // store with the size byte after the opcode
 static int Opcode_Store(OpenBGI_t* o, Thread_t* t) // 0A: v, ptr →
 {
@@ -1018,6 +1032,13 @@ static int Opcode_StoreKeepWatch(OpenBGI_t* o, Thread_t* t) // 09: ptr, v → v
 	return 0;
 }
 
+static int Opcode_StoreDropWatch(OpenBGI_t* o, Thread_t* t) // 09 (1.685 on): ptr, v →
+{
+	uint32_t v = Thread_Pop(t), ptr = Thread_Pop(t), sz = RdU8(t);
+	StoreSized((uint8_t*)WatchCheckStore(o, ptr, sz, t, MSG_WATCH_WRITE), sz, v);
+	return 0;
+}
+
 static int Opcode_StoreWatch(OpenBGI_t* o, Thread_t* t) // 0A: v, ptr →
 {
 	uint32_t ptr = Thread_Pop(t), v = Thread_Pop(t), sz = RdU8(t);
@@ -1089,7 +1110,7 @@ static void SetWatchMode(OpenBGI_t* o, int on)
 {
 	if(on)
 	{
-		o->vm.optablemain[0x09] = Opcode_StoreKeepWatch;
+		o->vm.optablemain[0x09] = o->engine.profile->gen >= GEN_1_685 ? Opcode_StoreDropWatch : Opcode_StoreKeepWatch;
 		o->vm.optablemain[0x0a] = Opcode_StoreWatch;
 		o->vm.optablemain[0x0c] = Opcode_StoreMultiWatch;
 		o->vm.optablemain[0x60] = Opcode_MemcpyWatch;
@@ -1100,7 +1121,7 @@ static void SetWatchMode(OpenBGI_t* o, int on)
 	}
 	else
 	{
-		o->vm.optablemain[0x09] = Opcode_StoreKeep;
+		o->vm.optablemain[0x09] = o->engine.profile->gen >= GEN_1_685 ? Opcode_StoreDrop : Opcode_StoreKeep;
 		o->vm.optablemain[0x0a] = Opcode_Store;
 		o->vm.optablemain[0x0c] = Opcode_StoreMulti;
 		o->vm.optablemain[0x60] = Opcode_Memcpy;
@@ -1439,6 +1460,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x06, Opcode_PushCodeOff, GEN_FIRST, GEN_LAST},
 		{0x08, Opcode_Load, GEN_FIRST, GEN_LAST},
 		{0x09, Opcode_StoreKeep, GEN_FIRST, GEN_LAST},
+		{0x09, Opcode_StoreDrop, GEN_1_685, GEN_LAST},
 		{0x0a, Opcode_Store, GEN_FIRST, GEN_LAST},
 		{0x0b, Opcode_StoreInline, GEN_FIRST, GEN_LAST},
 		{0x0c, Opcode_StoreMulti, GEN_FIRST, GEN_LAST},

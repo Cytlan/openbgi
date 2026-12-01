@@ -128,7 +128,7 @@ hash to the table when it is wrong.
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; 26-bit pointer layout |
 | 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)); both gone in 1.494 |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
-| 1.529 | `81` gets 21 opcodes; `66`; priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`) |
+| 1.529 | `81` gets 21 opcodes; `66`; priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`); `80 3A` gives its result |
 | 1.535 | The `D0` family; dynamic blocks from pools; clock can stop while inactive (`81 68`) |
 | 1.547 | Kept script errors (`81 6A`, `81 6B`); a game's own pad keys (`81 1B`) |
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
@@ -140,7 +140,7 @@ hash to the table when it is wrong.
 | 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`), and every string is judged by its bytes; `.bss` files |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target |
-| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped |
+| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
 
 Rules that follow:
 
@@ -152,7 +152,8 @@ Rules that follow:
 - A reused number needs a per-generation handler entry: `80 63` (from
   1.69), `80 EC..EE` (from 1.636), `47`.
 - Opcodes whose arguments changed have one handler per variant, for
-  example `90 10`, `90 5A`, `80 80`, `91 38`, `91 7B`, `80 25`, `15`.
+  example `90 10`, `90 5A`, `80 80`, `91 38`, `91 7B`, `80 25`, `15`,
+  `80 3A`, `09`.
 - Removed opcodes: `80 63` (1.64), `90 8A..8D`, `91 8F` (1.66),
   `92 37` (1.492), `47`, `81 3F` (1.494), `76`, `D0 1C..1F` (1.588),
   `80 EC..EF` (1.616), `91 F4..F6` (1.653).

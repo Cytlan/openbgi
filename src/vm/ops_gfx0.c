@@ -2140,6 +2140,14 @@ static int Opcode_Gfx0_TextSetCursorPos(OpenBGI_t* o, Thread_t* t) // 90 9A: mod
 	return 0;
 }
 
+// 1.685: the same, and a value comes back: always 1
+static int Opcode_Gfx0_TextSetCursorPos685(OpenBGI_t* o, Thread_t* t) // 90 9A (1.685 on): mode, x, y → r
+{
+	Opcode_Gfx0_TextSetCursorPos(o, t);
+	Thread_Push(t, 1);
+	return 0;
+}
+
 /* with `on`, a text output that waits at its end does not start that wait
  * (cursor animation and input) until `ms` have passed since the output
  * began, unless input already hurried it */
@@ -3284,6 +3292,7 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x98, Opcode_Gfx0_TextSetBitmaps, GEN_FIRST, GEN_LAST},
 		{0x99, Opcode_Gfx0_TextSetCursorInterval, GEN_FIRST, GEN_LAST},
 		{0x9A, Opcode_Gfx0_TextSetCursorPos, GEN_FIRST, GEN_LAST},
+		{0x9A, Opcode_Gfx0_TextSetCursorPos685, GEN_1_685, GEN_LAST},
 		{0x9B, Opcode_Gfx0_TextSetStartDelay, GEN_FIRST, GEN_LAST},
 		{0x9C, Opcode_Gfx0_TextSetStyleOn, GEN_FIRST, GEN_LAST},
 		{0x9D, Opcode_Gfx0_TextSetStyleParams, GEN_FIRST, GEN_LAST},

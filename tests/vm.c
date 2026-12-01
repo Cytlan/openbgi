@@ -1481,6 +1481,30 @@ static void TestCombined(OpenBGI_t* o)
 	PushI8(&a, 0);
 	Op(&a, 0x23); // the base division gives the same in 1.685
 	CHECK(Eval(o, &a) == 0x80000000u);
+	// "09" stores and leaves nothing in 1.685: the one value at the end is the local read back
+	Frame(&a);
+	Op(&a, 0x04);
+	A16(&a, 8);
+	PushI8(&a, 77);
+	Op(&a, 0x09);
+	A8(&a, 2);
+	PushLocal(&a, 8, 2);
+	CHECK(Eval(o, &a) == 77);
+	// "90 9A" gives a value back in 1.685, "80 3A" from 1.529 on (0: no such folder)
+	a.len = 0;
+	PushI8(&a, 0);
+	PushI8(&a, 0);
+	PushI8(&a, 0);
+	Op(&a, 0x90);
+	A8(&a, 0x9a);
+	CHECK(Eval(o, &a) == 1);
+	Frame(&a);
+	Op(&a, 0x04);
+	A16(&a, 0x100);
+	PushI8(&a, 99);
+	Op(&a, 0x80);
+	A8(&a, 0x3a);
+	CHECK(Eval(o, &a) == 0);
 	a.len = 0;
 	PushI8(&a, 40);
 	PushI8(&a, 0);
