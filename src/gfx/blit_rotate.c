@@ -11,6 +11,7 @@
 
 // ---- rotate / zoom ("stretch") and scale ("transform") -----------------------------------------
 #include <math.h>
+#include <string.h>
 
 #define DEG16_TO_RAD 2.663161090079238e-07  // 2*pi / (360 << 16)
 #define INV_2_32     2.3283064365386963e-10 // 1 / 2^32
@@ -122,9 +123,18 @@ int Blit_Rotate(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int32
 	startX = FtoL(X0 * zi * 65536.0);
 	colY = FtoL((s * zi) * -65536.0);
 	colX = FtoL((c * zi) * 65536.0);
-	rowX = FtoL(sin(theta + HALF_PI) * zi * 65536.0);
-	rowY = FtoL(cos(theta + HALF_PI) * zi * -65536.0);
+	// the step from one destination row to the next: the start corner above, one row further down
+	rowY = FtoL(sin(theta + HALF_PI) * zi * 65536.0);
+	rowX = FtoL(cos(theta + HALF_PI) * zi * -65536.0);
 
+	if(!smooth && src->w < 0x8000 && src->h < 0x8000)
+	{
+		// the nearest pixel of each place, 0 outside: the row the turned sprite takes its samples with
+		const BlitRows_t* rows = BlitRows_Current();
+		for(y = 0; y < dst->h; y++, startX += rowX, startY += rowY)
+			rows->sampleNearest((uint32_t*)ROW(dst, y), dst->w, src, startX, startY, colX, colY);
+		return 0;
+	}
 	for(y = 0; y < dst->h; y++)
 	{
 		uint32_t* d = (uint32_t*)ROW(dst, y);
@@ -145,6 +155,56 @@ int Blit_Rotate(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int32
 int Blit_RotateCentred(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int smooth)
 {
 	return Blit_Rotate(dst, src, zoom, angle, src->w << 15, src->h << 15, smooth);
+}
+
+/* The smooth scaled copy.  Every sample is two source rows sampled at
+ * the same places along x and then mixed, and the places are the same
+ * for every destination row.  So a source row is sampled once and kept
+ * for the destination rows that need it: two kept rows at a time, in
+ * pieces of SCALE_PIECE pixels that stay in the cache.  The sums are
+ * those of SampleXY, in its order. */
+#define SCALE_PIECE 256
+
+static void Scale_Smooth(Bmp_t* dst, const Bmp_t* src, int32_t startX, int32_t startY, int32_t stepX, int32_t stepY)
+{
+	const BlitRows_t* rows = BlitRows_Current();
+	uint32_t kept[2][SCALE_PIECE];
+	int x0, y;
+	for(x0 = 0; x0 < dst->w; x0 += SCALE_PIECE)
+	{
+		const int n = dst->w - x0 < SCALE_PIECE ? dst->w - x0 : SCALE_PIECE;
+		const uint32_t px = (uint32_t)startX + (uint32_t)x0 * (uint32_t)stepX;
+		uint32_t py = (uint32_t)startY;
+		int row[2] = {-2, -2}; // the source row kept in each: -1 is a row outside the picture (zeros), -2 nothing yet
+		for(y = 0; y < dst->h; y++, py += (uint32_t)stepY)
+		{
+			uint32_t* d = (uint32_t*)ROW(dst, y) + x0;
+			int iy = (int)(py >> 16), fy = (int)((py & 0xfe00) >> 9), want[2], a, b, k;
+			if(iy > 0x7fff)
+				iy = 0x7fff;
+			want[0] = iy < src->h ? iy : -1;
+			want[1] = fy ? (iy + 1 < src->h ? iy + 1 : -1) : want[0]; // (without a fraction the second row has no weight)
+			a = row[0] == want[0] ? 0 : row[1] == want[0] ? 1
+				: row[0] == want[1]                       ? 1
+														  : 0;
+			b = fy ? 1 - a : a;
+			for(k = 0; k < 2; k++)
+			{
+				const int slot = k ? b : a;
+				if(row[slot] == want[k])
+					continue;
+				if(want[k] < 0)
+					memset(kept[slot], 0, (size_t)n * 4);
+				else
+					rows->scaleRow(kept[slot], n, (const uint32_t*)ROW(src, want[k]), src->w, px, (uint32_t)stepX);
+				row[slot] = want[k];
+			}
+			if(fy)
+				rows->mixRows(d, kept[a], kept[b], n, 128 - fy);
+			else
+				memcpy(d, kept[a], (size_t)n * 4);
+		}
+	}
 }
 
 /*
@@ -187,13 +247,18 @@ int Blit_ScaleTo(Bmp_t* dst, const Bmp_t* src, int32_t ox, int32_t oy, int32_t f
 	stepX = FtoL(ix * 65536.0);
 	stepY = FtoL(iy * 65536.0);
 
+	if(smooth)
+	{
+		Scale_Smooth(dst, src, startX, startY, stepX, stepY);
+		return 0;
+	}
 	for(y = 0; y < dst->h; y++)
 	{
 		uint32_t* d = (uint32_t*)ROW(dst, y);
 		uint32_t px = (uint32_t)startX, py = (uint32_t)startY;
 		for(x = 0; x < dst->w; x++)
 		{
-			d[x] = smooth ? SampleXY(src, px, py) : SampleNearest2(src, px, py);
+			d[x] = SampleNearest2(src, px, py);
 			px += (uint32_t)stepX;
 		}
 		startY += stepY;
@@ -216,6 +281,7 @@ int Blit_Scale2(Bmp_t* dst, const Bmp_t* src, int32_t ox, int32_t oy, int32_t fu
  * destination: m + (d - m) * level >> 8 (all four bytes) */
 static void Mosaic(Bmp_t* dst, const Bmp_t* src, int amount, int level)
 {
+	const BlitRows_t* mix = ROWS_FOR(level >= 0 && level <= 0x100);
 	int n = amount + 1, y, x;
 	uint32_t* tmp = (uint32_t*)BGI_Alloc((size_t)dst->w * 4);
 	for(y = 0; y < dst->h; y += n)
@@ -237,16 +303,7 @@ static void Mosaic(Bmp_t* dst, const Bmp_t* src, int amount, int level)
 			}
 			else
 			{
-				for(x = 0; x < dst->w; x++)
-				{
-					int i, out = 0;
-					for(i = 0; i < 32; i += 8)
-					{
-						int dc = (int)((d[x] >> i) & 0xff), mc = (int)((tmp[x] >> i) & 0xff);
-						out |= Sat8((((dc - mc) * level) >> 8) + mc) << i;
-					}
-					d[x] = (uint32_t)out;
-				}
+				mix->crossfadeTo(d, tmp, d, dst->w, level); // m + (d - m) * level >> 8
 			}
 		}
 	}

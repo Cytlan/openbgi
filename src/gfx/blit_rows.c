@@ -9,7 +9,10 @@
  * A game's frame is mostly these: a sprite over the picture (the alpha
  * copy), the same at a level (the blend), a scene change (the blend
  * without alpha, the cross fade) and light (the add).  blit.c walks the
- * rows of a blit and calls one of these for each.
+ * rows of a blit and calls one of these for each.  The other blitters
+ * do the same for their rows: the per-pixel modes, a turned picture's
+ * samples, the blits with an alpha on both sides and those through a
+ * gray picture.
  *
  * kBlitRowsPlain holds the word-lane loops, which run anywhere.
  * kBlitRows holds the SSE2 or NEON loops of this build, or the plain
@@ -28,6 +31,7 @@
  * that.
  */
 #include "blit_internal.h"
+#include "blit_sample.h"
 #include "blit_simd.h"
 
 // ---- word lanes --------------------------------------------------------------------------------
@@ -133,7 +137,724 @@ static void Plain_AddPlain(uint32_t* d, const uint32_t* s, int n, int level, uin
 	}
 }
 
-const BlitRows_t kBlitRowsPlain = {"none", Plain_AlphaCopy, Plain_BlendAlpha, Plain_BlendPlain, Plain_Crossfade, Plain_AddAlpha, Plain_AddPlain};
+/* pmullw + psraw 7 on one lane: the low 16 bits of the product, shifted
+ * arithmetically */
+static inline int Mul7Lane(int a, int w)
+{
+	return (int)(int16_t)(uint16_t)(a * w) >> 7;
+}
+
+// one lane of  d + s' - ((d * s') >> 8)  with 16-bit saturation (psubsw)
+static inline int ScreenLane(int dc, int s2)
+{
+	int v = dc + s2 - ((dc * s2) >> 8);
+	return v < -32768 ? -32768 : v > 32767 ? 32767 : v;
+}
+
+/* RGB32 <- ARGB32, subtracted: for every source pixel with alpha >= 2
+ * d = sat_sub(d, (s * w) >> 7) on B, G, R with the pixel's weight w
+ * (AlphaWeight); the top byte keeps d's value */
+static void Plain_SubAlpha(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int w;
+		if(!(sv & 0xfe000000u))
+			continue;
+		w = AlphaWeight(sv, level);
+		for(i = 0; i < 24; i += 8)
+		{
+			int t = Sat8((int)((sv >> i) & 0xff) * w >> 7);
+			int dc = (int)((dv >> i) & 0xff) - t;
+			out |= (uint32_t)(dc < 0 ? 0 : dc) << i;
+		}
+		d[x] = out;
+	}
+}
+
+/* RGB32 <- RGB32, multiplied, all four lanes:
+ *   d + (((s - 256) * (level >> 1)) * (2 d)) >> 16        (pmulhw)
+ * which is d + (s - 256) * d * level / 65536, i.e. s * d / 256 at full level */
+static void Plain_MulPlain(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	int l2 = level >> 1, x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			int p = (int16_t)((sc - 256) * l2); // fits: >= -32768
+			int hi = (p * (dc << 1)) >> 16;     // signed high word
+			out |= (uint32_t)Sat8(dc + hi) << i;
+		}
+		d[x] = out;
+	}
+}
+
+/* RGB32 <- ARGB32, multiplied: for alpha >= 2,
+ *   d + ((((s * d) >> 8) - d) * w) >> 7        (B, G, R; top byte -> d) */
+static void Plain_MulAlpha(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int w;
+		if(!(sv & 0xfe000000u))
+			continue;
+		w = AlphaWeight(sv, level);
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			int m = (sc * dc) >> 8; // (s<<4 * d<<4) >> 16
+			out |= (uint32_t)Sat8(dc + Mul7Lane(m - dc, w)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// RGB32 <- RGB32, screen, four lanes: d + s' - ((d * s') >> 8) with s' = (s * level) >> 8
+static void Plain_ScreenPlain(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int s2 = ((int)((sv >> i) & 0xff) * level) >> 8;
+			out |= (uint32_t)Sat8(ScreenLane((int)((dv >> i) & 0xff), s2)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// RGB32 <- ARGB32, screen: alpha >= 2, s' = (s * w) >> 7; the top byte keeps d's value
+static void Plain_ScreenAlpha(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int w;
+		if(!(sv & 0xfe000000u))
+			continue;
+		w = AlphaWeight(sv, level);
+		if(w >= 0 && w <= 128)
+		{ // (the weighted colour stays a byte: its three lanes at once, and a sum that is never negative)
+			uint32_t s2 = Scale3(sv, (uint32_t)w, 7);
+			for(i = 0; i < 24; i += 8)
+			{
+				uint32_t dc = (dv >> i) & 0xff, sc = (s2 >> i) & 0xff, v = dc + sc - ((dc * sc) >> 8);
+				out |= (v > 255 ? 255 : v) << i;
+			}
+			d[x] = out;
+			continue;
+		}
+		for(i = 0; i < 24; i += 8)
+		{
+			int s2 = ((int)((sv >> i) & 0xff) * w) >> 7;
+			out |= (uint32_t)Sat8(ScreenLane((int)((dv >> i) & 0xff), s2)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// RGB32 <- RGB32, dimmed: d = (s * inv) >> 8 per colour byte, top byte -> 0
+static void Plain_Dim(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+		d[x] = Scale3(s[x], (uint32_t)inv, 8);
+}
+
+// RGB32 <- ARGB32, dimmed: d += ((s * inv >> 8) - d) * (a >> 1) >> 7 for alpha >= 2; the top byte keeps d's value
+static void Plain_DimAlpha(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x];
+		int a = (int)(sv >> 25), i, out = (int)(dv & 0xff000000u);
+		if(!(sv & 0xfe000000u))
+			continue;
+		if(inv > 0)
+		{ // (the dimmed colour stays a byte: three lanes at once)
+			d[x] = (dv & 0xff000000u) | Lerp7(dv, Scale3(sv, (uint32_t)inv, 8), (uint32_t)a);
+			continue;
+		}
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			int sd = (sc * inv) >> 8;
+			out |= Sat8((((sd - dc) * a) >> 7) + dc) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+/* RGB32 <- RGB32, tinted: ((s * inv) >> 8) + ((colour * level) >> 8) per
+ * colour byte (saturated) with inv = 0x100 - level, top byte -> 0 */
+static void Plain_Tint(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level)
+{
+	int inv = 0x100 - level, x;
+	int cb = (int)((colour & 0xff) * (unsigned)level) >> 8;
+	int cg = (int)(((colour >> 8) & 0xff) * (unsigned)level) >> 8;
+	int cr = (int)(((colour >> 16) & 0xff) * (unsigned)level) >> 8;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		d[x] = (uint32_t)Sat8((int)(((sv & 0xff) * (unsigned)inv) >> 8) + cb) | (uint32_t)Sat8((int)((((sv >> 8) & 0xff) * (unsigned)inv) >> 8) + cg) << 8 | (uint32_t)Sat8((int)((((sv >> 16) & 0xff) * (unsigned)inv) >> 8) + cr) << 16;
+	}
+}
+
+// RGB32 <- RGB32 at a level: d + ((s - d) * inv >> 8) on B, G, R; the top byte keeps d's value
+static void Plain_BlendOver(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+		d[x] = (d[x] & 0xff000000u) | Lerp8(d[x], s[x], (uint32_t)inv);
+}
+
+// 32-bit <- 32-bit, dimmed with its alpha kept: the colour bytes at inv / 256, the top byte the source's (d may be s)
+static void Plain_DimKeep(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		d[x] = (uint32_t)(((sv & 0xff) * inv) >> 8) | (uint32_t)((((sv >> 8) & 0xff) * inv) >> 8) << 8 | (uint32_t)((((sv >> 16) & 0xff) * inv) >> 8) << 16 | (sv & 0xff000000u);
+	}
+}
+
+/* n samples of a 32-bit picture along a line: the first at (x, y), each
+ * next one (dx, dy) further, all 16.16 and wrapping as 32-bit sums do
+ * (blit_sample.h) */
+static void Plain_SampleSmooth(uint32_t* out, int n, const Bmp_t* src, int32_t x, int32_t y, int32_t dx, int32_t dy)
+{
+	int i;
+	for(i = 0; i < n; i++)
+	{
+		XformPos_t p;
+		p.x = (int32_t)((uint32_t)x + (uint32_t)i * (uint32_t)dx);
+		p.y = (int32_t)((uint32_t)y + (uint32_t)i * (uint32_t)dy);
+		out[i] = Xform_SamplePixel(src, p);
+	}
+}
+
+// the same with the nearest pixel; 0 outside the picture
+static void Plain_SampleNearest(uint32_t* out, int n, const Bmp_t* src, int32_t x, int32_t y, int32_t dx, int32_t dy)
+{
+	int i;
+	for(i = 0; i < n; i++)
+	{
+		XformPos_t p;
+		p.x = (int32_t)((uint32_t)x + (uint32_t)i * (uint32_t)dx);
+		p.y = (int32_t)((uint32_t)y + (uint32_t)i * (uint32_t)dy);
+		Xform_Nearest(src, p, &out[i]);
+	}
+}
+
+// ---- with both alphas ------------------------------------------------------------------------
+
+/* ARGB32 <- ARGB32: "over" with the destination alpha.  With sa, da the
+ * two alphas, t = (256 - sa) * da / 256 is the remaining destination
+ * weight, ra = sa + t the resulting alpha and the colour is
+ * (s * sa + d * t) / ra; a source alpha of 0xff copies, 0 skips. */
+static void Plain_OverAlpha(uint32_t* d, const uint32_t* s, int n)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x];
+		unsigned sa = sv >> 24, da, t, ra, fs, fd;
+		int i, out;
+		if(!(sv & 0xff000000u))
+			continue;
+		if(sa == 0xff)
+		{
+			d[x] = sv;
+			continue;
+		}
+		da = dv >> 24;
+		t = ((0x100 - sa) * da) >> 8; // remaining destination weight
+		ra = t + sa;                  // resulting alpha
+		fs = (sa << 8) / ra;
+		fd = (t << 8) / ra;
+		out = (int)(ra << 24);
+		for(i = 0; i < 24; i += 8)
+		{
+			unsigned sc = (sv >> i) & 0xff, dc = (dv >> i) & 0xff;
+			out |= (int)(((sc * fs + dc * fd) >> 8) & 0xff) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+/* ARGB32 <- ARGB32 at a level: as Plain_OverAlpha with the source alpha
+ * scaled by inv / 256 (the original multiplies the whole pixel by inv and
+ * takes the high dword, so the colour bytes carry into the alpha) */
+static void Plain_OverAlphaLevel(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out;
+		unsigned sa, da, t, ra, fs, fd;
+		int i;
+		if(!(sv & 0xff000000u))
+			continue;
+		// mul by inv, high dword: (A * inv) >> 8 including the carry
+		// from the colour bytes
+		sa = (unsigned)(((uint64_t)sv * (unsigned)inv) >> 32);
+		da = dv >> 24;
+		t = ((0x100 - sa) * da) >> 8;
+		ra = t + sa;
+		if(ra < 1)
+			ra++;
+		fs = (sa << 8) / ra;
+		fd = (t << 8) / ra;
+		out = 0;
+		for(i = 0; i < 24; i += 8)
+		{
+			unsigned sc = (sv >> i) & 0xff, dc = (dv >> i) & 0xff;
+			out |= (((sc * fs + dc * fd) >> 8) & 0xff) << i;
+		}
+		out |= (uint32_t)Sat8((int)ra) << 24;
+		d[x] = out;
+	}
+}
+
+// RGB32: tmp = a + (b - a) * ratio >> 8 on all four bytes
+static void Plain_CrossfadeTo(uint32_t* d, const uint32_t* pa, const uint32_t* pb, int n, int ratio)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t av = pa[x], bv = pb[x];
+		int i, out = 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int ac = (int)((av >> i) & 0xff), bc = (int)((bv >> i) & 0xff);
+			out |= Sat8(ac + (((bc - ac) * ratio) >> 8)) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+/* ARGB32: the two weights are the alphas times (0x100 - ratio) and ratio;
+ * the new alpha is their sum's high byte, and the colours are mixed by
+ * w = (wa << 7) / sum (0 .. 0x80); a sum of 0 gives 0 */
+static void Plain_CrossfadeToAlpha(uint32_t* d, const uint32_t* pa, const uint32_t* pb, int n, int ratio)
+{
+	int inv = 0x100 - ratio, x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t av = pa[x], bv = pb[x];
+		unsigned wa = (av >> 24) * (unsigned)inv, wb = (bv >> 24) * (unsigned)ratio;
+		unsigned sum = (wa + wb) & 0xffffu; // 16-bit lane
+		int i, out, w;
+		if(sum == 0)
+		{
+			d[x] = 0;
+			continue;
+		}
+		w = (int)((wa << 7) / sum); // 0..0x80
+		out = (int)(((sum >> 8) & 0xff) << 24);
+		for(i = 0; i < 24; i += 8)
+		{
+			int ac = (int)((av >> i) & 0xff), bc = (int)((bv >> i) & 0xff);
+			out |= Sat8(bc + (((ac - bc) * w) >> 7)) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+// ---- through a gray picture --------------------------------------------------------------------
+
+// d + (s - d) * w >> 7 on B, G, R (pmullw + psraw 7; the products stay within 16 bits here); the top byte keeps d's
+static inline uint32_t Mix7(uint32_t dv, uint32_t sv, int w)
+{
+	uint32_t out = dv & 0xff000000u;
+	int i;
+	for(i = 0; i < 24; i += 8)
+	{
+		int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+		out |= (uint32_t)Sat8(dc + (((sc - dc) * w) >> 7)) << i;
+	}
+	return out;
+}
+
+/* RGB32 <- ARGB32 through a GRAY8 pattern: with v the clamped distance
+ * below the threshold, the pixel is blended in with weight
+ * ((v * alpha) >> 9) * inv >> 8 */
+static void Plain_Wipe(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int thr, int mode, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		int v = thr - (g[x] << mode), idx;
+		if(v <= 0)
+			continue;
+		if(v > 0x100)
+			v = 0x100;
+		idx = (v * (int)(s[x] >> 24)) >> 9; // 0 .. 0x7f
+		d[x] = Mix7(d[x], s[x], (idx * inv) >> 8);
+	}
+}
+
+// ARGB32 = src with alpha * clamp(thr - (g << mode), 0, 0x100) >> 8
+static void Plain_WipeTo(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int thr, int mode)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		int v = thr - (g[x] << mode);
+		if(v < 0)
+			v = 0;
+		if(v > 0x100)
+			v = 0x100;
+		d[x] = (s[x] & 0xffffffu) | ((((s[x] >> 24) * (uint32_t)v) << 16) & 0xff000000u);
+	}
+}
+
+// RGB32 <- ARGB32 where the mask byte is non-zero, for alpha >= 2: d + ((s - d) * ((a7 * inv) >> 8)) >> 7
+static void Plain_Masked(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int inv)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		if(!g[x] || !(sv & 0xfe000000u))
+			continue;
+		d[x] = Mix7(d[x], sv, ((int)(sv >> 25) * inv) >> 8);
+	}
+}
+
+/* RGB32 <- RGB32: v = (gray << param) + base; v <= 0 keeps d, v >= 0x100
+ * takes s, otherwise d + (s - d) * (v >> 1) >> 7 */
+static void Plain_ThroughGray(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int base, int param)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		int v = (g[x] << param) + base;
+		if(v <= 0)
+			continue;
+		if(v >= 0x100)
+			d[x] = s[x];
+		else
+			d[x] = Mix7(d[x], s[x], v >> 1);
+	}
+}
+
+// RGB32 <- a colour: d += (c - d) * (g >> 1) >> 7 where g >= 2
+static void Plain_ColourGray(uint32_t* d, const uint8_t* g, int n, uint32_t colour)
+{
+	int x;
+	for(x = 0; x < n; x++)
+		if(g[x] >> 1)
+			d[x] = Mix7(d[x], colour, g[x] >> 1);
+}
+
+// ARGB32 <- a colour: "over" with alpha g, as Plain_OverAlpha
+static void Plain_ColourGrayAlpha(uint32_t* d, const uint8_t* g, int n, uint32_t colour)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		unsigned sa = g[x], da, t, ra, fs, fd;
+		int i, out;
+		if(!sa)
+			continue;
+		if(sa == 0xff)
+		{
+			d[x] = (colour & 0xffffffu) | 0xff000000u;
+			continue;
+		}
+		da = d[x] >> 24;
+		t = ((0x100 - sa) * da) >> 8;
+		ra = t + sa;
+		fs = (sa << 8) / ra;
+		fd = (t << 8) / ra;
+		out = (int)(ra << 24);
+		for(i = 0; i < 24; i += 8)
+		{
+			unsigned cc = (colour >> i) & 0xff, dc = (d[x] >> i) & 0xff;
+			out |= (int)(((cc * fs + dc * fd) >> 8) & 0xff) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+// ---- a scaled picture --------------------------------------------------------------------------
+
+/* n samples of a row of w pixels: the place's whole part is held to
+ * 0x7fff and compared without a sign, so a place below 0 is outside; a
+ * pixel outside reads as 0.  The fraction has 7 bits; all four bytes are
+ * mixed: b + (a - b) * (128 - fx) >> 7. */
+static void Plain_ScaleRow(uint32_t* out, int n, const uint32_t* row, int w, uint32_t x, uint32_t dx)
+{
+	int k, i;
+	for(k = 0; k < n; k++, x += dx)
+	{
+		unsigned ux = x >> 16;
+		int wa = 128 - (int)((x & 0xfe00) >> 9), v = 0;
+		uint32_t pa, pb;
+		if(ux > 0x7fff)
+			ux = 0x7fff;
+		pa = ux < (unsigned)w ? row[ux] : 0;
+		pb = ux + 1 < (unsigned)w ? row[ux + 1] : 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int a = (int)((pa >> i) & 0xff), b = (int)((pb >> i) & 0xff);
+			v |= ((((a - b) * wa) >> 7) + b) << i;
+		}
+		out[k] = (uint32_t)v;
+	}
+}
+
+// two such rows mixed, all four bytes: b + (a - b) * wa >> 7
+static void Plain_MixRows(uint32_t* d, const uint32_t* pa, const uint32_t* pb, int n, int wa)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		int v = 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int a = (int)((pa[x] >> i) & 0xff), b = (int)((pb[x] >> i) & 0xff);
+			v |= Sat8((((a - b) * wa) >> 7) + b) << i;
+		}
+		d[x] = (uint32_t)v;
+	}
+}
+
+// ---- overlay and hard light --------------------------------------------------------------------
+
+/* The core of both effects: the "multiply below the middle, screen above"
+ * curve on one lane; `sel` is the lane that chooses (d for overlay, s for
+ * hard light).  The high branch is 255 - ((256 - s)(256 - d) >> 7), which
+ * can reach -1 and is then saturated to 0 by packuswb. */
+static inline int OverlayLane(int sc, int dc, int sel)
+{
+	if(sel > 127)
+		return 255 - (((256 - sc) * (256 - dc)) >> 7);
+	return (sc * dc) >> 7;
+}
+
+// full level, RGB32 <- RGB32: all four lanes replaced by the curve
+static void Plain_OverlayFull(uint32_t* d, const uint32_t* s, int n, int bySource)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			out |= (uint32_t)Sat8(OverlayLane(sc, dc, bySource ? sc : dc)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+/* level < 0x100, RGB32 <- RGB32
+ *   d + ((ov - d) * w) >> 7   with the lane weights built from
+ *   level * 0x80008000 + (level >> 1), i.e.
+ *     lanes B, G : (level >> 1) + ((level & 1) << 15)
+ *     lane  R    :  level >> 1
+ *     lane  A    :  0
+ * For odd levels the B and G weights have bit 15 set, which the signed
+ * multiply treats as negative; the original shows this artefact and so
+ * does this code (Mul7Lane truncates to 16 bits like pmullw). */
+static void Plain_OverlayLevel(uint32_t* d, const uint32_t* s, int n, int level, int bySource)
+{
+	int w[4], x, i;
+	w[0] = w[1] = (level >> 1) + ((level & 1) << 15);
+	w[2] = level >> 1;
+	w[3] = 0;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = 0;
+		for(i = 0; i < 4; i++)
+		{
+			int sc = (int)((sv >> (8 * i)) & 0xff), dc = (int)((dv >> (8 * i)) & 0xff);
+			int ov = OverlayLane(sc, dc, bySource ? sc : dc);
+			int v = (int)(int16_t)(dc + Mul7Lane(ov - dc, w[i])); // paddw wraps
+			out |= (uint32_t)Sat8(v) << (8 * i);
+		}
+		d[x] = out;
+	}
+}
+
+// RGB32 <- ARGB32, alpha >= 2: d + ((ov - d) * w) >> 7 on B, G, R; the top byte keeps d's value
+static void Plain_OverlayAlpha(uint32_t* d, const uint32_t* s, int n, int level, int bySource)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int w;
+		if(!(sv & 0xfe000000u))
+			continue;
+		w = AlphaWeight(sv, level);
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			int ov = OverlayLane(sc, dc, bySource ? sc : dc);
+			out |= (uint32_t)Sat8(dc + Mul7Lane(ov - dc, w)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// ---- the filters -------------------------------------------------------------------------------
+
+// s + add per colour byte, saturated; the alpha byte is carried over
+static void Plain_AddColour(uint32_t* d, const uint32_t* s, int n, const int* add)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		int out = (int)(sv & 0xff000000u);
+		for(i = 0; i < 3; i++)
+			out |= Sat8((int)((sv >> (8 * i)) & 0xff) + add[i]) << (8 * i);
+		d[x] = (uint32_t)out;
+	}
+}
+
+// (s * inv >> 8) + add per colour byte, saturated; the alpha byte is carried over
+static void Plain_TintKeep(uint32_t* d, const uint32_t* s, int n, int inv, const int* add)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		int out = (int)(sv & 0xff000000u);
+		for(i = 0; i < 3; i++)
+			out |= Sat8((int)((((sv >> (8 * i)) & 0xff) * (unsigned)inv) >> 8) + add[i]) << (8 * i);
+		d[x] = (uint32_t)out;
+	}
+}
+
+// s + ((s ^ colour) - s) * l2 >> 7 per colour byte (the top byte keeps s's value)
+static void Plain_XorTint(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int l2)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		int i, out = (int)(sv & 0xff000000u);
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), cc = (int)((colour >> i) & 0xff);
+			out |= Sat8(((((sc ^ cc) - sc) * l2) >> 7) + sc) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+/* The monochrome tint: luma = (B*28 + G*151 + R*77) >> 9 selects a table
+ * entry for each channel, added to src * inv >> 8; the top byte becomes
+ * 0.  (The fast rows work the entry out from colour and level.) */
+static void Plain_LumaTint(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level, const uint16_t* table)
+{
+	int inv = 0x100 - level, x;
+	(void)colour;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x];
+		int b = (int)(sv & 0xff), g = (int)((sv >> 8) & 0xff), r = (int)((sv >> 16) & 0xff);
+		const uint16_t* t = table + 4 * ((b * 28 + g * 151 + r * 77) >> 9);
+		int out = 0;
+		out |= Sat8(((b * inv) >> 8) + t[0]);
+		out |= Sat8(((g * inv) >> 8) + t[1]) << 8;
+		out |= Sat8(((r * inv) >> 8) + t[2]) << 16;
+		d[x] = (uint32_t)out; // top byte: 0 * inv + 0
+	}
+}
+
+/* RGB32 toward a colour through a gray picture: v = (gray << param) +
+ * base; v <= 0 gives the colour, v >= 0x100 leaves d, otherwise
+ * colour + (d - colour) * (v >> 1) >> 7 with the top byte 0 */
+static void Plain_TintGray(uint32_t* d, const uint8_t* g, int n, uint32_t colour, int base, int param)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		int v = (g[x] << param) + base, w, i, out;
+		if(v <= 0)
+		{
+			d[x] = colour;
+			continue;
+		}
+		if(v >= 0x100)
+			continue;
+		w = v >> 1;
+		out = 0;
+		for(i = 0; i < 24; i += 8)
+		{
+			int cc = (int)((colour >> i) & 0xff), dc = (int)((d[x] >> i) & 0xff);
+			out |= Sat8((((dc - cc) * w) >> 7) + cc) << i;
+		}
+		d[x] = (uint32_t)out;
+	}
+}
+
+// ---- the displacement and the blur -------------------------------------------------------------
+
+/* A row read through a map of vectors (two 12.4 numbers a pixel).  The
+ * vector becomes 13.3: kind 0 halves it; kind 1 scales it by the level,
+ * (v * (level << 7)) >> 16; kind 2 mixes two maps, (v1 + (v2 - v1) *
+ * level / 256) >> 1 with v1's lowest bit cleared first, in 16-bit
+ * arithmetic. */
+static void Plain_Displace(uint32_t* out, int n, const Bmp_t* src, int x, int y, const uint32_t* v1, const uint32_t* v2, int kind, int level)
+{
+	const int rowBytes = src->w * 4, totalBytes = src->h * src->pitch, rowOff = y * src->pitch, L = level << 7;
+	int i;
+	for(i = 0; i < n; i++)
+	{
+		int vx = (int16_t)(v1[i] & 0xffff), vy = (int16_t)(v1[i] >> 16), hx, hy;
+		if(kind == 0)
+		{
+			hx = vx >> 1;
+			hy = vy >> 1;
+		}
+		else if(kind == 1)
+		{
+			hx = (vx * L) >> 16;
+			hy = (vy * L) >> 16;
+		}
+		else
+		{
+			int a1x = (int16_t)(vx & 0xfffe), a1y = (int16_t)(vy & 0xfffe);
+			int tx = (int16_t)((int16_t)(v2[i] & 0xffff) - a1x), ty = (int16_t)((int16_t)(v2[i] >> 16) - a1y);
+			hx = (int16_t)(((tx * L) >> 16) + (a1x >> 1));
+			hy = (int16_t)(((ty * L) >> 16) + (a1y >> 1));
+		}
+		out[i] = Displace_Sample(src, rowOff, x + i, (uint32_t)(uint16_t)hx | (uint32_t)(uint16_t)hy << 16, rowBytes, totalBytes);
+	}
+}
+
+// the average of a window from its sum, as the original's pmulhw has it: sum * q >> 16, then back up by the shift
+static void Plain_BlurFinish(uint32_t* d, const uint64_t* sums, int n, int q, int shift)
+{
+	int x, c;
+	for(x = 0; x < n; x++)
+	{
+		int out = 0;
+		for(c = 0; c < 4; c++)
+			out |= Sat8((((int)(int16_t)(uint16_t)(sums[x] >> (c * 16)) * q) >> 16) << shift) << (c * 8);
+		d[x] = (uint32_t)out;
+	}
+}
+
+const BlitRows_t kBlitRowsPlain = BLIT_ROWS("none", Plain);
 
 #if BLIT_SIMD
 
@@ -142,11 +863,11 @@ const BlitRows_t kBlitRowsPlain = {"none", Plain_AlphaCopy, Plain_BlendAlpha, Pl
 #define ROWS_TAIL kBlitRowsPlain
 #include "blit_rows.inc"
 
-const BlitRows_t kBlitRows = {BLIT_SIMD_NAME, Fast_AlphaCopy, Fast_BlendAlpha, Fast_BlendPlain, Fast_Crossfade, Fast_AddAlpha, Fast_AddPlain};
+const BlitRows_t kBlitRows = BLIT_ROWS(BLIT_SIMD_NAME, Fast);
 
 #else
 
-const BlitRows_t kBlitRows = {"none", Plain_AlphaCopy, Plain_BlendAlpha, Plain_BlendPlain, Plain_Crossfade, Plain_AddAlpha, Plain_AddPlain};
+const BlitRows_t kBlitRows = BLIT_ROWS("none", Plain);
 
 #endif
 

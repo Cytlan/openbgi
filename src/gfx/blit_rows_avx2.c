@@ -14,6 +14,7 @@
  */
 #define BLIT_SIMD_WIDE
 #include "blit_internal.h"
+#include "blit_sample.h"
 #include "blit_simd.h"
 
 #if BLIT_SIMD && VEC_PIXELS == 8
@@ -21,11 +22,11 @@
 #define ROWS_TAIL kBlitRows
 #include "blit_rows.inc"
 
-const BlitRows_t kBlitRowsAvx2 = {BLIT_SIMD_NAME, Fast_AlphaCopy, Fast_BlendAlpha, Fast_BlendPlain, Fast_Crossfade, Fast_AddAlpha, Fast_AddPlain};
+const BlitRows_t kBlitRowsAvx2 = BLIT_ROWS(BLIT_SIMD_NAME, Fast);
 
 #else
 
 // (a build without them: BlitRows_Select never picks the rows of this name)
-const BlitRows_t kBlitRowsAvx2 = {NULL, NULL, NULL, NULL, NULL, NULL, NULL};
+const BlitRows_t kBlitRowsAvx2 = {0};
 
 #endif

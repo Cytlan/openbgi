@@ -99,43 +99,13 @@ static void AlphaCopy32_To1(Bmp_t* dst, const Bmp_t* src)
 		rows->alphaCopy((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w);
 }
 
-/* ARGB32 <- ARGB32: "over" with the destination alpha.  With sa, da the
- * two alphas, t = (256 - sa) * da / 256 is the remaining destination
- * weight, ra = sa + t the resulting alpha and the colour is
- * (s * sa + d * t) / ra; a source alpha of 0xff copies, 0 skips. */
+// ARGB32 <- ARGB32: "over" with the destination alpha (the rows' overAlpha)
 static void AlphaCopy32_To2(Bmp_t* dst, const Bmp_t* src)
 {
-	int y, x;
+	const BlitRows_t* rows = BlitRows_Current();
+	int y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x], dv = d[x];
-			unsigned sa = sv >> 24, da, t, ra, fs, fd;
-			int i, out;
-			if(!(sv & 0xff000000u))
-				continue;
-			if(sa == 0xff)
-			{
-				d[x] = sv;
-				continue;
-			}
-			da = dv >> 24;
-			t = ((0x100 - sa) * da) >> 8; // remaining destination weight
-			ra = t + sa;                  // resulting alpha
-			fs = (sa << 8) / ra;
-			fd = (t << 8) / ra;
-			out = (int)(ra << 24);
-			for(i = 0; i < 24; i += 8)
-			{
-				unsigned sc = (sv >> i) & 0xff, dc = (dv >> i) & 0xff;
-				out |= (int)(((sc * fs + dc * fd) >> 8) & 0xff) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->overAlpha((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w);
 }
 
 /* Effect 0x00: the copy that honours transparency - the colour key 0 of
@@ -247,39 +217,10 @@ static void Blend32_2to1(Bmp_t* dst, const Bmp_t* src, int level)
  * before the divisions */
 static void Blend32_2to2(Bmp_t* dst, const Bmp_t* src, int level)
 {
-	unsigned inv = (unsigned)(0x100 - level);
-	int y, x;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	int y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x], dv = d[x], out;
-			unsigned sa, da, t, ra, fs, fd;
-			int i;
-			if(!(sv & 0xff000000u))
-				continue;
-			// mul by inv, high dword: (A * inv) >> 8 including the carry
-			// from the colour bytes
-			sa = (unsigned)(((uint64_t)sv * inv) >> 32);
-			da = dv >> 24;
-			t = ((0x100 - sa) * da) >> 8;
-			ra = t + sa;
-			if(ra < 1)
-				ra++;
-			fs = (sa << 8) / ra;
-			fd = (t << 8) / ra;
-			out = 0;
-			for(i = 0; i < 24; i += 8)
-			{
-				unsigned sc = (sv >> i) & 0xff, dc = (dv >> i) & 0xff;
-				out |= (((sc * fs + dc * fd) >> 8) & 0xff) << i;
-			}
-			out |= (uint32_t)Sat8((int)ra) << 24;
-			d[x] = out;
-		}
-	}
+		rows->overAlphaLevel((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, 0x100 - level);
 }
 
 /* Effects 0x01 / 0x20: src over dst at transparency `level` (0 opaque:
@@ -369,24 +310,10 @@ int Blit_Crossfade(Bmp_t* dst, const Bmp_t* a, const Bmp_t* b, int ratio, int le
 // RGB32: tmp = a + ((b - a) * ratio >> 8), all four bytes
 static void CrossfadeTo32(Bmp_t* tmp, const Bmp_t* a, const Bmp_t* b, int ratio)
 {
-	int y, x;
+	const BlitRows_t* rows = ROWS_FOR(ratio >= 0 && ratio <= 0x100);
+	int y;
 	for(y = 0; y < a->h; y++)
-	{
-		const uint32_t* pa = (const uint32_t*)ROW(a, y);
-		const uint32_t* pb = (const uint32_t*)ROW(b, y);
-		uint32_t* d = (uint32_t*)ROW(tmp, y);
-		for(x = 0; x < a->w; x++)
-		{
-			uint32_t av = pa[x], bv = pb[x];
-			int i, out = 0;
-			for(i = 0; i < 32; i += 8)
-			{
-				int ac = (int)((av >> i) & 0xff), bc = (int)((bv >> i) & 0xff);
-				out |= Sat8(ac + (((bc - ac) * ratio) >> 8)) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->crossfadeTo((uint32_t*)ROW(tmp, y), (const uint32_t*)ROW(a, y), (const uint32_t*)ROW(b, y), a->w, ratio);
 }
 
 /* ARGB32: alpha-weighted mix of a and b.  wa = alpha_a * (256 - ratio),
@@ -395,33 +322,10 @@ static void CrossfadeTo32(Bmp_t* tmp, const Bmp_t* a, const Bmp_t* b, int ratio)
  * w = wa * 128 / (wa + wb) */
 static void CrossfadeTo32A(Bmp_t* tmp, const Bmp_t* a, const Bmp_t* b, int ratio)
 {
-	int inv = 0x100 - ratio, y, x;
+	const BlitRows_t* rows = ROWS_FOR(ratio >= 0 && ratio <= 0x100);
+	int y;
 	for(y = 0; y < a->h; y++)
-	{
-		const uint32_t* pa = (const uint32_t*)ROW(a, y);
-		const uint32_t* pb = (const uint32_t*)ROW(b, y);
-		uint32_t* d = (uint32_t*)ROW(tmp, y);
-		for(x = 0; x < a->w; x++)
-		{
-			uint32_t av = pa[x], bv = pb[x];
-			unsigned wa = (av >> 24) * (unsigned)inv, wb = (bv >> 24) * (unsigned)ratio;
-			unsigned sum = (wa + wb) & 0xffffu; // 16-bit lane
-			int i, out, w;
-			if(sum == 0)
-			{
-				d[x] = 0;
-				continue;
-			}
-			w = (int)((wa << 7) / sum); // 0..0x80
-			out = (int)(((sum >> 8) & 0xff) << 24);
-			for(i = 0; i < 24; i += 8)
-			{
-				int ac = (int)((av >> i) & 0xff), bc = (int)((bv >> i) & 0xff);
-				out |= Sat8(bc + (((ac - bc) * w) >> 7)) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->crossfadeToAlpha((uint32_t*)ROW(tmp, y), (const uint32_t*)ROW(a, y), (const uint32_t*)ROW(b, y), a->w, ratio);
 }
 
 /* Write the cross fade of a and b (ratio 0 = a, 0x100 = b) into tmp; all
@@ -620,46 +524,19 @@ void Blit_Fx41(Bmp_t* dst, const Bmp_t* src)
 // RGB32 <- RGB32: d = (s * inv) >> 8 per colour byte with inv = 0x100 - level, top byte -> 0
 static void Dim32(Bmp_t* dst, const Bmp_t* src, int level)
 {
-	int inv = 0x100 - level, y, x;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	int inv = 0x100 - level, y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			d[x] = Scale3(s[x], (uint32_t)inv, 8);
-		}
-	}
+		rows->dim((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, inv);
 }
 
 // RGB32 <- ARGB32: d += ((s * inv >> 8) - d) * (a >> 1) >> 7 for alpha >= 2; the top byte keeps d's value
 static void Dim32_2to1(Bmp_t* dst, const Bmp_t* src, int level)
 {
-	int inv = 0x100 - level, y, x;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level < 0x100);
+	int inv = 0x100 - level, y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x], dv = d[x];
-			int a = (int)(sv >> 25), i, out = (int)(dv & 0xff000000u);
-			if(!(sv & 0xfe000000u))
-				continue;
-			if(inv > 0)
-			{ // (the dimmed colour stays a byte: three lanes at once)
-				d[x] = (dv & 0xff000000u) | Lerp7(dv, Scale3(sv, (uint32_t)inv, 8), (uint32_t)a);
-				continue;
-			}
-			for(i = 0; i < 24; i += 8)
-			{
-				int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
-				int sd = (sc * inv) >> 8;
-				out |= Sat8((((sd - dc) * a) >> 7) + dc) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->dimAlpha((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, inv);
 }
 
 /* ARGB32 <- ARGB32 dim: "over" compositing (the alphas as in
@@ -755,20 +632,10 @@ static void Tint16(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
  * per colour byte (saturated), top byte -> 0 */
 static void Tint32(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 {
-	int inv = 0x100 - level, y, x;
-	int cb = (int)((colour & 0xff) * (unsigned)level) >> 8;
-	int cg = (int)(((colour >> 8) & 0xff) * (unsigned)level) >> 8;
-	int cr = (int)(((colour >> 16) & 0xff) * (unsigned)level) >> 8;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	int y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			d[x] = (uint32_t)Sat8((int)(((sv & 0xff) * (unsigned)inv) >> 8) + cb) | (uint32_t)Sat8((int)((((sv >> 8) & 0xff) * (unsigned)inv) >> 8) + cg) << 8 | (uint32_t)Sat8((int)((((sv >> 16) & 0xff) * (unsigned)inv) >> 8) + cr) << 16;
-		}
-	}
+		rows->tint((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, colour, level);
 }
 
 /* Effect 0xC1 (with colour 0xFFFFFF) and filter kind 0: dst = src blended

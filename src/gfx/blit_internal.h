@@ -102,7 +102,25 @@ static inline uint32_t AddSat4(uint32_t x, uint32_t y)
 	return sum | ((over >> 7) * 0xffu);
 }
 
+// the weight of an ARGB32 source pixel at a level: its alpha's top seven bits, scaled by the level below 0x100
+static inline int AlphaWeight(uint32_t sv, int level)
+{
+	int a7 = (int)(sv >> 25);
+	return level >= 0x100 ? a7 : (a7 * level) >> 8;
+}
+
 // the rows of a blit: the chosen fast loops when the arguments are in the range they ask for, the plain ones otherwise (blit_rows.c)
 #define ROWS_FOR(inRange) ((inRange) ? BlitRows_Current() : &kBlitRowsPlain)
+
+/* A table of rows from the functions named P_AlphaCopy .. P_BlurFinish
+ * (P is Plain or Fast), in the order of BlitRows_t */
+#define BLIT_ROWS(name, P)                                                                                                                        \
+	{                                                                                                                                             \
+		name, P##_AlphaCopy, P##_BlendAlpha, P##_BlendPlain, P##_Crossfade, P##_AddAlpha, P##_AddPlain, P##_SubAlpha, P##_MulPlain, P##_MulAlpha, \
+			P##_ScreenPlain, P##_ScreenAlpha, P##_Dim, P##_DimAlpha, P##_Tint, P##_BlendOver, P##_DimKeep, P##_SampleSmooth, P##_SampleNearest,   \
+			P##_OverAlpha, P##_OverAlphaLevel, P##_CrossfadeTo, P##_CrossfadeToAlpha, P##_Wipe, P##_WipeTo, P##_Masked, P##_ThroughGray,          \
+			P##_ColourGray, P##_ColourGrayAlpha, P##_ScaleRow, P##_MixRows, P##_OverlayFull, P##_OverlayLevel, P##_OverlayAlpha, P##_AddColour,   \
+			P##_TintKeep, P##_XorTint, P##_LumaTint, P##_TintGray, P##_Displace, P##_BlurFinish                                                   \
+	}
 
 #endif // BGI_GFX_BLIT_INTERNAL_H_

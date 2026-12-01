@@ -25,6 +25,7 @@
 #define BGI_GFX_BLIT_SIMD_H_
 
 #include <stdint.h>
+#include <string.h>
 
 #if !defined(BGI_NO_SIMD) && defined(BLIT_SIMD_WIDE) && defined(__AVX2__)
 
@@ -61,7 +62,38 @@ typedef __m256i Vec;
 #define V_Eq16(a, b)    _mm256_cmpeq_epi16((a), (b))
 #define V_Eq32(a, b)    _mm256_cmpeq_epi32((a), (b))
 #define V_AddSat8(a, b) _mm256_adds_epu8((a), (b))
+#define V_SubSat8(a, b) _mm256_subs_epu8((a), (b))
+#define V_Sar16(v, n)   _mm256_srai_epi16((v), (n))
+#define V_MulHi16(a, b) _mm256_mulhi_epi16((a), (b))
+
+#define V_Add32(a, b)   _mm256_add_epi32((a), (b))
+#define V_Sar32(v, n)   _mm256_srai_epi32((v), (n))
+#define V_Gt32(a, b)    _mm256_cmpgt_epi32((a), (b))
+#define V_Mul32(a, b)   _mm256_mullo_epi32((a), (b))
+#define V_Ramp()        _mm256_setr_epi32(0, 1, 2, 3, 4, 5, 6, 7)
 #define V_IsZero(v)     _mm256_testz_si256((v), (v))
+#define V_Sub32(a, b)   _mm256_sub_epi32((a), (b))
+#define V_Xor(a, b)     _mm256_xor_si256((a), (b))
+#define V_PackInOrder(lo, hi) _mm256_permute4x64_epi64(_mm256_packus_epi16((lo), (hi)), 0xd8)
+#define V_Bytes32(p)    _mm256_cvtepu8_epi32(_mm_loadl_epi64((const __m128i*)(const void*)(p)))
+#define V_Div32(a, b)   _mm256_cvttps_epi32(_mm256_div_ps(_mm256_cvtepi32_ps(a), _mm256_cvtepi32_ps(b)))
+#define V_Dup32Lo(v)    _mm256_unpacklo_epi32((v), (v))
+#define V_Dup32Hi(v)    _mm256_unpackhi_epi32((v), (v))
+
+/* For each of the eight places in idx, the pixel there and the one after
+ * it: base[idx[k]] into *first, base[idx[k] + 1] into *second.  Two
+ * pixels are fetched as one 64-bit word; the words are then sorted into
+ * the two results. */
+static inline void V_GatherPairs(const uint32_t* base, Vec idx, Vec* first, Vec* second)
+{
+	const __m256i even = _mm256_setr_epi32(0, 2, 4, 6, 1, 3, 5, 7);
+	__m256i lo = _mm256_i32gather_epi64((const long long*)(const void*)base, _mm256_castsi256_si128(idx), 4);
+	__m256i hi = _mm256_i32gather_epi64((const long long*)(const void*)base, _mm256_extracti128_si256(idx, 1), 4);
+	lo = _mm256_permutevar8x32_epi32(lo, even); // the four first pixels, then the four second ones
+	hi = _mm256_permutevar8x32_epi32(hi, even);
+	*first = _mm256_permute2x128_si256(lo, hi, 0x20);
+	*second = _mm256_permute2x128_si256(lo, hi, 0x31);
+}
 
 #elif !defined(BGI_NO_SIMD) && defined(__SSE2__)
 
@@ -94,7 +126,55 @@ typedef __m128i Vec;
 #define V_Eq16(a, b)    _mm_cmpeq_epi16((a), (b))                 // all ones in the lanes that are equal
 #define V_Eq32(a, b)    _mm_cmpeq_epi32((a), (b))
 #define V_AddSat8(a, b) _mm_adds_epu8((a), (b))                   // paddusb
+#define V_SubSat8(a, b) _mm_subs_epu8((a), (b))                   // psubusb
+#define V_Sar16(v, n)   _mm_srai_epi16((v), (n))                  // the shift that keeps the sign
+#define V_MulHi16(a, b) _mm_mulhi_epi16((a), (b))                 // the high 16 bits of each signed product (pmulhw)
+
+#define V_Add32(a, b)   _mm_add_epi32((a), (b))
+#define V_Sar32(v, n)   _mm_srai_epi32((v), (n))
+#define V_Gt32(a, b)    _mm_cmpgt_epi32((a), (b))                 // all ones where a > b, as signed numbers
+#define V_Ramp()        _mm_setr_epi32(0, 1, 2, 3)
 #define V_IsZero(v)     (_mm_movemask_epi8(_mm_cmpeq_epi8((v), _mm_setzero_si128())) == 0xffff)
+#define V_Sub32(a, b)   _mm_sub_epi32((a), (b))
+#define V_Xor(a, b)     _mm_xor_si128((a), (b))
+#define V_PackInOrder(lo, hi) V_Pack((lo), (hi))                  // V_Pack for lanes that lie in memory in the pixels' order (not from V_Lo16 and V_Hi16)
+/* a / b in each 32-bit lane, for 0 <= a < 2^23 and 0 < b: the division of
+ * two floats, cut off.  It is the whole number the integers give: where
+ * a / b is not whole it lies at least 1 / b below the next one, and the
+ * float is nearer to it than that. */
+#define V_Div32(a, b)   _mm_cvttps_epi32(_mm_div_ps(_mm_cvtepi32_ps(a), _mm_cvtepi32_ps(b)))
+#define V_Dup32Lo(v)    _mm_unpacklo_epi32((v), (v))              // each of the first two 32-bit lanes twice: one number under a widened pixel's lanes
+#define V_Dup32Hi(v)    _mm_unpackhi_epi32((v), (v))              // the last two
+
+// four bytes (VEC_PIXELS of them) as 32-bit lanes
+static inline Vec V_Bytes32(const uint8_t* p)
+{
+	int32_t w;
+	memcpy(&w, p, 4);
+	return _mm_unpacklo_epi16(_mm_unpacklo_epi8(_mm_cvtsi32_si128(w), _mm_setzero_si128()), _mm_setzero_si128());
+}
+
+// the low 32 bits of each product (SSE2 multiplies two lanes at a time, to 64 bits)
+static inline Vec V_Mul32(Vec a, Vec b)
+{
+	__m128i even = _mm_mul_epu32(a, b), odd = _mm_mul_epu32(_mm_srli_si128(a, 4), _mm_srli_si128(b, 4));
+	return _mm_unpacklo_epi32(_mm_shuffle_epi32(even, 8), _mm_shuffle_epi32(odd, 8));
+}
+
+/* For each of the four places in idx, the pixel there and the one after
+ * it: base[idx[k]] into *first, base[idx[k] + 1] into *second.  Two
+ * pixels are loaded as one 64-bit word; the four words are then sorted
+ * into the two results. */
+static inline void V_GatherPairs(const uint32_t* base, Vec idx, Vec* first, Vec* second)
+{
+	int32_t at[4];
+	__m128i ab, cd;
+	_mm_storeu_si128((__m128i*)(void*)at, idx);
+	ab = _mm_unpacklo_epi32(_mm_loadl_epi64((const __m128i*)(const void*)(base + at[0])), _mm_loadl_epi64((const __m128i*)(const void*)(base + at[1])));
+	cd = _mm_unpacklo_epi32(_mm_loadl_epi64((const __m128i*)(const void*)(base + at[2])), _mm_loadl_epi64((const __m128i*)(const void*)(base + at[3])));
+	*first = _mm_unpacklo_epi64(ab, cd);
+	*second = _mm_unpackhi_epi64(ab, cd);
+}
 
 #elif !defined(BGI_NO_SIMD) && (defined(__ARM_NEON) || defined(__ARM_NEON__)) && defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
 
@@ -132,7 +212,63 @@ typedef uint8x16_t Vec;
 #define V_Eq16(a, b)    V_From16(vceqq_u16(V_U16(a), V_U16(b)))
 #define V_Eq32(a, b)    V_From32(vceqq_u32(V_U32(a), V_U32(b)))
 #define V_AddSat8(a, b) vqaddq_u8((a), (b))
+#define V_SubSat8(a, b) vqsubq_u8((a), (b))
+#define V_Sar16(v, n)   vreinterpretq_u8_s16(vshrq_n_s16(vreinterpretq_s16_u8(v), (n)))
+#define V_MulHi16(a, b) vreinterpretq_u8_s16(vcombine_s16(vshrn_n_s32(vmull_s16(vget_low_s16(vreinterpretq_s16_u8(a)), vget_low_s16(vreinterpretq_s16_u8(b))), 16), \
+	vshrn_n_s32(vmull_s16(vget_high_s16(vreinterpretq_s16_u8(a)), vget_high_s16(vreinterpretq_s16_u8(b))), 16)))
+
+#define V_Add32(a, b)   V_From32(vaddq_u32(V_U32(a), V_U32(b)))
+#define V_Sar32(v, n)   vreinterpretq_u8_s32(vshrq_n_s32(vreinterpretq_s32_u8(v), (n)))
+#define V_Gt32(a, b)    V_From32(vcgtq_s32(vreinterpretq_s32_u8(a), vreinterpretq_s32_u8(b)))
+#define V_Mul32(a, b)   V_From32(vmulq_u32(V_U32(a), V_U32(b)))
 #define V_IsZero(v)     ((vgetq_lane_u64(vreinterpretq_u64_u8(v), 0) | vgetq_lane_u64(vreinterpretq_u64_u8(v), 1)) == 0)
+#define V_Sub32(a, b)   V_From32(vsubq_u32(V_U32(a), V_U32(b)))
+#define V_Xor(a, b)     veorq_u8((a), (b))
+#define V_PackInOrder(lo, hi) V_Pack((lo), (hi))
+#define V_Dup32Lo(v)    V_From32(vzipq_u32(V_U32(v), V_U32(v)).val[0])
+#define V_Dup32Hi(v)    V_From32(vzipq_u32(V_U32(v), V_U32(v)).val[1])
+
+static inline Vec V_Bytes32(const uint8_t* p)
+{
+	uint32_t w;
+	memcpy(&w, p, 4);
+	return V_From32(vmovl_u16(vget_low_u16(vmovl_u8(vcreate_u8((uint64_t)w)))));
+}
+
+// a / b in each 32-bit lane, for 0 <= a < 2^23 and 0 < b
+#if defined(__aarch64__)
+#define V_Div32(a, b)   vreinterpretq_u8_s32(vcvtq_s32_f32(vdivq_f32(vcvtq_f32_s32(vreinterpretq_s32_u8(a)), vcvtq_f32_s32(vreinterpretq_s32_u8(b)))))
+#else
+// (32-bit ARM has no division of lanes: one lane after the other)
+static inline Vec V_Div32(Vec a, Vec b)
+{
+	uint32_t x[4], y[4];
+	int i;
+	vst1q_u32(x, V_U32(a));
+	vst1q_u32(y, V_U32(b));
+	for(i = 0; i < 4; i++)
+		x[i] /= y[i];
+	return V_From32(vld1q_u32(x));
+}
+#endif
+
+static inline Vec V_Ramp(void)
+{
+	static const uint32_t k[4] = {0, 1, 2, 3};
+	return V_From32(vld1q_u32(k));
+}
+
+/* For each of the four places in idx, the pixel there and the one after
+ * it: base[idx[k]] into *first, base[idx[k] + 1] into *second. */
+static inline void V_GatherPairs(const uint32_t* base, Vec idx, Vec* first, Vec* second)
+{
+	int32_t at[4];
+	uint32x4x2_t r;
+	vst1q_s32(at, vreinterpretq_s32_u8(idx));
+	r = vuzpq_u32(vcombine_u32(vld1_u32(base + at[0]), vld1_u32(base + at[1])), vcombine_u32(vld1_u32(base + at[2]), vld1_u32(base + at[3])));
+	*first = V_From32(r.val[0]);
+	*second = V_From32(r.val[1]);
+}
 
 #else
 

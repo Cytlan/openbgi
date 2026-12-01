@@ -21,40 +21,26 @@
  */
 void Blit_TintByGray(Bmp_t* dst, uint32_t colour, const Bmp_t* gray, int param, int level)
 {
-	int base, y, x;
+	const BlitRows_t* rows = ROWS_FOR(param >= 0 && param <= 7 && level >= 0 && level <= 0x100);
+	int base, y;
 	if(dst->mode != PM_RGB32)
 		return;
 	base = 0x100 - ((1 << param) + 1) * level;
 	for(y = 0; y < dst->h; y++)
-	{
-		const uint8_t* g = ROW(gray, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < dst->w; x++)
-		{
-			int v = (g[x] << param) + base, w, i, out;
-			if(v <= 0)
-			{
-				d[x] = colour;
-				continue;
-			}
-			if(v >= 0x100)
-				continue;
-			w = v >> 1;
-			out = 0;
-			for(i = 0; i < 24; i += 8)
-			{
-				int cc = (int)((colour >> i) & 0xff), dc = (int)((d[x] >> i) & 0xff);
-				out |= Sat8((((dc - cc) * w) >> 7) + cc) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->tintGray((uint32_t*)ROW(dst, y), ROW(gray, y), dst->w, colour, base, param);
 }
 
 // RGB32 <- RGB32, the dim of blit.c as the filters use it: src * inv >> 8 per colour byte, top byte 0
 static void Dim32_Local(Bmp_t* dst, const Bmp_t* src, int level)
 {
 	int inv = 0x100 - level, y, x;
+	if(level >= 0 && level <= 0x100)
+	{
+		const BlitRows_t* rows = BlitRows_Current();
+		for(y = 0; y < src->h; y++)
+			rows->dim((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, inv);
+		return;
+	}
 	for(y = 0; y < src->h; y++)
 	{
 		const uint32_t* s = (const uint32_t*)ROW(src, y);
@@ -72,8 +58,8 @@ static void Dim32_Local(Bmp_t* dst, const Bmp_t* src, int level)
  * are left alone. */
 void Blit_FilterKind1(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 {
-	int y, x;
-	uint32_t add;
+	const BlitRows_t* rows = BlitRows_Current();
+	int add[3], y, i;
 	if(src->mode != PM_RGB32 || dst->mode != PM_RGB32)
 		return;
 	if(colour == 0)
@@ -81,20 +67,10 @@ void Blit_FilterKind1(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 		Dim32_Local(dst, src, level);
 		return;
 	}
-	add = (uint32_t)Sat8((int)(((colour & 0xff) * (unsigned)level) >> 8)) | (uint32_t)Sat8((int)((((colour >> 8) & 0xff) * (unsigned)level) >> 8)) << 8 | (uint32_t)Sat8((int)((((colour >> 16) & 0xff) * (unsigned)level) >> 8)) << 16;
+	for(i = 0; i < 3; i++)
+		add[i] = Sat8((int)((((colour >> (8 * i)) & 0xff) * (unsigned)level) >> 8));
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			int i, out = 0;
-			for(i = 0; i < 32; i += 8)
-				out |= Sat8((int)((sv >> i) & 0xff) + (int)((add >> i) & 0xff)) << i;
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->addColour((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, add); // (nothing is added to the top byte)
 }
 
 /* Filter kind 2 and "91 1D" mode 2: the monochrome tint.  luma = (B*28 +
@@ -103,8 +79,9 @@ void Blit_FilterKind1(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
  * same mode on both sides; the top byte becomes 0. */
 void Blit_FilterKind2(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 {
-	int inv = 0x100 - level, y, x, i;
-	int table[0x80][3];
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	uint16_t table[0x80 * 4];
+	int y, i;
 	if(src->mode < PM_RGB32 || src->mode > PM_ARGB32 || dst->mode != src->mode)
 		return;
 	for(i = 0; i < 0x80; i++)
@@ -115,25 +92,12 @@ void Blit_FilterKind2(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 		for(c = 0; c < 3; c++)
 		{
 			int col = (int)((colour >> (c * 8)) & 0xff);
-			table[i][c] = (((v * col) >> 16) << 1) & 0xffff;
+			table[i * 4 + c] = (uint16_t)((((v * col) >> 16) << 1) & 0xffff);
 		}
+		table[i * 4 + 3] = 0;
 	}
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			int b = (int)(sv & 0xff), g = (int)((sv >> 8) & 0xff), r = (int)((sv >> 16) & 0xff);
-			int luma = (b * 28 + g * 151 + r * 77) >> 9;
-			int out = 0;
-			out |= Sat8(((b * inv) >> 8) + table[luma][0]);
-			out |= Sat8(((g * inv) >> 8) + table[luma][1]) << 8;
-			out |= Sat8(((r * inv) >> 8) + table[luma][2]) << 16;
-			d[x] = (uint32_t)out; // top byte: 0 * inv + 0
-		}
-	}
+		rows->lumaTint((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, colour, level, table);
 }
 
 /* Filter kind 3 and "91 1D" mode 1: s + ((s ^ colour) - s) * (level >> 1)
@@ -141,25 +105,12 @@ void Blit_FilterKind2(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
  * with the same mode on both sides. */
 void Blit_FilterKind3(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 {
-	int l2 = level >> 1, y, x;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	int y;
 	if(src->mode < PM_RGB32 || src->mode > PM_ARGB32 || dst->mode != src->mode)
 		return;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			int i, out = (int)(sv & 0xff000000u);
-			for(i = 0; i < 24; i += 8)
-			{
-				int sc = (int)((sv >> i) & 0xff), cc = (int)((colour >> i) & 0xff);
-				out |= Sat8(((((sc ^ cc) - sc) * l2) >> 7) + sc) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->xorTint((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, colour, level >> 1);
 }
 
 /* The two remaining colour modes of "91 1D" (1.492 on): RGB32 or ARGB32
@@ -169,49 +120,27 @@ void Blit_FilterKind3(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 // mode 3: (s * (0x100 - level) >> 8) + (colour * level >> 8) per colour byte
 void Blit_TintKeepAlpha(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 {
-	int inv = 0x100 - level, y, x, i;
-	int add[3];
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	int add[3], y, i;
 	if(src->mode < PM_RGB32 || src->mode > PM_ARGB32 || dst->mode != src->mode)
 		return;
 	for(i = 0; i < 3; i++)
 		add[i] = (int)(((colour >> (8 * i)) & 0xff) * (unsigned)level) >> 8;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			int out = (int)(sv & 0xff000000u);
-			for(i = 0; i < 3; i++)
-				out |= Sat8((int)((((sv >> (8 * i)) & 0xff) * (unsigned)inv) >> 8) + add[i]) << (8 * i);
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->tintKeep((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, 0x100 - level, add);
 }
 
 // mode 4: s +sat (colour * level >> 8) per colour byte
 void Blit_AddColour(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 {
-	int y, x, i;
-	int add[3];
+	const BlitRows_t* rows = ROWS_FOR(level >= 0);
+	int add[3], y, i;
 	if(src->mode < PM_RGB32 || src->mode > PM_ARGB32 || dst->mode != src->mode)
 		return;
 	for(i = 0; i < 3; i++)
 		add[i] = (int)(((colour >> (8 * i)) & 0xff) * (unsigned)level) >> 8;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			int out = (int)(sv & 0xff000000u);
-			for(i = 0; i < 3; i++)
-				out |= Sat8((int)((sv >> (8 * i)) & 0xff) + add[i]) << (8 * i);
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->addColour((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, add);
 }
 
 // ---- gray conversions --------------------------------------------------------------------------
@@ -265,61 +194,19 @@ int Blit_InvertGray(Bmp_t* b)
  * modes, or a mask that is not GRAY8, are left alone. */
 void Blit_ColourThroughGray(Bmp_t* dst, const Bmp_t* gray, uint32_t colour)
 {
-	int y, x;
+	const BlitRows_t* rows = BlitRows_Current();
+	int y;
 	if(gray->mode != PM_GRAY8)
 		return;
 	if(dst->mode == PM_RGB32)
 	{
 		for(y = 0; y < dst->h; y++)
-		{
-			const uint8_t* g = ROW(gray, y);
-			uint32_t* d = (uint32_t*)ROW(dst, y);
-			for(x = 0; x < dst->w; x++)
-			{
-				int w = g[x] >> 1, i, out;
-				if(!w)
-					continue;
-				out = (int)(d[x] & 0xff000000u);
-				for(i = 0; i < 24; i += 8)
-				{
-					int cc = (int)((colour >> i) & 0xff), dc = (int)((d[x] >> i) & 0xff);
-					out |= Sat8((((cc - dc) * w) >> 7) + dc) << i;
-				}
-				d[x] = (uint32_t)out;
-			}
-		}
+			rows->colourGray((uint32_t*)ROW(dst, y), ROW(gray, y), dst->w, colour);
 	}
 	else if(dst->mode == PM_ARGB32)
 	{
 		for(y = 0; y < dst->h; y++)
-		{
-			const uint8_t* g = ROW(gray, y);
-			uint32_t* d = (uint32_t*)ROW(dst, y);
-			for(x = 0; x < dst->w; x++)
-			{
-				unsigned sa = g[x], da, t, ra, fs, fd;
-				int i, out;
-				if(!sa)
-					continue;
-				if(sa == 0xff)
-				{
-					d[x] = (colour & 0xffffffu) | 0xff000000u;
-					continue;
-				}
-				da = d[x] >> 24;
-				t = ((0x100 - sa) * da) >> 8;
-				ra = t + sa;
-				fs = (sa << 8) / ra;
-				fd = (t << 8) / ra;
-				out = (int)(ra << 24);
-				for(i = 0; i < 24; i += 8)
-				{
-					unsigned cc = (colour >> i) & 0xff, dc = (d[x] >> i) & 0xff;
-					out |= (int)(((cc * fs + dc * fd) >> 8) & 0xff) << i;
-				}
-				d[x] = (uint32_t)out;
-			}
-		}
+			rows->colourGrayAlpha((uint32_t*)ROW(dst, y), ROW(gray, y), dst->w, colour);
 	}
 }
 
@@ -330,32 +217,10 @@ void Blit_ColourThroughGray(Bmp_t* dst, const Bmp_t* gray, uint32_t colour)
  * d + (s - d) * (v >> 1) >> 7 on B, G, R (the top byte keeps d's) */
 static void ThroughGray_Small(Bmp_t* dst, const Bmp_t* src, const Bmp_t* gray, int param, int level)
 {
-	int base = 0x100 - ((1 << param) + 1) * level, y, x;
+	const BlitRows_t* rows = BlitRows_Current();
+	int base = 0x100 - ((1 << param) + 1) * level, y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		const uint8_t* g = ROW(gray, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			int v = (g[x] << param) + base, w, i, out;
-			if(v <= 0)
-				continue;
-			if(v >= 0x100)
-			{
-				d[x] = s[x];
-				continue;
-			}
-			w = v >> 1;
-			out = (int)(d[x] & 0xff000000u);
-			for(i = 0; i < 24; i += 8)
-			{
-				int sc = (int)((s[x] >> i) & 0xff), dc = (int)((d[x] >> i) & 0xff);
-				out |= Sat8((((sc - dc) * w) >> 7) + dc) << i;
-			}
-			d[x] = (uint32_t)out;
-		}
-	}
+		rows->throughGray((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), ROW(gray, y), src->w, base, param);
 }
 
 /*

@@ -239,8 +239,9 @@ static void TestClipping(OpenBGI_t* o)
  * Xform with each sampling mode, the skew, the mosaic and the gray-map
  * blitters at every mode and progress value.  Few results can be
  * predicted from the outside, so this group is run for memory safety
- * (build with AddressSanitizer) and for the result codes that are
- * checkable: a zero scale is refused with 0x13, Blit_ToGray returns 0,
+ * (build with AddressSanitizer) and for what is checkable: a zero scale
+ * is refused with 0x13, a rotation by nothing is the picture and one by
+ * half a turn is the picture end for end, Blit_ToGray returns 0,
  * Blit_InvertGray 1 on a GRAY8 picture and 0 on another mode. */
 static void TestTransforms(OpenBGI_t* o)
 {
@@ -277,6 +278,34 @@ static void TestTransforms(OpenBGI_t* o)
 		Blit_XformVscale(&dst, (int32_t)(10 << 16), (int32_t)(5 << 16), &src, 0, 0, zoom);
 	}
 	CHECK(Blit_Xform(&dst, 0, 0, &src, 0, 0, 0, 0, 0x10000, 0, 0) == 0x13); // a zero scale is refused
+	/* what a rotation must give whatever its direction: at no angle and
+	 * no zoom the picture itself, at half a turn the picture end for end
+	 * (odd sizes, so that the centre is a pixel) */
+	{
+		Bmp_t a, b;
+		int x, y, same = 0, turned = 0;
+		Bmp_Alloc(&a, 41, 25, PM_RGB32);
+		Bmp_Alloc(&b, 41, 25, PM_RGB32);
+		FillPattern(&a, 9);
+		for(i = 0; i < 2; i++)
+		{
+			Bmp_Clear(&b, NULL);
+			CHECK(Blit_RotateCentred(&b, &a, 0x10000, i ? 180 << 16 : 0, 0) == 0);
+			for(y = 0; y < 25; y++)
+				for(x = 0; x < 41; x++)
+				{
+					uint32_t got = *(const uint32_t*)(const void*)(b.pixels + (size_t)y * (size_t)b.pitch + (size_t)x * 4);
+					if(!i)
+						same += got == *(const uint32_t*)(const void*)(a.pixels + (size_t)y * (size_t)a.pitch + (size_t)x * 4);
+					else
+						turned += got == *(const uint32_t*)(const void*)(a.pixels + (size_t)(24 - y) * (size_t)a.pitch + (size_t)(40 - x) * 4);
+				}
+		}
+		CHECK(same == 41 * 25);
+		CHECK(turned == 41 * 25);
+		Bmp_Free(&a);
+		Bmp_Free(&b);
+	}
 	// skew, mosaic, gray-based effects
 	for(i = 0; i < 8; i++)
 	{

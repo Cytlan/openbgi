@@ -74,98 +74,16 @@ static void Displace_Int2(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const
 	}
 }
 
-/* bilinear sample shared by the three bilinear displacers: v is the
- * displacement in 13.3 fixed point per 16-bit half; the 2 x 2
- * neighbourhood is read with FetchOff's bounds rules (0 outside) and
- * mixed with 3-bit fractions, all four bytes */
-static inline uint32_t SampleBilinear(const Bmp_t* src, int rowOff, int x, uint32_t v, int rowBytes, int totalBytes)
+/* The three smooth displacements, a row at a time (BlitRows_t.displace;
+ * the sample is Displace_Sample of blit_sample.h): kind 0 takes the
+ * vector halved (12.4 -> 13.3), kind 1 scales it by the level, kind 2
+ * mixes two maps by the level. */
+static void Displace_Smooth(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const Bmp_t* vec2, int kind, int level)
 {
-	int dx = (int16_t)(v & 0xffff), dy = (int16_t)(v >> 16);
-	int fx = dx & 7, fy = dy & 7;
-	int colOff = (x + (dx >> 3)) * 4;
-	int r0 = rowOff + (dy >> 3) * src->pitch;
-	uint32_t p00 = 0, p01 = 0, p10 = 0, p11 = 0;
-	int i, out = 0;
-	if((unsigned)r0 < (unsigned)totalBytes)
-	{
-		if((unsigned)colOff < (unsigned)rowBytes)
-			p00 = *(const uint32_t*)(src->pixels + r0 + colOff);
-		if((unsigned)(colOff + 4) < (unsigned)rowBytes)
-			p01 = *(const uint32_t*)(src->pixels + r0 + colOff + 4);
-	}
-	if(fy)
-	{
-		int r1 = r0 + src->pitch;
-		if((unsigned)r1 < (unsigned)totalBytes)
-		{
-			if((unsigned)colOff < (unsigned)rowBytes)
-				p10 = *(const uint32_t*)(src->pixels + r1 + colOff);
-			if((unsigned)(colOff + 4) < (unsigned)rowBytes)
-				p11 = *(const uint32_t*)(src->pixels + r1 + colOff + 4);
-		}
-	}
-	for(i = 0; i < 32; i += 8)
-	{
-		int a = (int)((p00 >> i) & 0xff), b = (int)((p01 >> i) & 0xff);
-		int c = (int)((p10 >> i) & 0xff), e = (int)((p11 >> i) & 0xff);
-		int h0 = (((a - b) * (8 - fx)) >> 3) + b;
-		int h1 = (((c - e) * (8 - fx)) >> 3) + e;
-		out |= Sat8((((h0 - h1) * (8 - fy)) >> 3) + h1) << i;
-	}
-	return (uint32_t)out;
-}
-
-// bilinear, full vector (vector >> 1 per half: 12.4 -> 13.3)
-static void Displace_Lin(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec)
-{
-	int rowBytes = src->w * 4, totalBytes = src->h * src->pitch, y, x;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level < 0x100);
+	int y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* v = (const uint32_t*)ROW(vec, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t h = (uint32_t)(uint16_t)(VecX(v[x]) >> 1) | (uint32_t)(uint16_t)(VecY(v[x]) >> 1) << 16;
-			d[x] = SampleBilinear(src, y * src->pitch, x, h, rowBytes, totalBytes);
-		}
-	}
-}
-
-// bilinear, vector scaled by level: (v * (level << 7)) >> 16
-static void Displace_LinLevel(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec, int level)
-{
-	int rowBytes = src->w * 4, totalBytes = src->h * src->pitch, y, x, L = level << 7;
-	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* v = (const uint32_t*)ROW(vec, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t h = (uint32_t)(uint16_t)((VecX(v[x]) * L) >> 16) | (uint32_t)(uint16_t)((VecY(v[x]) * L) >> 16) << 16;
-			d[x] = SampleBilinear(src, y * src->pitch, x, h, rowBytes, totalBytes);
-		}
-	}
-}
-
-// bilinear, two vectors mixed by level: (v1 + (v2 - v1) * level / 256) >> 1, v1 with its lowest bit cleared first
-static void Displace_Lin2(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const Bmp_t* vec2, int level)
-{
-	int rowBytes = src->w * 4, totalBytes = src->h * src->pitch, y, x, L = level << 7;
-	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* v1 = (const uint32_t*)ROW(vec1, y);
-		const uint32_t* v2 = (const uint32_t*)ROW(vec2, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			int a1x = (int16_t)(VecX(v1[x]) & 0xfffe), a1y = (int16_t)(VecY(v1[x]) & 0xfffe);
-			int tx = (int16_t)(VecX(v2[x]) - a1x), ty = (int16_t)(VecY(v2[x]) - a1y);
-			int hx = (int16_t)(((tx * L) >> 16) + (a1x >> 1));
-			int hy = (int16_t)(((ty * L) >> 16) + (a1y >> 1));
-			uint32_t h = (uint32_t)(uint16_t)hx | (uint32_t)(uint16_t)hy << 16;
-			d[x] = SampleBilinear(src, y * src->pitch, x, h, rowBytes, totalBytes);
-		}
-	}
+		rows->displace((uint32_t*)ROW(dst, y), src->w, src, 0, y, (const uint32_t*)ROW(vec1, y), vec2 ? (const uint32_t*)ROW(vec2, y) : NULL, kind, level);
 }
 
 /*
@@ -194,20 +112,20 @@ int Blit_Displace(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const Bmp_t* 
 		if(amount == 0)
 			Displace_Int2(dst, src, vec1, vec2, level);
 		else if(level == 0)
-			Displace_Lin(dst, src, vec1);
+			Displace_Smooth(dst, src, vec1, NULL, 0, 0);
 		else if(level == 0x100)
-			Displace_Lin(dst, src, vec2);
+			Displace_Smooth(dst, src, vec2, NULL, 0, 0);
 		else
-			Displace_Lin2(dst, src, vec1, vec2, level);
+			Displace_Smooth(dst, src, vec1, vec2, 2, level);
 	}
 	else if(amount != 0)
 	{
 		if(level == 0)
 			Bmp_CopyRect(dst, src);
 		else if(level == 0x100)
-			Displace_Lin(dst, src, vec1);
+			Displace_Smooth(dst, src, vec1, NULL, 0, 0);
 		else
-			Displace_LinLevel(dst, src, vec1, level);
+			Displace_Smooth(dst, src, vec1, NULL, 1, level);
 	}
 	else
 	{
@@ -221,15 +139,30 @@ int Blit_Displace(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const Bmp_t* 
 
 // ---- horizontal box blur ("gradient", effector mode 1, background type 7) ----------------------
 
+// the four bytes of a pixel as four lanes of 16 bits, each shifted down as the sums want it
+static inline uint64_t BlurLanes(uint32_t p, int shift, uint64_t keep)
+{
+	uint64_t t = p;
+	t = (t | t << 16) & 0x0000ffff0000ffffull;
+	t = (t | t << 8) & 0x00ff00ff00ff00ffull;
+	return (t >> shift) & keep;
+}
+
 /* Horizontal box blur with a window of 2 * level + 1 pixels (level 0
  * copies, level is capped at 0xff); clamp 0 pads with zero outside the
  * row, 1 repeats the edge pixel.  Each byte of the running sum is
  * pre-shifted by 0 .. 2 bits so that it fits a 16-bit lane, and the
- * average is sum * (0x10003 / n) >> 16 as the original's pmulhw does. */
+ * average is sum * (0x10003 / n) >> 16 as the original's pmulhw does.
+ *
+ * A row in two steps: the window's sums for every pixel - the four lanes
+ * in one 64-bit word, none of which outgrows its 16 bits - and then the
+ * averages from the sums (BlitRows_t.blurFinish). */
 static void BoxBlur(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 {
+	const BlitRows_t* rows = BlitRows_Current();
 	int n, half, shift, q, w = src->w, y, x, i;
-	uint32_t* tmp;
+	uint64_t keep;
+	uint64_t* sums;
 	if(level <= 0)
 	{
 		Blit_Copy(dst, src);
@@ -241,11 +174,12 @@ static void BoxBlur(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 	half = n >> 1;
 	shift = n < 0x40 ? 0 : (n < 0x80 ? 1 : 2);
 	q = (0x10003 / n) & 0xffff;
-	tmp = (uint32_t*)BGI_Alloc((size_t)w * 4);
+	keep = (uint64_t)(0xff >> shift) * 0x0001000100010001ull;
+	sums = (uint64_t*)BGI_Alloc((size_t)w * 8);
 	for(y = 0; y < src->h; y++)
 	{
 		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		int sum[4] = {0, 0, 0, 0};
+		uint64_t sum = 0;
 		for(i = -half; i < -half + n; i++)
 		{
 			int idx = i;
@@ -253,38 +187,23 @@ static void BoxBlur(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 				idx = idx < 0 ? 0 : (idx >= w ? w - 1 : idx);
 			else if(idx < 0 || idx >= w)
 				continue;
-			{
-				uint32_t p = s[idx];
-				int c;
-				for(c = 0; c < 4; c++)
-					sum[c] += ((p >> (c * 8)) & 0xff) >> shift;
-			}
+			sum += BlurLanes(s[idx], shift, keep);
 		}
 		for(x = 0; x < w; x++)
 		{
-			int out = 0, c, idx;
-			for(c = 0; c < 4; c++)
-				out |= Sat8((((int16_t)sum[c] * q) >> 16) << shift) << (c * 8);
-			tmp[x] = (uint32_t)out;
-			// slide: drop x - half, take x + half + 1
+			int idx;
+			sums[x] = sum;
+			// slide: drop x - half, take x + half + 1 (the pixel dropped is in the sum, so no lane borrows)
 			idx = x - half;
 			if(clamp ? 1 : idx >= 0)
-			{
-				uint32_t p = s[idx < 0 ? 0 : idx];
-				for(c = 0; c < 4; c++)
-					sum[c] -= ((p >> (c * 8)) & 0xff) >> shift;
-			}
+				sum -= BlurLanes(s[idx < 0 ? 0 : idx], shift, keep);
 			idx = x + half + 1;
 			if(clamp ? 1 : idx < w)
-			{
-				uint32_t p = s[idx >= w ? w - 1 : idx];
-				for(c = 0; c < 4; c++)
-					sum[c] += ((p >> (c * 8)) & 0xff) >> shift;
-			}
+				sum += BlurLanes(s[idx >= w ? w - 1 : idx], shift, keep);
 		}
-		memcpy(ROW(dst, y), tmp, (size_t)w * 4);
+		rows->blurFinish((uint32_t*)ROW(dst, y), sums, w, q, shift); // (after the whole row is read: dst may be src)
 	}
-	BGI_Free(tmp);
+	BGI_Free(sums);
 }
 
 /* The blur of src into dst, a picture of the same mode and size: type 0

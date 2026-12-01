@@ -226,13 +226,57 @@ int Blit_Bicubic(Bmp_t* dst, float dx, float dy, const Bmp_t* src, float sx, flo
  * range, as each line says; the plain ones take anything. */
 typedef struct BlitRows
 {
-	const char* name;                                                                                   // "AVX2", "SSE2", "NEON" or "none"
-	void (*alphaCopy)(uint32_t* d, const uint32_t* s, int n);                                           // RGB32 <- ARGB32
-	void (*blendAlpha)(uint32_t* d, const uint32_t* s, int n, int inv);                                 // RGB32 <- ARGB32 at 0x100 - level; 0 <= inv <= 0x100
-	void (*blendPlain)(uint32_t* d, const uint32_t* s, int n, int l2);                                  // 32-bit <- 32-bit without alpha at level >> 1; 0 <= l2 <= 128
-	void (*crossfade)(uint32_t* d, const uint32_t* a, const uint32_t* b, int n, int ratio, int inv);    // RGB32 <- two ARGB32; 0 <= ratio, inv <= 0x100
-	void (*addAlpha)(uint32_t* d, const uint32_t* s, int n, int level, int withAlpha);                  // 32-bit <- ARGB32, added; 0 <= level
-	void (*addPlain)(uint32_t* d, const uint32_t* s, int n, int level, uint32_t top);                   // 32-bit <- RGB32, added; 0 <= level <= 0x100
+	const char* name;                                                                                // "AVX2", "SSE2", "NEON" or "none"
+	void (*alphaCopy)(uint32_t* d, const uint32_t* s, int n);                                        // RGB32 <- ARGB32
+	void (*blendAlpha)(uint32_t* d, const uint32_t* s, int n, int inv);                              // RGB32 <- ARGB32 at 0x100 - level; 0 <= inv <= 0x100
+	void (*blendPlain)(uint32_t* d, const uint32_t* s, int n, int l2);                               // 32-bit <- 32-bit without alpha at level >> 1; 0 <= l2 <= 128
+	void (*crossfade)(uint32_t* d, const uint32_t* a, const uint32_t* b, int n, int ratio, int inv); // RGB32 <- two ARGB32; 0 <= ratio, inv <= 0x100
+	void (*addAlpha)(uint32_t* d, const uint32_t* s, int n, int level, int withAlpha);               // 32-bit <- ARGB32, added; 0 <= level
+	void (*addPlain)(uint32_t* d, const uint32_t* s, int n, int level, uint32_t top);                // 32-bit <- RGB32, added; 0 <= level <= 0x100
+	void (*subAlpha)(uint32_t* d, const uint32_t* s, int n, int level);                              // RGB32 <- ARGB32, subtracted; 0 < level
+	void (*mulPlain)(uint32_t* d, const uint32_t* s, int n, int level);                              // RGB32 <- RGB32, multiplied; any level
+	void (*mulAlpha)(uint32_t* d, const uint32_t* s, int n, int level);                              // RGB32 <- ARGB32, multiplied; 0 < level
+	void (*screenPlain)(uint32_t* d, const uint32_t* s, int n, int level);                           // RGB32 <- RGB32, screen; 0 < level <= 0x100
+	void (*screenAlpha)(uint32_t* d, const uint32_t* s, int n, int level);                           // RGB32 <- ARGB32, screen; 0 < level
+	void (*dim)(uint32_t* d, const uint32_t* s, int n, int inv);                                     // RGB32 <- RGB32 at inv / 256 of its colour; 0 <= inv <= 0x100
+	void (*dimAlpha)(uint32_t* d, const uint32_t* s, int n, int inv);                                // RGB32 <- ARGB32, the same over d; 0 < inv <= 0x100
+	void (*tint)(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level);                 // RGB32 <- RGB32 toward a colour; 0 <= level <= 0x100
+	void (*blendOver)(uint32_t* d, const uint32_t* s, int n, int inv);                               // RGB32 <- RGB32 at inv / 256; 0 <= inv <= 0x100
+	void (*dimKeep)(uint32_t* d, const uint32_t* s, int n, int inv);                                 // 32-bit <- 32-bit, the colour at inv / 256, the alpha kept; 0 <= inv <= 0x100
+	// n samples of a 32-bit picture along a line from (x, y) in steps of (dx, dy), 16.16: a row of a turned or scaled picture
+	void (*sampleSmooth)(uint32_t* out, int n, const Bmp_t* src, int32_t x, int32_t y, int32_t dx, int32_t dy);  // four pixels each, 4-bit fractions
+	void (*sampleNearest)(uint32_t* out, int n, const Bmp_t* src, int32_t x, int32_t y, int32_t dx, int32_t dy); // the nearest pixel; 0 outside
+	// a picture with alpha over another: both alphas count, and the destination gets the new one
+	void (*overAlpha)(uint32_t* d, const uint32_t* s, int n);               // ARGB32 <- ARGB32
+	void (*overAlphaLevel)(uint32_t* d, const uint32_t* s, int n, int inv); // the same at inv / 256 of the source's alpha; 0 <= inv <= 0x100
+	// the cross fade of a and b written to d
+	void (*crossfadeTo)(uint32_t* d, const uint32_t* a, const uint32_t* b, int n, int ratio);      // RGB32, all four bytes mixed; 0 <= ratio <= 0x100
+	void (*crossfadeToAlpha)(uint32_t* d, const uint32_t* a, const uint32_t* b, int n, int ratio); // ARGB32, weighted by the alphas; 0 <= ratio <= 0x100
+	// n pixels through n bytes of a gray picture
+	void (*wipe)(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int thr, int mode, int inv); // RGB32 <- ARGB32 where thr > g << mode; 0 <= mode <= 7, 0 <= inv <= 0x100
+	void (*wipeTo)(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int thr, int mode);        // ARGB32 = ARGB32, the alpha scaled the same way; 0 <= mode <= 7
+	void (*masked)(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int inv);                  // RGB32 <- ARGB32 where g is not 0; 0 <= inv <= 0x100
+	void (*throughGray)(uint32_t* d, const uint32_t* s, const uint8_t* g, int n, int base, int param); // RGB32 <- RGB32 by (g << param) + base; 0 <= param <= 7
+	void (*colourGray)(uint32_t* d, const uint8_t* g, int n, uint32_t colour);                         // RGB32 <- a colour with g as its alpha
+	void (*colourGrayAlpha)(uint32_t* d, const uint8_t* g, int n, uint32_t colour);                    // ARGB32 <- the same, both alphas counting
+	// a scaled picture, in two steps: a source row of w pixels sampled along x (7-bit fractions, 0 outside), then two such rows mixed
+	void (*scaleRow)(uint32_t* out, int n, const uint32_t* row, int w, uint32_t x, uint32_t dx); // n samples from x in steps of dx, 16.16
+	void (*mixRows)(uint32_t* d, const uint32_t* a, const uint32_t* b, int n, int wa);           // all four bytes, a at wa / 128; 0 <= wa <= 128
+	// overlay and hard light: bySource says whether the source's byte (hard light) or the destination's (overlay) chooses the curve
+	void (*overlayFull)(uint32_t* d, const uint32_t* s, int n, int bySource);             // RGB32 <- RGB32, all four bytes
+	void (*overlayLevel)(uint32_t* d, const uint32_t* s, int n, int level, int bySource); // RGB32 <- RGB32; 0 < level < 0x100
+	void (*overlayAlpha)(uint32_t* d, const uint32_t* s, int n, int level, int bySource); // RGB32 <- ARGB32; 0 < level
+	// the filters; add holds what is added to blue, green and red
+	void (*addColour)(uint32_t* d, const uint32_t* s, int n, const int* add);                                   // s + add, the alpha kept; 0 <= add
+	void (*tintKeep)(uint32_t* d, const uint32_t* s, int n, int inv, const int* add);                           // s at inv / 256 + add, the alpha kept; 0 <= inv <= 0x100, 0 <= add <= 0xff
+	void (*xorTint)(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int l2);                            // s toward s ^ colour, the alpha kept; 0 <= l2 <= 128
+	void (*lumaTint)(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level, const uint16_t* table); // table: 128 x 4, what each luminance adds; 0 <= level <= 0x100
+	void (*tintGray)(uint32_t* d, const uint8_t* g, int n, uint32_t colour, int base, int param);               // RGB32 toward a colour by (g << param) + base; 0 <= param <= 7
+	/* a picture read through a map of vectors: n pixels of row y from column x on, v1 (and v2) their vectors; kind 0 takes
+	 * v1 halved, 1 v1 at the level, 2 v1 and v2 mixed at the level; 0 <= level < 0x100 */
+	void (*displace)(uint32_t* out, int n, const Bmp_t* src, int x, int y, const uint32_t* v1, const uint32_t* v2, int kind, int level);
+	// the end of the blur: a pixel's bytes from the sums of its window (four 16-bit lanes), sum * q >> 16 << shift; the sums of n bytes >> shift, q = 0x10003 / n
+	void (*blurFinish)(uint32_t* d, const uint64_t* sums, int n, int q, int shift);
 } BlitRows_t;
 extern const BlitRows_t kBlitRowsPlain;
 extern const BlitRows_t kBlitRows;

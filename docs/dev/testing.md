@@ -103,7 +103,7 @@ on standard error every five seconds.
 ## The blitters' fast rows
 
 `src/gfx/blit_rows.c`, `src/gfx/blit_rows.inc`, `src/gfx/blit_simd.h`,
-`src/gfx/blit_rows_avx2.c`. The rows of the commonest blits exist in
+`src/gfx/blit_rows_avx2.c`, `src/gfx/blit_sample.h`. The rows of the commonest blits exist in
 word lanes, and four pixels at a time with the processor's vector
 instructions. An x86 build has them a third time, eight pixels at a
 time, for processors with AVX2.
@@ -143,8 +143,79 @@ it starts (`BlitRows_Choose`, called by `Engine_CreateCore`):
 | Blend without alpha | Two pictures without alpha, mixed (`0x01`, `0xF0`) |
 | Cross fade | Two pictures with alpha, mixed onto the screen: one sprite turning into another |
 | Add with alpha, add without alpha | Light (`0x02`, `0x21`) |
+| Subtract | Shade from a picture with alpha (`0x03`, `0x22`) |
+| Multiply with alpha, multiply without alpha | (`0x04`, `0x23`) |
+| Screen with alpha, screen without alpha | (`0x06`, `0x24`) |
+| Dim with alpha, dim without alpha | A picture toward black (`0x05`, `0xC0`) |
+| Tint | A picture toward a colour (`0xC1`, the filters) |
+| Blend at a level; dim with the alpha kept | The second step of a turned or scaled picture |
+| The smooth samples of a line | The first step of a turned or scaled picture: zooms, drifting layers |
+| Over with both alphas; the same at a level | A picture with alpha onto another picture with alpha: what is drawn into a sprite's or a window's own picture (`0x00`, `0x01`) |
+| Cross fade to; the same with alpha | Two pictures mixed into a third: a sprite between two of its pictures, before it is drawn |
+| Gray wipe; gray wipe to | A sprite shown through a gray pattern, onto the screen or into a picture |
+| Through gray | A background shown through a gray map (background type 4), parameters 0 to 7 |
+| Colour through gray; the same with alpha | A glyph: a colour with a gray picture as its alpha |
+| Masked | The rain screen |
+| A row of a scaled picture; two rows mixed | The smooth scaled copy: the stretched background (type 9), `90 1C` |
+| Overlay: full, at a level, with alpha | Overlay and hard light (`0x08`, `0x09`, `0x26`, `0x27`) |
+| Colour added; tint with the alpha kept | Filter kind 1, `91 1D` modes 3 and 4 |
+| Toward the picture XOR a colour | Filter kind 3, `91 1D` mode 1 |
+| Tint by luminance | Filter kind 2, `91 1D` mode 2 |
+| Tint through gray | A filter with a gray picture |
+| A row through vectors | The smooth displacement: the effector, background type 6, `90 1A` |
+| The end of the blur | The box blur: the effector, background type 7, `90 1B` |
 
-Every other blit is a word-lane or byte loop as before.
+Some blits have no row of their own and call one of the rows above:
+
+| Blit | Row |
+|---|---|
+| The mosaic at a level (background type 11) | Cross fade to |
+| The vertical scale of the frame (`Blit_XformVscale`) | Two rows mixed |
+| The skew of a sprite (`Blit_Skew`), rows not shifted to the left | Two rows mixed |
+| The rotation without smoothing (`Blit_Rotate`: background type 10, `90 1D`) | The nearest samples of a line |
+| Filter kind 1 with a black colour | Dim without alpha |
+
+Every other blit is a word-lane or byte loop as before. So are the
+nearest samples of a turned picture, the blend of a picture without
+alpha onto one with alpha, the dim between two pictures with alpha, the
+background's gray map with parameters 8 to 15, the rotation with
+smoothing, the displacement without smoothing, and the scalers of
+`blit_scale.c`.
+
+The box blur draws a row in two steps (`BoxBlur` in `blit_displace.c`):
+
+1. The sums of the window for every pixel. The four sums of a pixel are
+   four lanes of one 64-bit word, and the window slides with one
+   addition and one subtraction of such words. This step is plain C.
+2. The averages from the sums. This step is the row.
+
+The smooth scaled copy draws a row in two steps (`Scale_Smooth` in
+`blit_rotate.c`): a source row sampled along x, then two such rows
+mixed.
+
+- The places along x are the same for every destination row. A sampled
+  source row is kept and used for every destination row that needs it.
+- The picture is drawn in pieces of 256 pixels across, so that the two
+  kept rows stay in the processor's cache.
+
+Four of these rows divide by an alpha for each pixel: the two "over",
+the cross fade with alpha, and the colour through gray with alpha.
+
+- The fast rows divide two floats and cut the result off (`V_Div32` in
+  `blit_simd.h`). For the sizes here this is the whole number the
+  integers give.
+- 32-bit ARM has no such instruction. There the lanes are divided one
+  after the other; the rest of the row is the same.
+- `test_blitrows` runs these four over every pair of alphas, and the
+  cross fade at every ratio.
+
+A turned or scaled picture is drawn in two steps for each piece of 256
+pixels of a row (`Xform_Rows` in `blit_xform.c`): the samples, then the
+blend of the samples onto the destination.
+
+- The smooth samples are much faster with AVX2 only. With SSE2 they
+  are about as fast as the plain loop: fetching four pixels for each
+  sample costs what the arithmetic saves.
 
 - All forms give the same bytes. `test_blitrows` compares each fast
   form with the plain one over 40 000 random rows a loop: every length
@@ -169,17 +240,21 @@ To add a fast row:
 2. Write the `Fast_` function in `blit_rows.inc` with the names of
    `blit_simd.h`. They are the same in SSE2, NEON and AVX2, so one
    function serves all three. Step by `VEC_PIXELS`, and give the rest
-   of the row to `ROWS_TAIL`. Add it to the three tables.
+   of the row to `ROWS_TAIL`. Add both names to `BLIT_ROWS` in
+   `blit_internal.h`, which fills every table.
 3. Say in a comment which values of its arguments it takes. In `blit.c`
    choose the table with `ROWS_FOR(condition)`.
 4. Add the loop to `tests/blitrows.c`.
+5. If `tests/blitgold.c` has no case for the blit, add one and print the
+   sums with `test_blitgold print` before the loop is changed.
 
 To run the NEON rows without an ARM machine, with a cross compiler and
 QEMU's user mode:
 
 ```
 aarch64-linux-gnu-gcc -std=c99 -O3 -static -Iinclude -Isrc/include -Isrc/gfx \
-    -D_POSIX_C_SOURCE=200809L -o test_blitrows_arm64 tests/blitrows.c src/gfx/blit_rows.c
+    -D_POSIX_C_SOURCE=200809L -o test_blitrows_arm64 tests/blitrows.c src/gfx/blit_rows.c \
+    src/gfx/blit_rows_avx2.c
 qemu-aarch64 ./test_blitrows_arm64
 ```
 

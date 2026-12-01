@@ -25,15 +25,9 @@
  * identical shifts and saturation.
  */
 #include <math.h>
+#include <string.h>
 #include "blit_internal.h"
-
-// pmullw + psraw 7 (products stay within 16 bits here)
-static inline int Mul7(int a, int w)
-{
-	return (a * w) >> 7;
-}
-
-#define PIX32(b, x, y) (*(const uint32_t*)(ROW(b, y) + (size_t)(x) * 4))
+#include "blit_sample.h"
 
 // ========================================================================
 // masks
@@ -100,33 +94,10 @@ static inline int WipeThreshold(int mode, int progress)
  * weight ((v * alpha) >> 9) * inv >> 8 (B, G, R; the top byte keeps d's) */
 static void GrayWipe32(Bmp_t* dst, const Bmp_t* src, const Bmp_t* gray, int mode, int progress, int level)
 {
-	int inv = 0x100 - level, thr = WipeThreshold(mode, progress), y, x, i;
+	const BlitRows_t* rows = ROWS_FOR(mode >= 0 && mode <= 7 && level >= 0 && level <= 0x100);
+	int thr = WipeThreshold(mode, progress), y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		const uint8_t* g = ROW(gray, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			int v = thr - (g[x] << mode), idx, w;
-			uint32_t sv, dv, out;
-			if(v <= 0)
-				continue;
-			if(v > 0x100)
-				v = 0x100;
-			sv = s[x];
-			dv = d[x];
-			idx = (v * (int)(sv >> 24)) >> 9; // 0 .. 0x7f
-			w = (idx * inv) >> 8;
-			out = dv & 0xff000000u;
-			for(i = 0; i < 24; i += 8)
-			{
-				int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
-				out |= (uint32_t)Sat8(dc + Mul7(sc - dc, w)) << i;
-			}
-			d[x] = out;
-		}
-	}
+		rows->wipe((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), ROW(gray, y), src->w, thr, mode, 0x100 - level);
 }
 
 /* Reveal src (ARGB32) over dst (RGB32) through the GRAY8 pattern `gray`:
@@ -150,22 +121,10 @@ int Blit_GrayWipe(Bmp_t* dst, const Bmp_t* src, const Bmp_t* gray, int mode, int
 // tmp (ARGB32) = src with alpha * clamp(thr - (g << mode), 0, 0x100) >> 8
 static void GrayWipeTo32(Bmp_t* tmp, const Bmp_t* src, const Bmp_t* gray, int mode, int progress)
 {
-	int thr = WipeThreshold(mode, progress), y, x;
+	const BlitRows_t* rows = ROWS_FOR(mode >= 0 && mode <= 7);
+	int thr = WipeThreshold(mode, progress), y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		const uint8_t* g = ROW(gray, y);
-		uint32_t* d = (uint32_t*)ROW(tmp, y);
-		for(x = 0; x < src->w; x++)
-		{
-			int v = thr - (g[x] << mode);
-			if(v < 0)
-				v = 0;
-			if(v > 0x100)
-				v = 0x100;
-			d[x] = (s[x] & 0xffffffu) | ((((s[x] >> 24) * (uint32_t)v) << 16) & 0xff000000u);
-		}
-	}
+		rows->wipeTo((uint32_t*)ROW(tmp, y), (const uint32_t*)ROW(src, y), ROW(gray, y), src->w, thr, mode);
 }
 
 /* The wipe as a picture: tmp (ARGB32) = src (ARGB32) with its alpha scaled
@@ -193,33 +152,14 @@ int Blit_GrayWipeTo(Bmp_t* tmp, const Bmp_t* src, const Bmp_t* gray, int mode, i
  * Always 0; a level of 0x100 or more, or other modes, draw nothing. */
 int Blit_Masked(Bmp_t* dst, const Bmp_t* src, const Bmp_t* gray, int level)
 {
-	int inv = 0x100 - level, y, x, i;
+	const BlitRows_t* rows = BlitRows_Current();
+	int y;
 	if(gray->mode != PM_GRAY8 || dst->mode != PM_RGB32 || src->mode != PM_ARGB32)
 		return 0;
 	if((uint32_t)level >= 0x100u)
 		return 0;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		const uint8_t* g = ROW(gray, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x], dv, out;
-			int w;
-			if(!g[x] || !(sv & 0xfe000000u))
-				continue;
-			dv = d[x];
-			w = ((int)(sv >> 25) * inv) >> 8;
-			out = dv & 0xff000000u;
-			for(i = 0; i < 24; i += 8)
-			{
-				int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
-				out |= (uint32_t)Sat8(dc + Mul7(sc - dc, w)) << i;
-			}
-			d[x] = out;
-		}
-	}
+		rows->masked((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), ROW(gray, y), src->w, 0x100 - level);
 	return 0;
 }
 
@@ -317,171 +257,58 @@ static int Xform_TrivialView(Bmp_t* view, const Bmp_t* dst, int32_t x16, int32_t
 	return 1;
 }
 
-// source position of destination pixel (i, j), 16.16
-typedef struct XformPos
-{
-	int32_t x, y;
-} XformPos_t;
-
-/* 4-bit bilinear sample of a 32-bit picture at the 16.16 position; `lanes`
- * receives B, G, R, A (0 .. 255).  The neighbourhood is read with the
- * rules of the original's smooth samplers: integer parts of -2 and below,
- * or at or beyond the far edge, give a black/transparent sample; a part
- * of -1 or of w - 1 / h - 1 blends with black on that side. */
-static void Xform_Sample(const Bmp_t* src, XformPos_t p, int lanes[4])
-{
-	int x = p.x >> 16, y = p.y >> 16;
-	int fx = (p.x >> 12) & 15, fy = (p.y >> 12) & 15;
-	int w = src->w, h = src->h, i;
-	uint32_t p00 = 0, p01 = 0, p10 = 0, p11 = 0;
-
-	lanes[0] = lanes[1] = lanes[2] = lanes[3] = 0;
-	if(y <= -2 || x <= -2 || y >= h)
-		return;
-	if(y >= 0)
-	{
-		if(x >= w)
-			return;
-		if(x >= 0)
-			p00 = PIX32(src, x, y);
-		if(x + 1 < w)
-			p01 = PIX32(src, x + 1, y);
-	}
-	if(y + 1 < h)
-	{
-		if(fy == 0)
-		{ // one row is enough
-			for(i = 0; i < 4; i++)
-			{
-				int a = (int)((p00 >> (8 * i)) & 0xff), b = (int)((p01 >> (8 * i)) & 0xff);
-				lanes[i] = b + (((a - b) * (16 - fx)) >> 4);
-			}
-			return;
-		}
-		if(x >= w)
-			return;
-		if(x >= 0)
-			p10 = PIX32(src, x, y + 1);
-		if(x + 1 < w)
-			p11 = PIX32(src, x + 1, y + 1);
-	}
-	for(i = 0; i < 4; i++)
-	{
-		int a = (int)((p00 >> (8 * i)) & 0xff), b = (int)((p01 >> (8 * i)) & 0xff);
-		int c = (int)((p10 >> (8 * i)) & 0xff), d = (int)((p11 >> (8 * i)) & 0xff);
-		int r0 = b + (((a - b) * (16 - fx)) >> 4);
-		int r1 = d + (((c - d) * (16 - fx)) >> 4);
-		lanes[i] = r1 + (((r0 - r1) * (16 - fy)) >> 4);
-	}
-}
-
-/* The same sample as one pixel (B, G, R, A from the lowest byte).  A
- * position whose four pixels all lie inside the picture - nearly every
- * one - is worked out several lanes to a word: each step of Xform_Sample is
- * b + (((a - b) * (16 - f)) >> 4), which is (a * (16 - f) + b * f) >> 4
- * (blit_internal.h), 4080 at most.  The others go through Xform_Sample;
- * its lanes are bytes too, each lying between the pixels it mixes. */
-#if UINTPTR_MAX > 0xffffffffu
-#define LANES_4 0x00ff00ff00ff00ffull
-// the four bytes of a pixel 16 bits apart: blue and red in the low half of a 64-bit word, green and alpha in the high one
-static inline uint64_t Spread4(uint32_t x)
-{
-	return (x & LANES_RB) | ((uint64_t)((x >> 8) & LANES_RB) << 32);
-}
-#endif
-
-static inline uint32_t Xform_SamplePixel(const Bmp_t* src, XformPos_t p)
-{
-	int x = p.x >> 16, y = p.y >> 16;
-	if(x >= 0 && y >= 0 && x + 1 < src->w && y + 1 < src->h)
-	{
-		const uint32_t* top = (const uint32_t*)ROW(src, y) + x;
-		const uint32_t* low = (const uint32_t*)ROW(src, y + 1) + x;
-		uint32_t fx = (uint32_t)((p.x >> 12) & 15), gx = 16 - fx, fy = (uint32_t)((p.y >> 12) & 15), gy = 16 - fy;
-#if UINTPTR_MAX > 0xffffffffu
-		uint64_t t = ((Spread4(top[0]) * gx + Spread4(top[1]) * fx) >> 4) & LANES_4;
-		uint64_t l = ((Spread4(low[0]) * gx + Spread4(low[1]) * fx) >> 4) & LANES_4;
-		uint64_t v = ((t * gy + l * fy) >> 4) & LANES_4;
-		return (uint32_t)v | (uint32_t)(v >> 32) << 8;
-#else
-		uint32_t trb = (((top[0] & LANES_RB) * gx + (top[1] & LANES_RB) * fx) >> 4) & LANES_RB;
-		uint32_t tag = ((((top[0] >> 8) & LANES_RB) * gx + ((top[1] >> 8) & LANES_RB) * fx) >> 4) & LANES_RB;
-		uint32_t lrb = (((low[0] & LANES_RB) * gx + (low[1] & LANES_RB) * fx) >> 4) & LANES_RB;
-		uint32_t lag = ((((low[0] >> 8) & LANES_RB) * gx + ((low[1] >> 8) & LANES_RB) * fx) >> 4) & LANES_RB;
-		return (((trb * gy + lrb * fy) >> 4) & LANES_RB) | ((((tag * gy + lag * fy) >> 4) & LANES_RB) << 8);
-#endif
-	}
-	else
-	{
-		int s[4];
-		Xform_Sample(src, p, s);
-		return (uint32_t)s[0] | (uint32_t)s[1] << 8 | (uint32_t)s[2] << 16 | (uint32_t)s[3] << 24;
-	}
-}
-
-// nearest sample; 0 when outside (unsigned compare, so negatives fall out)
-static inline int Xform_Nearest(const Bmp_t* src, XformPos_t p, uint32_t* out)
-{
-	int x = p.x >> 16, y = p.y >> 16;
-	if((uint32_t)y >= (uint32_t)src->h || (uint32_t)x >= (uint32_t)src->w)
-	{
-		*out = 0;
-		return 0;
-	}
-	*out = PIX32(src, x, y);
-	return 1;
-}
-
-// iterate the destination: for (j) { p = rowStart; for (i) { ...; p += col } rowStart += row }
+// iterate the destination's rows: for (j) { ...; rowStart += row }
 #define XFORM_ROWS(m, dst)                                                     \
 	for(rowStart.x = (m).startX, rowStart.y = (m).startY, j = 0; j < (dst)->h; \
 		j++, rowStart.x += (m).rowX, rowStart.y += (m).rowY)
-#define XFORM_COLS(m, dst) \
-	for(p = rowStart, i = 0; i < (dst)->w; i++, p.x += (m).colX, p.y += (m).colY)
 
-// RGB32 <- RGB32, blended by level with smooth (bilinear) or nearest sampling: d + ((s - d) * inv) >> 8 on B, G, R; the top byte keeps d's
-static void Xform_Blend1(Bmp_t* dst, const XformMap_t* m, const Bmp_t* src, int level, int smooth)
+/* The rows of a turned or scaled picture.  Every destination row is
+ * taken in pieces of XFORM_PIECE pixels: the samples of a piece
+ * (BlitRows_t.sampleSmooth or sampleNearest: one for each destination
+ * pixel, black and clear outside the source), then what is done with
+ * them -
+ *   XFORM_WRITE  they are the destination's pixels
+ *   XFORM_DIM    the same with their colour at inv / 256, the alpha kept
+ *   XFORM_OVER   RGB32 <- RGB32: d + ((s - d) * inv) >> 8 on B, G, R; the
+ *                top byte keeps d's (samples outside the source too)
+ *   XFORM_ALPHA  RGB32 <- ARGB32: the alpha blend with the weight
+ *                ((a >> 1) * inv) >> 8; samples with alpha < 2 leave
+ *                the destination alone
+ * The piece is small enough to stay in the processor's nearest cache
+ * between the two steps. */
+enum
 {
-	uint32_t inv = (uint32_t)(0x100 - level);
+	XFORM_WRITE,
+	XFORM_DIM,
+	XFORM_OVER,
+	XFORM_ALPHA,
+	XFORM_PIECE = 256
+};
+
+static void Xform_Rows(Bmp_t* dst, const XformMap_t* m, const Bmp_t* src, int smooth, int how, int inv)
+{
+	const BlitRows_t* rows = BlitRows_Current();
+	uint32_t piece[XFORM_PIECE];
+	uint32_t x0 = (uint32_t)m->startX, y0 = (uint32_t)m->startY; // (the sums wrap, as the 32-bit ones of the original do)
 	int i, j;
-	XformPos_t rowStart, p;
-	XFORM_ROWS(*m, dst)
+	for(j = 0; j < dst->h; j++, x0 += (uint32_t)m->rowX, y0 += (uint32_t)m->rowY)
 	{
 		uint32_t* d = (uint32_t*)ROW(dst, j);
-		XFORM_COLS(*m, dst)
+		for(i = 0; i < dst->w; i += XFORM_PIECE)
 		{
-			uint32_t sv;
+			int n = dst->w - i < XFORM_PIECE ? dst->w - i : XFORM_PIECE;
+			int32_t x = (int32_t)(x0 + (uint32_t)i * (uint32_t)m->colX), y = (int32_t)(y0 + (uint32_t)i * (uint32_t)m->colY);
+			uint32_t* out = how == XFORM_WRITE || how == XFORM_DIM ? d + i : piece;
 			if(smooth)
-				sv = Xform_SamplePixel(src, p);
+				rows->sampleSmooth(out, n, src, x, y, m->colX, m->colY);
 			else
-				Xform_Nearest(src, p, &sv);
-			d[i] = (d[i] & 0xff000000u) | Lerp8(d[i], sv, inv);
-		}
-	}
-}
-
-/* RGB32 <- ARGB32 with smooth or nearest sampling: alpha blend with
- * weight ((a >> 1) * inv) >> 8; pixels with alpha < 2 (after filtering)
- * are left alone */
-static void Xform_Blend2(Bmp_t* dst, const XformMap_t* m, const Bmp_t* src, int level, int smooth)
-{
-	uint32_t inv = (uint32_t)(0x100 - level);
-	int i, j;
-	XformPos_t rowStart, p;
-	XFORM_ROWS(*m, dst)
-	{
-		uint32_t* d = (uint32_t*)ROW(dst, j);
-		XFORM_COLS(*m, dst)
-		{
-			uint32_t sv, a7;
-			if(smooth)
-				sv = Xform_SamplePixel(src, p);
-			else if(!Xform_Nearest(src, p, &sv))
-				continue;
-			a7 = sv >> 25;
-			if(!a7)
-				continue;
-			d[i] = (d[i] & 0xff000000u) | Lerp7(d[i], sv, (a7 * inv) >> 8);
+				rows->sampleNearest(out, n, src, x, y, m->colX, m->colY);
+			if(how == XFORM_DIM)
+				rows->dimKeep(d + i, d + i, n, inv);
+			else if(how == XFORM_OVER)
+				rows->blendOver(d + i, piece, n, inv);
+			else if(how == XFORM_ALPHA)
+				rows->blendAlpha(d + i, piece, n, inv);
 		}
 	}
 }
@@ -510,34 +337,11 @@ int Blit_Xform(Bmp_t* dst, int32_t x16, int32_t y16, const Bmp_t* src, int32_t c
 	if((uint32_t)level >= 0x100u) // fully transparent: nothing
 		return 0;
 	Xform_Setup(&m, x16, y16, cx16, cy16, angle, sx, sy);
+	// an RGB32 source at level 0 is a plain (unblended) write of the transformed picture
 	if(src->mode == PM_RGB32)
-	{
-		// level 0 is a plain (unblended) write of the transformed picture
-		if(level == 0)
-		{
-			int i, j;
-			XformPos_t rowStart, p;
-			XFORM_ROWS(m, dst)
-			{
-				uint32_t* d = (uint32_t*)ROW(dst, j);
-				XFORM_COLS(m, dst)
-				{
-					if(smooth)
-						d[i] = Xform_SamplePixel(src, p);
-					else
-						Xform_Nearest(src, p, &d[i]);
-				}
-			}
-		}
-		else
-		{
-			Xform_Blend1(dst, &m, src, level, smooth);
-		}
-	}
+		Xform_Rows(dst, &m, src, smooth, level == 0 ? XFORM_WRITE : XFORM_OVER, 0x100 - level);
 	else if(src->mode == PM_ARGB32)
-	{
-		Xform_Blend2(dst, &m, src, level, smooth);
-	}
+		Xform_Rows(dst, &m, src, smooth, XFORM_ALPHA, 0x100 - level);
 	return 0;
 }
 
@@ -545,17 +349,10 @@ int Blit_Xform(Bmp_t* dst, int32_t x16, int32_t y16, const Bmp_t* src, int32_t c
  * (alpha kept); used by the trivial path of Blit_XformCopy */
 static void Copy32_Dimmed(Bmp_t* dst, const Bmp_t* src, int level)
 {
-	int inv = 0x100 - level, y, x;
+	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
+	int inv = 0x100 - level, y;
 	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t sv = s[x];
-			d[x] = (uint32_t)(((sv & 0xff) * inv) >> 8) | (uint32_t)((((sv >> 8) & 0xff) * inv) >> 8) << 8 | (uint32_t)((((sv >> 16) & 0xff) * inv) >> 8) << 16 | (sv & 0xff000000u);
-		}
-	}
+		rows->dimKeep((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, inv);
 }
 
 // the trivial path of Blit_XformCopy: a Blit_Copy at level 0, else the dimmed copy of two equal 32-bit modes
@@ -581,8 +378,6 @@ int Blit_XformCopy(Bmp_t* dst, int32_t x16, int32_t y16, const Bmp_t* src, int32
 {
 	Bmp_t view;
 	XformMap_t m;
-	XformPos_t rowStart, p;
-	int inv = 0x100 - level, i, j;
 
 	if(sx == 0 || sy == 0)
 		return 0x13;
@@ -601,21 +396,7 @@ int Blit_XformCopy(Bmp_t* dst, int32_t x16, int32_t y16, const Bmp_t* src, int32
 		return 0;
 	}
 	Xform_Setup(&m, x16, y16, cx16, cy16, angle, sx, sy);
-	XFORM_ROWS(m, dst)
-	{
-		uint32_t* d = (uint32_t*)ROW(dst, j);
-		XFORM_COLS(m, dst)
-		{
-			uint32_t sv;
-			if(smooth)
-				sv = Xform_SamplePixel(src, p);
-			else
-				Xform_Nearest(src, p, &sv);
-			if(level) // colour * inv >> 8, alpha unchanged
-				sv = (sv & 0xff000000u) | Scale3(sv, (uint32_t)inv, 8);
-			d[i] = sv;
-		}
-	}
+	Xform_Rows(dst, &m, src, smooth, level ? XFORM_DIM : XFORM_WRITE, 0x100 - level); // colour * inv >> 8, alpha unchanged
 	return 0;
 }
 
@@ -636,6 +417,26 @@ void Blit_XformVscale(Bmp_t* dst, int32_t x16, int32_t y16, const Bmp_t* src, in
 	XFORM_ROWS(m, dst)
 	{
 		uint32_t* d = (uint32_t*)ROW(dst, j);
+		if(m.colX == 0x10000 && m.colY == 0)
+		{
+			/* What the setup gives for no angle and no scale along x: a step
+			 * of one whole pixel along the row and none down.  The row is then
+			 * two source rows mixed (the fraction's sixteenths as the row's
+			 * 128ths), and black where the source has no column. */
+			const int x = rowStart.x >> 16, y = rowStart.y >> 16, fy = (rowStart.y >> 12) & 15, count = 2 * pairs;
+			const int y0 = y < 0 ? 0 : y >= src->h ? src->h - 1
+												   : y;
+			const int y1 = y + 1 >= src->h ? src->h - 1 : y + 1 < 0 ? 0
+																	: y + 1;
+			int from = x < 0 ? (x < -count ? count : -x) : 0, to = src->w - x < count ? src->w - x : count;
+			if(to < from)
+				to = from;
+			memset(d, 0, (size_t)from * 4);
+			memset(d + to, 0, (size_t)(count - to) * 4);
+			if(to > from)
+				BlitRows_Current()->mixRows(d + from, (const uint32_t*)ROW(src, y0) + x + from, (const uint32_t*)ROW(src, y1) + x + from, to - from, 8 * (16 - fy));
+			continue;
+		}
 		for(p = rowStart, i = 0; i < pairs; i++, p.x += 2 * m.colX, p.y += 2 * m.colY)
 		{
 			int x = p.x >> 16, y = p.y >> 16, fy = (p.y >> 12) & 15;
@@ -696,6 +497,33 @@ static void Skew(Bmp_t* dst, const Bmp_t* src, int32_t period, int32_t phase, in
 		const uint32_t* sp = (const uint32_t*)ROW(src, y);
 		uint32_t* d = (uint32_t*)ROW(dst, y);
 		uint32_t prev = 0, cur;
+		if(col <= 0)
+		{
+			/* The row not shifted to the left - all the sprite asks for: the
+			 * walking pointer is then the column itself, and a pixel is two
+			 * neighbours of the source row mixed.  Before the row and after
+			 * it one of the two is black, further out both are. */
+			const BlitRows_t* rows = BlitRows_Current();
+			const uint32_t none = 0;
+			const int wa = 8 * (16 - fx), w = src->w, dw = dst->w;
+			const int first = -col;                                    // where source column 0 is the first of the two
+			const int lead = first - 1;                                // where it is the second: the first is black
+			const int last = first + w - 1;                            // where the row's last pixel is the first: the second is black
+			const int count = w - 1 < dw - first ? w - 1 : dw - first; // the pixels with both
+			memset(d, 0, (size_t)(lead < 0 ? 0 : lead > dw ? dw
+														   : lead) *
+					4);
+			if(lead >= 0 && lead < dw)
+				rows->mixRows(d + lead, &none, sp, 1, wa);
+			if(count > 0)
+				rows->mixRows(d + first, sp, sp + 1, count, wa);
+			if(last < dw)
+			{
+				rows->mixRows(d + last, sp + w - 1, &none, 1, wa);
+				memset(d + last + 1, 0, (size_t)(dw - last - 1) * 4);
+			}
+			continue;
+		}
 		if((uint32_t)col < (uint32_t)src->w)
 			prev = *sp++;
 		col++;
