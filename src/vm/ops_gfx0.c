@@ -76,7 +76,7 @@ static int Opcode_Gfx0_SetFps(OpenBGI_t* o, Thread_t* t) // 90 02: fps â†’
 {
 	uint32_t fps = Thread_Pop(t);
 	// 1.58 accepted 0 .. 1000 as a signed value; from 1.64 the rate must be at least 1
-	if(o->engine.profile->gen == GEN_1_58 ? (int)fps < 0 || (int)fps > 1000 : fps < 1 || fps > 1000)
+	if(o->engine.profile->gen <= GEN_1_58 ? (int)fps < 0 || (int)fps > 1000 : fps < 1 || fps > 1000)
 		GFX_ERROR(o, t, MSG_BAD_FRAME_RATE, (int)fps);
 	Present_SetRate(o, (int)fps);
 	return 0;
@@ -88,7 +88,7 @@ static int Opcode_Gfx0_SetCacheSize(OpenBGI_t* o, Thread_t* t) // 90 03: bytes â
 	uint32_t size = Thread_Pop(t);
 	// 1.58 / 1.64 allowed up to 64 MB, 1.66 on 512 MB
 	uint32_t limit = o->engine.profile->gen <= GEN_1_64 ? 0x4000000 : 0x20000000;
-	if(o->engine.profile->gen == GEN_1_58 ? (int)size < 0 || size > limit : size > limit)
+	if(o->engine.profile->gen <= GEN_1_58 ? (int)size < 0 || size > limit : size > limit)
 		GFX_ERROR(o, t, MSG_BAD_CACHE_SIZE, (int)size);
 	Loader_SetCacheSize(o, size);
 	return 0;
@@ -3241,12 +3241,12 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		 * "90 5A" transform / "90 5B" transform (the second with the animated
 		 * offsets of its sprite; both share one handler here), and 1.66
 		 * settled on "90 59" transform / "90 5A" wipe / "90 5B" ripple */
-		{0x59, Opcode_Gfx0_SpriteSetRipple, GEN_1_58, GEN_1_64},
+		{0x59, Opcode_Gfx0_SpriteSetRipple, GEN_FIRST, GEN_1_64},
 		{0x59, Opcode_Gfx0_SpriteSetTransform, GEN_1_66, GEN_LAST},
-		{0x5A, Opcode_Gfx0_SpriteSetScale_158, GEN_1_58, GEN_1_58},
+		{0x5A, Opcode_Gfx0_SpriteSetScale_158, GEN_FIRST, GEN_1_58},
 		{0x5A, Opcode_Gfx0_SpriteSetTransform, GEN_1_64, GEN_1_64},
 		{0x5A, Opcode_Gfx0_SpriteSetWipe, GEN_1_66, GEN_LAST},
-		{0x5B, Opcode_Gfx0_SpriteRescale_158, GEN_1_58, GEN_1_58},
+		{0x5B, Opcode_Gfx0_SpriteRescale_158, GEN_FIRST, GEN_1_58},
 		{0x5B, Opcode_Gfx0_SpriteSetTransform, GEN_1_64, GEN_1_64},
 		{0x5B, Opcode_Gfx0_SpriteSetRipple, GEN_1_66, GEN_LAST},
 		{0x5C, Opcode_Gfx0_SpriteSetProjected, GEN_FIRST, GEN_LAST},
@@ -3274,15 +3274,15 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		 * window sat at "90 87" .. "90 8D"; 1.66 moved them to "91 88" /
 		 * "91 89" / "90 87" / "92 88" / "92 89" (the handlers live in the
 		 * files of their later family and are shared through bgi/vm.h) */
-		{0x87, Opcode_Gfx1_WindowSetFont, GEN_1_58, GEN_1_64},
+		{0x87, Opcode_Gfx1_WindowSetFont, GEN_FIRST, GEN_1_64},
 		{0x87, Opcode_Gfx0_WindowSetPunch, GEN_1_66, GEN_LAST},
 		{0x82, Opcode_Gfx0_WindowSetLayerOrder, GEN_1_492, GEN_LAST},
 		{0x88, Opcode_Gfx0_WindowSetTextArea, GEN_FIRST, GEN_LAST},
 		{0x89, Opcode_Gfx0_WindowGetTextArea, GEN_FIRST, GEN_LAST},
-		{0x8A, Opcode_Gfx1_WindowSetSpacing, GEN_1_58, GEN_1_64},
-		{0x8B, Opcode_Gfx0_WindowSetPunch, GEN_1_58, GEN_1_64},
-		{0x8C, Opcode_Gfx2_WindowShowFrame, GEN_1_58, GEN_1_64},
-		{0x8D, Opcode_Gfx2_WindowDrawToFrame, GEN_1_58, GEN_1_64},
+		{0x8A, Opcode_Gfx1_WindowSetSpacing, GEN_FIRST, GEN_1_64},
+		{0x8B, Opcode_Gfx0_WindowSetPunch, GEN_FIRST, GEN_1_64},
+		{0x8C, Opcode_Gfx2_WindowShowFrame, GEN_FIRST, GEN_1_64},
+		{0x8D, Opcode_Gfx2_WindowDrawToFrame, GEN_FIRST, GEN_1_64},
 		{0x90, Opcode_Gfx0_TextOut, GEN_FIRST, GEN_LAST},
 		{0x91, Opcode_Gfx0_TextSetMode, GEN_FIRST, GEN_LAST},
 		{0x94, Opcode_Gfx0_TextSetCharInterval, GEN_FIRST, GEN_LAST},

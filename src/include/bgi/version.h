@@ -38,6 +38,8 @@
 // the builds in the order they were released (docs/dev/versions.md)
 typedef enum EngineGen
 {
+	GEN_1_29,     // PurismEgoist, 2004-04: the oldest build at hand (1.29/337.2)
+	GEN_1_52,     // XPlayer, 2005-05 (1.52/377.9a)
 	GEN_1_58,     // NurseryRhymeTrial, 2005-08
 	GEN_1_64,     // NurseryRhyme
 	GEN_1_66,     // Itsusora
@@ -70,7 +72,7 @@ typedef enum EngineGen
 	GEN_1_685,    // Subarashikihibi15th: the 64-bit build
 	GEN_COUNT
 } EngineGen_t;
-#define GEN_FIRST GEN_1_58
+#define GEN_FIRST GEN_1_29
 #define GEN_LAST  (GEN_COUNT - 1)
 
 // the opcode families (the index into kOpSet)
@@ -106,6 +108,13 @@ typedef enum OpFamily
  * another byte there, and the same in the row of kOpSet's main table. */
 #define OBGI_BYTE 0xc8
 uint8_t Engine_ObgiByte(EngineGen_t gen);
+
+/* The two oldest builds have some opcodes in another form than 1.58 and
+ * every build after it: they take or leave something else on the stack.
+ * The last generation that has opcode `op` of family `fam` in such a form,
+ * or -1.  A handler (and a name) that also serves later generations is not
+ * for that form: Vm_FillTable leaves the opcode "not implemented" there. */
+int Engine_OtherFormUpTo(OpFamily_t fam, int op);
 
 typedef struct EngineProfile
 {

@@ -65,7 +65,7 @@ static void TestDefaults(OpenBGI_t* o)
 	// the built-in profiles' names, for a host to offer (OpenBGI_ProfileName)
 	for(n = 0; OpenBGI_ProfileName(n); n++)
 		CHECK(ProfileNamed(o, OpenBGI_ProfileName(n)) != NULL && (int)ProfileNamed(o, OpenBGI_ProfileName(n))->gen == n);
-	CHECK(n == GEN_COUNT && OpenBGI_ProfileName(-1) == NULL && strcmp(OpenBGI_ProfileName(0), "1.58") == 0);
+	CHECK(n == GEN_COUNT && OpenBGI_ProfileName(-1) == NULL && strcmp(OpenBGI_ProfileName(0), "1.29") == 0 && strcmp(OpenBGI_ProfileName(2), "1.58") == 0);
 	CHECK(ProfileNamed(o, "1.69/444") != NULL && ProfileNamed(o, "1.69/444")->gen == GEN_1_69_444);
 	CHECK(ProfileNamed(o, "1.669") != NULL && ProfileNamed(o, "1.669")->tagShift == 26 && ProfileNamed(o, "1.669")->bootCode == 0x800000);
 	CHECK(Engine_SelectProfile(o, "1.553") && o->engine.profile->gen == GEN_1_553 && o->engine.profile->compat == 169);
@@ -76,9 +76,11 @@ static void TestDefaults(OpenBGI_t* o)
 	// the trial of Sen no Hatou, Tsukisome no Kouki: build 1.636, found by its product name in ipl._bp
 	CHECK(ProfileNamed(o, "1.636") != NULL && ProfileNamed(o, "1.636")->gen == GEN_1_636 && ProfileNamed(o, "1.636")->dynCount == 0 &&
 		ProfileNamed(o, "1.636")->bootCode == 0x800000 && ProfileNamed(o, "1.616")->bootCode == 0x80000);
-	CHECK(Engine_GameAt(o, 0, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.profile, "1.58") == 0 && g.hash == NULL &&
+	CHECK(Engine_GameAt(o, 0, &g) && strcmp(g.product, "PurismEgoist") == 0 && strcmp(g.profile, "1.29") == 0 && g.hash == NULL);
+	CHECK(Engine_GameAt(o, 1, &g) && strcmp(g.product, "XPlayer") == 0 && strcmp(g.profile, "1.52") == 0);
+	CHECK(Engine_GameAt(o, 2, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.profile, "1.58") == 0 && g.hash == NULL &&
 		strcmp(g.name, "NurseryRhyme (trial)") == 0);
-	CHECK(Engine_GameAt(o, 1, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.name, g.product) == 0 && g.directory == NULL &&
+	CHECK(Engine_GameAt(o, 3, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.name, g.product) == 0 && g.directory == NULL &&
 		g.hash != NULL && strlen(g.hash) == 16);
 	CHECK(!Engine_GameAt(o, n, &g));
 	// the default file reads back to the same lists
@@ -178,7 +180,8 @@ static void TestGames(OpenBGI_t* o)
 	CHECK(Engine_GameAt(o, 2, &g) && g.product == NULL && strcmp(g.name, "Some game") == 0 && strcmp(g.directory, "/games/x") == 0 &&
 		strcmp(g.options, "--debug") == 0 && strcmp(g.profile, "1.553") == 0);
 	CHECK(Engine_GameAt(o, 3, &g) && strcmp(g.name, "NekoTsukuSakura") == 0 && strcmp(g.directory, "/games/a") == 0 && g.hash != NULL);
-	CHECK(Engine_GameAt(o, 4, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.profile, "1.58") == 0);
+	CHECK(Engine_GameAt(o, 4, &g) && strcmp(g.product, "PurismEgoist") == 0 && strcmp(g.profile, "1.29") == 0);
+	CHECK(Engine_GameAt(o, 6, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.profile, "1.58") == 0);
 	// recording what the launcher learnt: an existing entry gains a directory, a new one is appended
 	i = Engine_RecordGame(o, 0, NULL, NULL, NULL, "/games/tayutama", "1.69/444", NULL);
 	CHECK(i == 0 && Engine_GameAt(o, 0, &g) && strcmp(g.directory, "/games/tayutama") == 0 && g.name != NULL && strcmp(g.name, "Tayutama") == 0);
@@ -241,7 +244,7 @@ static void TestSettings(OpenBGI_t* o)
 	CHECK(Engine_CfgSet(o, "", "folders", 1, NULL));
 	CHECK(Engine_CfgGet(o, "", "folders", 1, v, sizeof v) == 2 && strcmp(v, "/c") == 0 && Engine_CfgGet(o, "", "folders", 2, v, sizeof v) == -1);
 	// the engine's lists
-	CHECK(Engine_CfgGet(o, "", "profiles", 0, v, sizeof v) > 0 && strcmp(v, "1.58") == 0 && Engine_CfgGet(o, "", "profiles", GEN_COUNT, v, sizeof v) == -1);
+	CHECK(Engine_CfgGet(o, "", "profiles", 0, v, sizeof v) > 0 && strcmp(v, "1.29") == 0 && Engine_CfgGet(o, "", "profiles", GEN_COUNT, v, sizeof v) == -1);
 	CHECK(!Engine_CfgSet(o, "", "profiles", 0, "mine") && !Engine_CfgSet(o, "", "games", 0, "/x"));
 	CHECK(Engine_CfgGet(o, "", "games", 0, v, sizeof v) == -1); // no entry has a directory yet
 	// a game

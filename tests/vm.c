@@ -1171,7 +1171,7 @@ static int Concat(OpenBGI_t* o, const char* was, int dstOff, int aOff, int bOff)
 static void TestStringsByBuild(OpenBGI_t* o)
 {
 	static const int32_t v17[17] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7};
-	static const int32_t zero[1] = {0}, big[1] = {0x3042}, half[3] = {0x10000, 0x18000, -0x8000};
+	static const int32_t zero[1] = {0}, zz[2] = {0, 0}, big[1] = {0x3042}, half[3] = {0x10000, 0x18000, -0x8000};
 	static const char seventeen[] = "%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d";
 	Thread_t* t = gT;
 	const char* r;
@@ -1181,6 +1181,55 @@ static void TestStringsByBuild(OpenBGI_t* o)
 	// the kinsoku set ends with the opening quotation marks, as the original's does
 	CHECK(IsKinsokuChar(o, 0x8165) && IsKinsokuChar(o, 0x8167) && !IsKinsokuChar(o, 0x8166) && !IsKinsokuChar(o, 0x8168));
 	CHECK(IsKinsokuCodePoint(0x2018) && IsKinsokuCodePoint(0x201c) && IsKinsokuCodePoint(0x3001) && IsKinsokuCodePoint(0xff64) && IsKinsokuCodePoint(',') && !IsKinsokuCodePoint(0x2019) && !IsKinsokuCodePoint('A'));
+
+	/* 1.29 and 1.52: the letter right behind the '%' (or ".Nd"; 1.52 also " Nd"), eight conversions, and
+	 * in 1.29 a format without a conversion writes nothing; "6D" of 1.29 lowers every byte; "80 02" of
+	 * 1.29 takes its limit modulo 0x8000 and faults on 0 */
+	for(i = 0; i < 2; i++)
+	{
+		CHECK(Engine_SelectProfile(o, i ? "1.52" : "1.29"));
+		Vm_TablesInit(o);
+		r = Format(o, "%d|%x|%s|%c|%.3d|", "dxscd", "ok", v17);
+		CHECK(r && strcmp(r, "1|2|ok|\x03|004|") == 0);
+		CHECK(Format(o, "%-3s|", "s", "ab", NULL) == NULL && Format(o, "%5d|", "d", "", v17) == NULL && Format(o, "%03d|", "d", "", v17) == NULL);
+		CHECK(Format(o, "%.2s|", "s", "ab", NULL) == NULL); // (the original hands the value to the C library as a string: a fault there)
+		r = Format(o, "%s|%.2s|", "dd", "", zz); // no string: "(null)", and two characters of it
+		CHECK(r && strcmp(r, "(null)|(n|") == 0);
+		r = Format(o, "%.2s|%.3u|", "dd", "", v17 + 9); // the values 0 and 1
+		CHECK(r && strcmp(r, "(n|001|") == 0);
+		CHECK(Format(o, "%.2s|", "d", "", v17) == NULL); // a value that is not 0 where the library wants an address
+		r = Format(o, "% 3d|", "d", "", v17);
+		CHECK(i ? r && strcmp(r, "  1|") == 0 : r == NULL);
+		r = Format(o, "100%%|", "", "", v17);
+		CHECK(r && strcmp(r, i ? "100%|" : "") == 0);
+		r = Format(o, "%d%d%d%d%d%d%d%d", "dddddddd", "", v17);
+		CHECK(r && strcmp(r, "12345678") == 0);
+		CHECK(Format(o, "%d%d%d%d%d%d%d%d%d", "ddddddddd", "", v17) == NULL);
+		strcpy((char*)t->data + 0xc0, "\x83" "AZ\x83\x5c" "b");
+		a.len = 0;
+		PushI32(&a, 0x100);
+		Op(&a, 0x11);
+		Op(&a, 0x04);
+		A16(&a, 0x40);
+		Op(&a, 0x6d);
+		CHECK(!Raises(o, &a) && strcmp((char*)t->data + 0xc0, i ? "\x83" "Az\x83\x5c" "b" : "\x83" "az\x83\x5c" "b") == 0);
+		a.len = 0;
+		PushI32(&a, 0);
+		Op(&a, 0x80);
+		A8(&a, 0x02); // "80 02" with the limit 0
+		CHECK(Raises(o, &a) == !i);
+		a.len = 0;
+		PushI32(&a, 0x18000);
+		Op(&a, 0x80);
+		A8(&a, 0x02); // a limit whose low 15 bits are 0
+		CHECK(Raises(o, &a) == !i);
+		// the opcodes these builds lack, and those they have in another form: no handler of the later form
+		CHECK(!OpSet_Has(OPFAM_MAIN, 0x63, o->engine.profile->gen) && !OpSet_Has(OPFAM_80, 0x2f, o->engine.profile->gen));
+		CHECK(OpSet_Has(OPFAM_MAIN, 0x6e, o->engine.profile->gen) == i && OpSet_Has(OPFAM_80, 0x98, o->engine.profile->gen) == !i);
+		CHECK((o->vm.optable90[0x9a] == Opcode_NotImplemented) == !i && o->vm.optableA0[0x12] == Opcode_NotImplemented);
+		CHECK(o->vm.optable90[0x99] != Opcode_NotImplemented && o->vm.optable90[0x99] != NULL);
+	}
+	CHECK(Engine_OtherFormUpTo(OPFAM_90, 0x9a) == GEN_1_29 && Engine_OtherFormUpTo(OPFAM_92, 0x1f) == GEN_1_52 && Engine_OtherFormUpTo(OPFAM_90, 0x99) == -1);
 
 	CHECK(Engine_SelectProfile(o, "1.616"));
 	Vm_TablesInit(o);

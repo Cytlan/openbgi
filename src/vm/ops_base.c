@@ -854,6 +854,14 @@ static int Opcode_Getchar_653(OpenBGI_t* o, Thread_t* t) // 6C (1.653 on): s →
 static int Opcode_Strlwr(OpenBGI_t* o, Thread_t* t) // 6D: s →
 {
 	char* s = (char*)PopMem(o, t);
+	if(o->engine.profile->gen == GEN_1_29)
+	{ // 1.29: the C library's strlwr, byte by byte - the second byte of a two-byte character is lowered like a letter
+		uint8_t* p = (uint8_t*)s;
+		for(; *p; p++)
+			if(*p >= 'A' && *p <= 'Z')
+				*p = (uint8_t)(*p + 0x20);
+		return 0;
+	}
 	if(o->engine.profile->gen == GEN_1_647_2 && !o->enc.textUtf8)
 	{
 		uint8_t* p = (uint8_t*)s;
@@ -1055,7 +1063,28 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			char type;
 			size_t n;
 			int k = 0;
-			if(gen >= GEN_1_636)
+			int taken = 0; // 1.29, 1.52: the conversion is of the three-character form, whose argument is a value
+			if(gen <= GEN_1_52)
+			{ /* 1.29 and 1.52: the letter stands right behind the '%'.  A '.' there (1.52: or a space) takes
+			   * the two characters behind it unseen, with a value from the stack: "%.2d", "% 5x".  The
+			   * original hands them to the C library whatever they are.  Here they are a digit and the
+			   * letter of a whole number - or "s", which prints "(null)" for the value 0 as the library
+			   * does, and is a script error for any other (the library takes the value for an address). */
+				if(*q == '.' || (*q == ' ' && gen == GEN_1_52))
+				{
+					if(!q[1] || !q[2])
+						ScriptError(o, MSG_FMT_INCOMPLETE, t);
+					if(q[1] < '0' || q[1] > '9' || !strchr("dxXciuos", q[2]))
+					{
+						char msg[0x100];
+						sprintf(msg, MSG_FMT_BAD_TYPE, q[2]);
+						ScriptError(o, msg, t);
+					}
+					q += 2;
+					taken = 1;
+				}
+			}
+			else if(gen >= GEN_1_636)
 			{ // 1.636 on: any run of digits, '.', ' ' and '-' ("%5d" is taken)
 				while((*q >= '0' && *q <= '9') || *q == '.' || *q == ' ' || *q == '-')
 					q++;
@@ -1088,7 +1117,13 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			{
 				dst = FmtCharWide(o, dst, end, spec, Thread_Pop(t));
 			}
-			else if(type == 'd' || type == 'x' || type == 'X' || type == 'c')
+			else if(taken && type == 's')
+			{
+				if(Thread_Pop(t))
+					ScriptError(o, MSG_SOMETHING_WRONG, t);
+				dst = FmtString(dst, end, spec, "(null)", 0);
+			}
+			else if(type == 'd' || type == 'x' || type == 'X' || type == 'c' || (taken && (type == 'i' || type == 'u' || type == 'o')))
 			{
 				int32_t v = (int32_t)Thread_Pop(t);
 				k = snprintf(dst, (size_t)(end - dst) + 1, spec, v);
@@ -1117,12 +1152,16 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			}
 			dst += k < 0 ? 0 : k > end - dst ? end - dst
 											 : k;
+			if(count >= 8 && gen <= GEN_1_52)
+				ScriptError(o, MSG_FMT_TOO_MANY_8, t);
 			if(count >= 16 && gen < GEN_1_636)
 				ScriptError(o, MSG_FMT_TOO_MANY, t);
 			count++;
 			p = q + 1;
 		}
 	}
+	if(gen == GEN_1_29 && count == 0)
+		return; // 1.29 formats nothing when the format has no conversion: the target keeps what it had
 	memcpy(dstOut, out, (size_t)(dst - out) + 1);
 }
 
@@ -1523,7 +1562,9 @@ static int Opcode_Nop(OpenBGI_t* o, Thread_t* t) // 7F (before 1.667): →
  * several cover the opcode for this version the one with the narrowest
  * range wins, so a version-specific variant can sit next to the general
  * handler.  A per-opcode override from the profile (Engine_OpcodeOverride)
- * replaces the opcode set's answer.
+ * replaces the opcode set's answer.  Where the oldest builds have an opcode
+ * in another form (Engine_OtherFormUpTo), only a registration that ends
+ * with that form counts for them.
  */
 void Vm_FillTable(OpenBGI_t* o, VmHandler_t* table, OpFamily_t fam, const OpEntry_t* list, size_t n)
 {
@@ -1534,6 +1575,7 @@ void Vm_FillTable(OpenBGI_t* o, VmHandler_t* table, OpFamily_t fam, const OpEntr
 	{
 		int defined = OpSet_Has(fam, op, gen);
 		int ov = Engine_OpcodeOverride(o, fam, op);
+		int other = Engine_OtherFormUpTo(fam, op); // the last generation with another form of the opcode (-1: none)
 		const OpEntry_t* best = NULL;
 		if(ov >= 0)
 			defined = ov;
@@ -1545,6 +1587,8 @@ void Vm_FillTable(OpenBGI_t* o, VmHandler_t* table, OpFamily_t fam, const OpEntr
 			const OpEntry_t* e = &list[i];
 			if(e->op != op || gen < e->from || gen > e->to)
 				continue;
+			if((int)gen <= other && (int)e->to > other)
+				continue; // a handler of the later form
 			if(!best || e->to - e->from < best->to - best->from)
 				best = e; // the most specific range wins
 		}

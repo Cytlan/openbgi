@@ -1442,13 +1442,13 @@ void Vm_Optable91Init(OpenBGI_t* o)
 		/* until 1.64 the text-layer operations of the window sat here (91 8C
 		 * .. 8F); 1.66 moved them to 92 8C / 92 8D / 92 8E / 91 8D and put the
 		 * cursor operations at 91 8C .. 8E */
-		{0x8C, Opcode_Gfx2_WindowShowText, GEN_1_58, GEN_1_64},
+		{0x8C, Opcode_Gfx2_WindowShowText, GEN_FIRST, GEN_1_64},
 		{0x8C, Opcode_Gfx1_WindowSetCursor, GEN_1_66, GEN_LAST},
-		{0x8D, Opcode_Gfx2_WindowDrawToText, GEN_1_58, GEN_1_64},
+		{0x8D, Opcode_Gfx2_WindowDrawToText, GEN_FIRST, GEN_1_64},
 		{0x8D, Opcode_Gfx1_WindowGetCursor, GEN_1_66, GEN_LAST},
-		{0x8E, Opcode_Gfx2_WindowClear, GEN_1_58, GEN_1_64},
+		{0x8E, Opcode_Gfx2_WindowClear, GEN_FIRST, GEN_1_64},
 		{0x8E, Opcode_Gfx1_WindowCursorStatus, GEN_1_66, GEN_LAST},
-		{0x8F, Opcode_Gfx1_WindowGetCursor, GEN_1_58, GEN_1_64},
+		{0x8F, Opcode_Gfx1_WindowGetCursor, GEN_FIRST, GEN_1_64},
 		{0x90, Opcode_Gfx1_TextOut, GEN_FIRST, GEN_LAST},
 		{0x91, Opcode_Gfx1_DrawText, GEN_FIRST, GEN_LAST},
 		{0x92, Opcode_Gfx1_TextOutStyled, GEN_FIRST, GEN_LAST},
@@ -1456,7 +1456,7 @@ void Vm_Optable91Init(OpenBGI_t* o)
 		{0x94, Opcode_Gfx1_RubySet, GEN_FIRST, GEN_LAST},
 		{0x95, Opcode_Gfx1_RubyParse, GEN_FIRST, GEN_LAST},
 		{0x96, Opcode_Gfx1_RubyAddList, GEN_FIRST, GEN_LAST},
-		{0x98, Opcode_Gfx1_SetRichParams_158, GEN_1_58, GEN_1_58},
+		{0x98, Opcode_Gfx1_SetRichParams_158, GEN_FIRST, GEN_1_58},
 		{0x98, Opcode_Gfx1_SetRichParams, GEN_1_64, GEN_LAST},
 		{0x9C, Opcode_Gfx1_BmpDrawText, GEN_FIRST, GEN_LAST},
 		{0x9D, Opcode_Gfx1_BmpDrawTextStyled, GEN_FIRST, GEN_LAST},

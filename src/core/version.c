@@ -49,6 +49,8 @@
 // the built-in profiles: one per generation, named after it
 static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	// name        generation    compat layout    boot areas
+	{"1.29", GEN_1_29, 129, LAYOUT_A, BOOT_A},
+	{"1.52", GEN_1_52, 152, LAYOUT_A, BOOT_A},
 	{"1.58", GEN_1_58, 158, LAYOUT_A, BOOT_A},
 	{"1.64", GEN_1_64, 164, LAYOUT_A, BOOT_A},
 	{"1.66", GEN_1_66, 166, LAYOUT_A, BOOT_A},
@@ -118,6 +120,37 @@ int Engine_SelectProfile(OpenBGI_t* o, const char* name)
 			return 1;
 		}
 	return 0;
+}
+
+/* What the handlers of 1.29 and 1.52 take from the stack and leave there was
+ * compared with 1.58, opcode by opcode (the calls of each handler to the
+ * routines that pop a value, pop a pointer and push).  These differ.  The
+ * ring opcodes of 1.29 ("80 98" .. "80 9D") and the "92 1F" of 1.52 are gone
+ * in 1.58 and come back in 1.66 in another form. */
+int Engine_OtherFormUpTo(OpFamily_t fam, int op)
+{
+	static const struct
+	{
+		uint8_t fam, op, upTo;
+	} kOther[] = {
+		// 1.29 only: 1.52 has the form of 1.58, or not the opcode
+		{OPFAM_80, 0x1a, GEN_1_29}, {OPFAM_80, 0x1b, GEN_1_29}, {OPFAM_80, 0x1c, GEN_1_29}, {OPFAM_80, 0x38, GEN_1_29},
+		{OPFAM_80, 0x98, GEN_1_29}, {OPFAM_80, 0x99, GEN_1_29}, {OPFAM_80, 0x9c, GEN_1_29}, {OPFAM_80, 0x9d, GEN_1_29},
+		{OPFAM_80, 0xfc, GEN_1_29}, {OPFAM_80, 0xfe, GEN_1_29},
+		{OPFAM_90, 0x19, GEN_1_29}, {OPFAM_90, 0x1a, GEN_1_29}, {OPFAM_90, 0x1b, GEN_1_29}, {OPFAM_90, 0x1c, GEN_1_29},
+		{OPFAM_90, 0x1d, GEN_1_29}, {OPFAM_90, 0x1e, GEN_1_29}, {OPFAM_90, 0x43, GEN_1_29}, {OPFAM_90, 0x48, GEN_1_29},
+		{OPFAM_90, 0x55, GEN_1_29}, {OPFAM_90, 0x56, GEN_1_29}, {OPFAM_90, 0x66, GEN_1_29}, {OPFAM_90, 0x8b, GEN_1_29},
+		{OPFAM_90, 0x8c, GEN_1_29}, {OPFAM_90, 0x9a, GEN_1_29}, {OPFAM_C0, 0x10, GEN_1_29},
+		// 1.29 and 1.52
+		{OPFAM_80, 0x62, GEN_1_52}, {OPFAM_80, 0xf7, GEN_1_52}, {OPFAM_91, 0x98, GEN_1_52}, {OPFAM_92, 0x1c, GEN_1_52},
+		{OPFAM_92, 0x1d, GEN_1_52}, {OPFAM_92, 0x1e, GEN_1_52}, {OPFAM_92, 0x1f, GEN_1_52}, {OPFAM_A0, 0x12, GEN_1_52},
+		{OPFAM_A0, 0x14, GEN_1_52}, {OPFAM_A0, 0x15, GEN_1_52},
+	};
+	size_t i;
+	for(i = 0; i < BGI_COUNTOF(kOther); i++)
+		if(kOther[i].fam == fam && kOther[i].op == op)
+			return kOther[i].upTo;
+	return -1;
 }
 
 uint8_t Engine_ObgiByte(EngineGen_t gen)
@@ -200,6 +233,8 @@ static const struct
 	const char* hash; // NULL when no copy of the game was at hand
 	const char* name; // NULL: the product name
 } kDefaultGames[] = {
+	{"PurismEgoist", "1.29", NULL, NULL},
+	{"XPlayer", "1.52", NULL, NULL},
 	{"NurseryRhyme", "1.58", NULL, "NurseryRhyme (trial)"},
 	{"NurseryRhyme", "1.64", "6d587fe9b20500c0", NULL},
 	{"ItsukaTodokuAnoSorani", "1.66", "cd500a4b0b66f402", NULL},

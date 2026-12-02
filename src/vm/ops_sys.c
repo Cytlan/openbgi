@@ -77,12 +77,22 @@ static int Opcode_Sys_Rand(OpenBGI_t* o, Thread_t* t) // 80 01: → v (0..0x7fff
 	return 0;
 }
 
-// a random value in 0 .. n-1; 0 when n is not positive
+/* a random value in 0 .. n-1; 0 when n is not positive.  1.29: one rand()
+ * modulo the low 15 bits of n, and a zero there is a division by zero in
+ * the original (a script error here). */
 static int Opcode_Sys_Random(OpenBGI_t* o, Thread_t* t) // 80 02: n → v
 {
 	int32_t n = (int32_t)Thread_Pop(t);
 	int32_t v = 0;
-	if(n > 0)
+	if(o->engine.profile->gen == GEN_1_29)
+	{
+		n &= 0x7fff;
+		if(!n)
+			ScriptError(o, MSG_SOMETHING_WRONG, t);
+		else
+			v = BGI_Rand(o) % n;
+	}
+	else if(n > 0)
 	{
 		// three 15-bit rand() results combined into a 31-bit value, then modulo
 		int32_t r = BGI_Rand(o);
@@ -2608,7 +2618,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x49, Opcode_Sys_ThreadRecv, GEN_FIRST, GEN_LAST},
 		{0x4A, Opcode_Sys_ThreadPostN, GEN_FIRST, GEN_LAST},
 		{0x4B, Opcode_Sys_ThreadRecvN, GEN_FIRST, GEN_LAST},
-		{0x4C, Opcode_Sys_ThreadNotify_Old, GEN_1_58, GEN_1_66},
+		{0x4C, Opcode_Sys_ThreadNotify_Old, GEN_FIRST, GEN_1_66},
 		{0x4C, Opcode_Sys_ThreadNotify, GEN_1_69_444, GEN_LAST},
 		{0x06, Opcode_Sys_ProfileEnable, GEN_1_529, GEN_LAST},
 		{0x07, Opcode_Sys_ProfileQuery, GEN_1_529, GEN_LAST},
@@ -2629,13 +2639,13 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		/* 1.58 had "80 63" minimise, "80 64" set title and "80 66" cursor
 		 * shape; 1.64 inserted the window position mode and the show at 63 /
 		 * 64 and moved the rest up by two ("80 65" .. "80 67") */
-		{0x63, Opcode_Sys_Minimize_158, GEN_1_58, GEN_1_58},
+		{0x63, Opcode_Sys_Minimize_158, GEN_FIRST, GEN_1_58},
 		{0x63, Opcode_Sys_SetWindowPosMode, GEN_1_64, GEN_LAST},
-		{0x64, Opcode_Sys_SetTitle, GEN_1_58, GEN_1_58},
+		{0x64, Opcode_Sys_SetTitle, GEN_FIRST, GEN_1_58},
 		{0x64, Opcode_Sys_ShowWindow, GEN_1_64, GEN_LAST},
 		{0x65, Opcode_Sys_Minimize, GEN_FIRST, GEN_1_69_451},
 		{0x65, Opcode_Sys_Minimize_472, GEN_1_69_461, GEN_LAST},
-		{0x66, Opcode_Sys_SetCursorShape, GEN_1_58, GEN_1_58},
+		{0x66, Opcode_Sys_SetCursorShape, GEN_FIRST, GEN_1_58},
 		{0x66, Opcode_Sys_SetTitle, GEN_1_64, GEN_LAST},
 		{0x67, Opcode_Sys_SetCursorShape, GEN_1_64, GEN_LAST},
 		{0x68, Opcode_Sys_SetCloseMode, GEN_FIRST, GEN_LAST},

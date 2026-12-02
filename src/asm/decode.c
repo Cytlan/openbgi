@@ -92,6 +92,21 @@ static int Defined(int fam, int op, EngineGen_t gen)
 	return OpSet_Has(f, op, gen);
 }
 
+/* 1 when an entry that is valid up to generation `to` describes a later form
+ * of the opcode than generation `gen` has (Engine_OtherFormUpTo): the two
+ * oldest builds have some opcodes with other arguments, and no name here */
+static int LaterForm(int fam, int op, EngineGen_t gen, EngineGen_t to)
+{
+	size_t i;
+	OpFamily_t f = OPFAM_MAIN;
+	int other;
+	for(i = 0; fam && i < BGI_COUNTOF(kFamilies); i++)
+		if(kFamilies[i].byte == fam)
+			f = kFamilies[i].fam;
+	other = Engine_OtherFormUpTo(f, op);
+	return (int)gen <= other && (int)to > other;
+}
+
 /* the mnemonic of an opcode in a generation, NULL when it has none; under
  * GEN_COUNT a reused number gets the name still valid in the newest build,
  * else the first name the table lists for it */
@@ -110,7 +125,7 @@ const char* Asm_OpName(int fam, int op, EngineGen_t gen)
 				any = n->name; // the newest meaning
 			continue;
 		}
-		if(gen >= n->from && gen <= n->to)
+		if(gen >= n->from && gen <= n->to && !LaterForm(fam, op, gen, n->to))
 			return n->name;
 	}
 	return any;
@@ -642,7 +657,7 @@ int Asm_StackEffect(int fam, int op, EngineGen_t gen, int* pops, int* pushes)
 			if(!best || e->to > best->to || (e->to == best->to && e->from > best->from))
 				best = e;
 		}
-		else if(gen >= e->from && gen <= e->to && (!best || e->to - e->from < best->to - best->from))
+		else if(gen >= e->from && gen <= e->to && !LaterForm(fam, op, gen, e->to) && (!best || e->to - e->from < best->to - best->from))
 			best = e; // the narrowest range, as Vm_FillTable chooses a handler
 	}
 	if(!best)

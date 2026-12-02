@@ -1,6 +1,6 @@
 # Engine versions and profiles
 
-The games use builds of the same engine from 1.58 (2005) to 1.685
+The games use builds of the same engine from 1.29 (2004) to 1.685
 (2025). One OpenBGI binary runs all of them. What differs between
 builds is kept in an engine profile (`src/include/bgi/version.h`,
 `o->engine.profile`), selected once at start.
@@ -9,6 +9,8 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 
 | Executable | Product name ("80 E8") | Linked | Engine version (build) | Compat | Compiler |
 |---|---|---|---|---|---|
+| (Purism Egoist) | PurismEgoist | 2004-04-04 | 1.29/337.2 | - | VC6 |
+| (XPlayer) | XPlayer | 2005-05-09 | 1.52/377.9a | - | VC6 |
 | NurseryRhymeTrial.exe | NurseryRhyme (trial) | 2005-08-02 | 1.58/389.2 | - | VC6 |
 | NurseryRhyme.exe | NurseryRhyme | 2005-11-09 | 1.64/398.3 | - | VC6 |
 | Itsusora.exe | ItsukaTodokuAnoSorani | 2007-01-11 | 1.66/428.6 | - | VC6 |
@@ -47,6 +49,9 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 - "Compat" is the `Compatibility` of the executable's version resource.
 - Profile names (`--engine=`, `--list-engines`) are the version without
   the minor build number: `1.69/444`, `1.69/451`, `1.69/472`, `1.529`.
+- `1.29` and `1.52` are the two oldest builds at hand (1.29/337.2 and
+  1.52/377.9a). Each has opcodes in another form than the build after
+  it, and opcodes the build after it drops.
 - `1.69/461` is build 461.10 (product DCENG), `1.610` build 1.610.1
   (Pure Connect) and `1.678` the build of Amairo Chocolate 3. Each
   differs from both of its neighbours in what an instruction does or
@@ -77,7 +82,7 @@ OpenBGI lacks gets "not implemented", naming it.
 
 | Builds | Offset bits | Heap limit |
 |---|---|---|
-| 1.58 .. 1.66 | 24 | 16 MB |
+| 1.29 .. 1.66 | 24 | 16 MB |
 | 1.69 builds 438 .. 451 | 25 | 32 MB |
 | 1.69 build 461 .. 1.669 | 26 | 64 MB |
 | 1.678, 1.685 | 28 | 256 MB |
@@ -136,6 +141,9 @@ hash to the table when it is wrong.
 
 | Build | Change |
 |---|---|
+| 1.29 | The oldest build at hand. `6F` takes the letter right behind the `%` (`d x X c s`), or a `.` and two characters for a number (`%.2d`); eight conversions; a format without a conversion writes nothing. `6D` lowers every byte, the second of a two-byte character too. `80 02` takes its limit modulo 0x8000, and a 0 there is a script error |
+| 1.52 | 70 more opcodes (`6E`, `7F`, `92`, the `92` family, 22 of `91`); 12 dropped (`80 38`, `80 98`, `99`, `9C`, `9D`, `80 FE`, `80 FF`, `90 55`, `90 8E`, `90 8F`, `C0 14`, `C0 15`); 18 take or leave something else. `6F` also takes a space (`% 5d`) and formats a text without a conversion; `6D` knows the two-byte characters; `80 02` is 0 for a limit that is not positive |
+| 1.58 | `63`, `80 2D`, `80 2F` and 15 more opcodes; `92 1F` and `A0 13` dropped; 9 take or leave something else. `6F` takes one flag and a width (`%-5d`), and sixteen conversions |
 | 1.64 | CompressedBG pictures (1.58 has none) |
 | 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`) |
 | 1.69 | `42`, `74`, `75`; 25-bit pointer layout |
@@ -164,7 +172,7 @@ hash to the table when it is wrong.
 
 Rules that follow:
 
-- The base set `00..7E` only grows from 1.58 to 1.662. 1.667 is the
+- The base set `00..7E` only grows from 1.29 to 1.662. 1.667 is the
   first break and has a version switch in the VM core.
 - 1.685 puts base instructions above the families (`E2..FB`). The
   byte of OpenBGI's own family is therefore a property of the
@@ -185,6 +193,8 @@ that have no handler.
 
 | Opcode | State |
 |---|---|
+| 1.29 | 37 opcodes have no handler. 31 of them take or leave something else than in 1.58 (`80 1A 1B 1C 38 62 98 99 9C 9D F7 FC FE`, `90 19 1A 1B 1C 1D 1E 43 48 55 56 66 8B 8C 9A`, `91 98`, `A0 12 14 15`, `C0 10`): the handlers of the later form are not used for them (`Engine_OtherFormUpTo`). No later build has the other 6 (`80 FF`, `90 8E`, `90 8F`, `A0 13`, `C0 14`, `C0 15`) |
+| 1.52 | 11 opcodes have no handler. 10 take or leave something else than in 1.58 (`80 62`, `80 F7`, `91 98`, `92 1C 1D 1E 1F`, `A0 12 14 15`); `A0 13` is in no later build |
 | `81 B0`, `81 B7` (1.573 on) | Missing; used by `recoveryrip._bp` of one game |
 | `90 5D` (1.588 on) | The 3-D sprite: rotations are ignored |
 | `B0 8C` (1.610 on) | The list-selection dialog answers "cancelled" |
