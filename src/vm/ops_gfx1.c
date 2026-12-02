@@ -531,7 +531,7 @@ static int Opcode_Gfx1_ObjGetParam(OpenBGI_t* o, Thread_t* t)
 	return 0;
 }
 
-/* 91 97 (1.529 on): fontNo, size, width, dx, dy →
+/* 91 97 (1.492 on): fontNo, size, width, dx, dy →
  * The ruby font: a registered face number (-1 or an unknown number keeps
  * the base face), a fixed size (0: the ruby percentage of the base size),
  * a width percentage (0: the base font's) and an offset in pixels.  A face
@@ -1403,7 +1403,7 @@ void Vm_Optable91Init(OpenBGI_t* o)
 		{0x38, Opcode_Gfx1_ObjGetParam, GEN_1_69_461, GEN_LAST},
 		{0x3E, Opcode_Gfx1_ObjAttach, GEN_1_492, GEN_LAST},
 		{0x3F, Opcode_Gfx1_ObjDetach, GEN_1_492, GEN_LAST},
-		{0x97, Opcode_Gfx1_SetRubyFont, GEN_1_521, GEN_LAST},
+		{0x97, Opcode_Gfx1_SetRubyFont, GEN_1_492, GEN_LAST},
 		{0x99, Opcode_Gfx1_SetTextScaleDivisor, GEN_1_521, GEN_LAST},
 		{0x9B, Opcode_Gfx1_MeasureText, GEN_1_492, GEN_LAST},
 		{0x9A, Opcode_Gfx1_SetTextFunction, GEN_1_521, GEN_LAST},

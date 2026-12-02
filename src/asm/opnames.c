@@ -507,7 +507,7 @@ const AsmOpName_t kAsmOpNames[] = {
 	{0x91, 0x94, GEN_FIRST, GEN_LAST, "ruby_set"},
 	{0x91, 0x95, GEN_FIRST, GEN_LAST, "ruby_parse"},
 	{0x91, 0x96, GEN_FIRST, GEN_LAST, "ruby_add_list"},
-	{0x91, 0x97, GEN_1_521, GEN_LAST, "set_ruby_font"},
+	{0x91, 0x97, GEN_1_492, GEN_LAST, "set_ruby_font"},
 	{0x91, 0x98, GEN_FIRST, GEN_1_58, "set_rich_params"},
 	{0x91, 0x98, GEN_1_64, GEN_LAST, "set_rich_params"},
 	{0x91, 0x99, GEN_1_521, GEN_LAST, "set_text_scale_divisor"},

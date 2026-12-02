@@ -72,21 +72,18 @@ int TextLinks_Take(OpenBGI_t* o, TextLink_t* out) // "92 9E": copy them out and 
 
 // the link style of "92 9D" / "92 9F"
 
-/* "92 9D": the font "<l>" switches to.  0 ok; with a face given, the
- * size and width are checked first: 0x80000004 (size not 4 .. 200),
- * 0x80000005 (width not 25 .. 200).  An empty face keeps the text's own
- * font (the size and width are stored unchecked then).  The face itself is
+/* "92 9D": the font "<l>" switches to.  0 ok; the size and width are
+ * checked first, with a face or without one: 0x80000004 (size not 4 ..
+ * 200), 0x80000005 (width not 25 .. 200).  An empty face keeps the text's
+ * own font.  The face itself is
  * only opened by a layout; 0x80000006 (the face cannot be opened) is never
  * returned here. */
 int Text_SetLinkFont(OpenBGI_t* o, const char* face, int size, int widthPct, int bold, int italic)
 {
-	if(face && *face)
-	{
-		if(size < 4 || size > 200)
-			return (int)0x80000004;
-		if(widthPct < 25 || widthPct > 200)
-			return (int)0x80000005;
-	}
+	if(size < 4 || size > 200)
+		return (int)0x80000004;
+	if(widthPct < 25 || widthPct > 200)
+		return (int)0x80000005;
 	memset(o->text.linkFace, 0, sizeof o->text.linkFace);
 	if(face)
 		snprintf(o->text.linkFace, sizeof o->text.linkFace, "%s", face);

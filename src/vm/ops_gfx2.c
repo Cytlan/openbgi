@@ -495,9 +495,10 @@ static int Opcode_Gfx2_SetRubyFontEx(OpenBGI_t* o, Thread_t* t)
 /* 92 9D (1.529 on): fontNo, size, width, bold, italic → code
  * The font the "<l>" link markup switches to: a number of the font
  * registry ("B0 C0"), as in "92 97"; an unknown number, such as the -1 of
- * Sen no Hatou's ipl._bp, keeps the text's own face.  code: 0 ok, 1 bad
- * size (not 4 .. 200), 2 bad width (not 25 .. 200), 3 the face cannot be
- * opened, -1 anything else. */
+ * Sen no Hatou's ipl._bp, keeps the text's own face.  code: 0 ok, 2 bad
+ * size (not 4 .. 200), 3 bad width (not 25 .. 200) - the originals answer
+ * so, also for a number that names no face - 4 the face cannot be opened
+ * (assumed: one above the two that are known), -1 anything else. */
 static int Opcode_Gfx2_SetLinkFont(OpenBGI_t* o, Thread_t* t)
 {
 	int italic = (int)Thread_Pop(t), bold = (int)Thread_Pop(t), width = (int)Thread_Pop(t), size = (int)Thread_Pop(t);
@@ -506,9 +507,9 @@ static int Opcode_Gfx2_SetLinkFont(OpenBGI_t* o, Thread_t* t)
 	switch(Text_SetLinkFont(o, face, size, width, bold, italic))
 	{
 		case 0: code = 0; break;
-		case(int)0x80000004: code = 1; break;
-		case(int)0x80000005: code = 2; break;
-		case(int)0x80000006: code = 3; break;
+		case(int)0x80000004: code = 2; break;
+		case(int)0x80000005: code = 3; break;
+		case(int)0x80000006: code = 4; break;
 		default: code = 0xffffffffu; break;
 	}
 	Thread_Push(t, code);
@@ -536,7 +537,8 @@ static int Opcode_Gfx2_SetLinkColour(OpenBGI_t* o, Thread_t* t)
 /* 92 99 (1.653 on): out, count, str, fontNo, size, widthPct, bold → r
  * The ABC widths of the characters of `str` in the numbered font (three
  * words each: blank columns before the ink, the ink width, blank columns
- * after it) into `out` (0 counts only) and their number into *count;
+ * after it) into `out` and their number into *count (without an `out`
+ * nothing is counted: *count is 0, as the originals answer);
  * cnfgsmpltxt2._bp lays its font sample out by them.  r is 0, or the
  * font's error (0x80000001 bad size, ..2 bad width, ..3 bad number) -
  * pushed, not raised. */
@@ -548,13 +550,15 @@ static int Opcode_Gfx2_TextAbcWidths(OpenBGI_t* o, Thread_t* t)
 	int32_t* count = (int32_t*)PopPtr(o, t);
 	int32_t* out = (int32_t*)PopPtr(o, t);
 	int handle, r = BmpOp_FontOpen(o, &handle, fontNo, size, widthPct, bold);
-	if(r == 0)
+	if(r == 0 && out)
 		Text_AbcWidths(o, out, count, str, handle);
+	else if(r == 0)
+		*count = 0;
 	Thread_Push(t, (uint32_t)r);
 	return 0;
 }
 
-/* 92 9B (1.636 on): no, out →
+/* 92 9B (1.636 on): out, no →  (the number is on top: the originals say so)
  * A parameter of the last rich text layout into a bitmap ("91 9C" / "91
  * 9D" / "92 9C") into *out: 0x100 the pen position after its last
  * character (two words), 0x101 the text colour in effect there (the colour
@@ -562,8 +566,8 @@ static int Opcode_Gfx2_TextAbcWidths(OpenBGI_t* o, Thread_t* t)
  * ended.  Any other number is a script error. */
 static int Opcode_Gfx2_TextLayoutParam(OpenBGI_t* o, Thread_t* t)
 {
-	int32_t* out = (int32_t*)PopPtr(o, t);
 	uint32_t no = Thread_Pop(t);
+	int32_t* out = (int32_t*)PopPtr(o, t);
 	switch(no)
 	{
 		case 0x100:
