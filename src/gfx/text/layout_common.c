@@ -137,7 +137,7 @@ int Layout_Pitch(OpenBGI_t* o, int proportional, const FontInfo_t* fi)
 	int extra = 0;
 	if(proportional)
 		return 0;
-	if(o->engine.profile->gen >= GEN_1_529 && fi && fi->font)
+	if(o->engine.profile->gen >= GEN_1_521 && fi && fi->font)
 		extra = fi->font->extraW[fi->italic ? 1 : 0];
 	return o->text.charPitch + extra;
 }

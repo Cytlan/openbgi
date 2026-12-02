@@ -60,6 +60,7 @@ static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	{"1.69/472", GEN_1_69_472, 169, LAYOUT_C, BOOT_B},
 	{"1.492", GEN_1_492, 169, LAYOUT_C, BOOT_B},
 	{"1.494", GEN_1_494, 169, LAYOUT_C, BOOT_B},
+	{"1.521", GEN_1_521, 169, LAYOUT_C, BOOT_B},
 	{"1.529", GEN_1_529, 169, LAYOUT_C, BOOT_B},
 	{"1.535", GEN_1_535, 169, LAYOUT_D, BOOT_B},
 	{"1.547", GEN_1_547, 169, LAYOUT_D, BOOT_B},
@@ -247,6 +248,7 @@ static const struct
 	// Kira Kira Curtain Call (OVERDRIVE), the English edition
 	{"KiraKiraCurtainCallENG", "1.492", "fe03c4188dabd1dc", NULL},
 	{"PrismRhythm", "1.494", "0af1bc6609c384d0", NULL},
+	{"DengekiStrykerTV", "1.521", NULL, NULL},
 	{"DiamicDays", "1.529", "48659189fb5b2ee1", NULL},
 	{"Gackoh", "1.535", "85449ddcc557e0af", NULL},
 	{"Gackoh_HD", "1.547", "718ef05f358f0a6f", NULL},

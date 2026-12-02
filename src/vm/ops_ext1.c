@@ -707,7 +707,7 @@ void Vm_OptableC0Init(OpenBGI_t* o)
 		{0x0F, Opcode_Ext1_PtclClear, GEN_FIRST, GEN_LAST},
 		{0x10, Opcode_Ext1_PtclSetWind, GEN_FIRST, GEN_LAST},
 		{0x20, Opcode_Ext1_PtclGroupA, GEN_FIRST, GEN_LAST},
-		{0x18, Opcode_Ext1_PtclAnimation, GEN_1_492, GEN_LAST},
+		{0x18, Opcode_Ext1_PtclAnimation, GEN_1_69_451, GEN_LAST},
 		{0x1A, Opcode_Ext1_PtclAltAnimation, GEN_1_636, GEN_LAST},
 		{0x1B, Opcode_Ext1_PtclAltLevel, GEN_1_636, GEN_LAST},
 		{0x1F, Opcode_Ext1_PtclAnimMode, GEN_1_492, GEN_LAST},

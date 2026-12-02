@@ -1795,7 +1795,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x40, Opcode_Select, GEN_FIRST, GEN_LAST},
 		{0x42, Opcode_Muldiv, GEN_FIRST, GEN_LAST},
 		{0x43, Opcode_Atan2, GEN_1_69_461, GEN_LAST},
-		{0x47, Opcode_MuldivStore, GEN_1_492, GEN_1_492}, // (1.662 on has another instruction under the number)
+		{0x47, Opcode_MuldivStore, GEN_1_492, GEN_1_529}, // in some builds of 1.69/480 .. 1.530 (1.662 on has another instruction under the number)
 		{0x48, Opcode_Sin, GEN_FIRST, GEN_LAST},
 		{0x49, Opcode_Cos, GEN_FIRST, GEN_LAST},
 		{0x50, Opcode_Add64, GEN_1_69_461, GEN_LAST},
@@ -1807,7 +1807,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x61, Opcode_Memclr, GEN_FIRST, GEN_LAST},
 		{0x62, Opcode_Memset, GEN_FIRST, GEN_LAST},
 		{0x63, Opcode_Memcmp, GEN_FIRST, GEN_LAST},
-		{0x66, Opcode_Strstr, GEN_1_529, GEN_LAST},
+		{0x66, Opcode_Strstr, GEN_1_494, GEN_LAST},
 		{0x67, Opcode_Strreplace, GEN_FIRST, GEN_LAST},
 		{0x68, Opcode_Strlen, GEN_FIRST, GEN_LAST},
 		{0x69, Opcode_Streq, GEN_FIRST, GEN_LAST},
@@ -1840,7 +1840,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0xff, Opcode_User, GEN_FIRST, GEN_LAST},
 		{0x7f, Opcode_Sys7F, GEN_1_667, GEN_LAST},
 		{0x81, Opcode_Sys81, GEN_1_69_451, GEN_LAST},
-		{0xd0, Opcode_Eval, GEN_1_535, GEN_LAST},
+		{0xd0, Opcode_Eval, GEN_1_529, GEN_LAST},
 		{0xe0, Opcode_Ext2, GEN_1_588, GEN_LAST},
 		// the combined instructions of 1.667 and of 1.685 (ops_super.c)
 		{0x03, Opcode_PushN, GEN_1_678, GEN_LAST},

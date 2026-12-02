@@ -49,6 +49,7 @@ typedef enum EngineGen
 	GEN_1_69_472, // TayutamaHD
 	GEN_1_492,    // KiraKiraCurtainCall
 	GEN_1_494,    // PrismRhythm
+	GEN_1_521,    // DengekiStrykerTV (1.521.2): 1.529 without 11 of its opcodes, and with "91 70" taking five values
 	GEN_1_529,    // DiamicDays
 	GEN_1_535,    // Gackoh
 	GEN_1_547,    // Gackoh_HD

@@ -21,6 +21,7 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | TayutamaHD.exe | TayutamaHD | 2009-05-18 | 1.69/472.2 | - | VC6 |
 | BGI.exe (Kira Kira Curtain Call, English edition) | KiraKiraCurtainCallENG | 2010-04-21 | 1.492.1 | 1.69 | VC6 |
 | PrismRhythm.exe | PrismRhythm | 2010-04-27 | 1.494 | 1.69 | VC6 |
+| (Dengeki Stryker, trial) | DengekiStrykerTV | 2011-04-25 | 1.521.2 | 1.69 | VC6 |
 | DiamicDays.exe | DiamicDays | 2011-07-29 | 1.529.2 | 1.69 | VC6 |
 | Gackoh.exe | Gackoh | 2012-01-10 | 1.535.1 | 1.69 | VC6 |
 | Gackoh_HD.exe | Gackoh_HD | 2012-07-11 | 1.547 | 1.69 | VC6 |
@@ -52,6 +53,13 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 - `1.29` and `1.52` are the two oldest builds at hand (1.29/337.2 and
   1.52/377.9a). Each has opcodes in another form than the build after
   it, and opcodes the build after it drops.
+- A profile has the opcodes of its build and of every build that runs
+  on it. A build that only adds opcodes to the one before it runs on
+  that build's profile: 1.69/453 and 457 on `1.69/451`, 1.501 on
+  `1.494`, 1.530 on `1.529`, 1.541 on `1.535`.
+- `1.521` is build 1.521.2 (the trial of Dengeki Stryker). It is 1.529
+  in everything not seen to differ: it lacks eleven of its opcodes, and
+  its `91 70` takes five values where 1.529 takes six.
 - `1.69/461` is build 461.10 (product DCENG), `1.610` build 1.610.1
   (Pure Connect) and `1.678` the build of Amairo Chocolate 3. Each
   differs from both of its neighbours in what an instruction does or
@@ -150,10 +158,12 @@ hash to the table when it is wrong.
 | 1.69/451 | The `81` family begins (`81 10`, `81 1F`); `80 39`, `80 6E`, `90 F4..F6`, `91 F0..F2`, `B0 03`, `B0 C0` |
 | 1.69/461 | 26-bit pointer layout; the edit boxes (`B0 21`, `23`, `28`, `29`), `B0 02`, `80 2B`, `80 E9`, `81 11`, `81 3B`, `81 65`, `90 3A`, `91 1A`, `91 38`, `C0 18`. `B0 03` still gives nothing back |
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; `B0 03` tells whether the picture lies on the screen; `80 05`, `81 3A`, `90 07`, `90 F7`, `91 37`, `91 F4..F6`, `92 37`, `B0 1C`, `B0 C2` |
-| 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)); both gone in 1.494 |
+| 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)). Both come and go with the release, not with the version: `47` is in 1.69/482, both are in 1.492.1, in one of the two builds of 1.501 and in 1.530.4 (English releases), and in no other build up to 1.535 |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
-| 1.529 | `81` gets 21 opcodes; `66`; priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`); `80 3A` gives its result |
-| 1.535 | The `D0` family; dynamic blocks from pools; clock can stop while inactive (`81 68`) |
+| 1.501 (profile 1.494) | `66`, `80 06`, `80 07`, `80 EA`, `81 0A`, `91 1D`, `91 55`, `A0 23` |
+| 1.521 | `81` gets 11 opcodes (`0B..0F`, `14`, `1E`, `30`, `63`, `64`, `F2`); 23 more in `90`, `91`, `92` and `B0`; `80 3A` gives its result; what the row of 1.529 names, as far as not seen to differ |
+| 1.529 | `81 31`, `81 E9` and 9 more opcodes; `91 70` takes six values (five in 1.521); priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`, from 1.521) |
+| 1.535 | The `D0` family (13 of its opcodes are in 1.530.4 already); `91 7B` takes five arguments (four before, six from 1.547); dynamic blocks from pools; clock can stop while inactive (`81 68`) |
 | 1.547 | Kept script errors (`81 6A`, `81 6B`); a game's own pad keys (`81 1B`) |
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
 | 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584); a search through the folders (`80 24`, `80 25`) enters every folder beside the pattern's file part, where the builds before enter the folders the pattern matches (from build 1.584) |

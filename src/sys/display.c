@@ -36,7 +36,7 @@ static void Display_ClientSize(OpenBGI_t* o, int picW, int picH, int* w, int* h)
 {
 	*w = picW;
 	*h = picH;
-	if(o->engine.profile->gen >= GEN_1_529 && o->display.windowSizeW > 0 && o->display.windowSizeH > 0)
+	if(o->engine.profile->gen >= GEN_1_521 && o->display.windowSizeW > 0 && o->display.windowSizeH > 0)
 	{
 		*w = o->display.windowSizeW;
 		*h = o->display.windowSizeH;
@@ -355,7 +355,7 @@ void Display_SetWindowSize(OpenBGI_t* o, int w, int h)
 {
 	o->display.windowSizeW = w;
 	o->display.windowSizeH = h;
-	if(o->engine.profile->gen >= GEN_1_529 && o->display.windowExists && !o->display.fullscreen && !o->display.inSetDisplayMode)
+	if(o->engine.profile->gen >= GEN_1_521 && o->display.windowExists && !o->display.fullscreen && !o->display.inSetDisplayMode)
 	{
 		int x, y, ow, oh, cw, ch;
 		int picW = o->display.screenWidths[o->display.sizeIndex], picH = o->display.screenHeights[o->display.sizeIndex];

@@ -135,7 +135,7 @@ static void Effector_Draw(OpenBGI_t* o, DispObj_t* obj, Bmp_t* dst, const Rect_t
 
 static int EffVecSizeOk(OpenBGI_t* o, const Bmp_t* map, const Bmp_t* back)
 {
-	if(o->engine.profile->gen >= GEN_1_529)
+	if(o->engine.profile->gen >= GEN_1_521)
 		return map->w >= back->w && map->h >= back->h;
 	return map->w == back->w && map->h == back->h;
 }

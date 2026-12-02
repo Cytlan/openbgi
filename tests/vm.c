@@ -2802,9 +2802,18 @@ static void TestProgramFile(OpenBGI_t* o)
 	CHECK(OS_SetGameDir(game));
 	Drives_Scan(o);                          // .. and its drive, where there are drives
 	CHECK(Fs_OwnWrite(o, "follow.txt", "")); // no note of an earlier run of this test
-	CHECK(OpSet_Has(OPFAM_81, 0x3f, GEN_1_492) && !OpSet_Has(OPFAM_81, 0x3f, GEN_1_494));
-	CHECK(OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_492) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_494));
+	CHECK(OpSet_Has(OPFAM_81, 0x3f, GEN_1_492) && OpSet_Has(OPFAM_81, 0x3f, GEN_1_494) && !OpSet_Has(OPFAM_81, 0x3f, GEN_1_521)); // (1.494: a build of 1.501 has both)
+	CHECK(OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_492) && OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_494) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_521));
 	CHECK(!OpSet_Has(OPFAM_92, 0xf0, GEN_1_492) && OpSet_Has(OPFAM_92, 0xf0, GEN_1_494));
+	/* a profile has the opcodes of every build that runs on it: 1.494 those of 1.501 ("66", and in one of its
+	 * builds "47" again), 1.529 those of 1.530, 1.535 those of 1.541, 1.69/451 those of 453 and 457; 1.521 is
+	 * 1.529 without eleven opcodes */
+	CHECK(OpSet_Has(OPFAM_MAIN, 0x66, GEN_1_494) && OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_494) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_521) &&
+		OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_529) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_535) && OpSet_Has(OPFAM_MAIN, 0xd0, GEN_1_529));
+	CHECK(OpSet_Has(OPFAM_81, 0x28, GEN_1_535) && !OpSet_Has(OPFAM_81, 0x28, GEN_1_529) && OpSet_Has(OPFAM_80, 0x2b, GEN_1_69_451) &&
+		!OpSet_Has(OPFAM_80, 0x2b, GEN_1_69_444));
+	CHECK(OpSet_Has(OPFAM_91, 0x70, GEN_1_521) && !OpSet_Has(OPFAM_91, 0x73, GEN_1_521) && OpSet_Has(OPFAM_91, 0x73, GEN_1_529) &&
+		OpSet_Has(OPFAM_80, 0x3a, GEN_1_521));
 	// 1.69/461 (between 451 and 472): the edit boxes of 472, not its 64-bit arithmetic; 1.610 keeps "80 EC..EF", which 1.616 drops
 	CHECK(OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_461) && !OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_451) && !OpSet_Has(OPFAM_MAIN, 0x50, GEN_1_69_461));
 	CHECK(OpSet_Has(OPFAM_80, 0xec, GEN_1_610) && !OpSet_Has(OPFAM_80, 0xec, GEN_1_616) && OpSet_Has(OPFAM_81, 0x6d, GEN_1_610) &&

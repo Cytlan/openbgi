@@ -24,7 +24,7 @@
 // the wipe map is screen aligned and of any size (1.529 on)
 static int Bg4_ScreenGray(OpenBGI_t* o)
 {
-	return o->engine.profile->gen >= GEN_1_529;
+	return o->engine.profile->gen >= GEN_1_521;
 }
 
 // the wipe of the upper bitmap `a` at (ax, ay) of `dst` through the map `g`, in the form of the build

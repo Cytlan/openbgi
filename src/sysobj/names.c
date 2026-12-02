@@ -20,7 +20,7 @@
 
 int GName_Slots(OpenBGI_t* o)
 {
-	return o->engine.profile->gen >= GEN_1_529 ? GNAME_COUNT_MAX : GNAME_COUNT;
+	return o->engine.profile->gen >= GEN_1_521 ? GNAME_COUNT_MAX : GNAME_COUNT;
 }
 
 /* Register `name`.  The fixed table is filled from the front and the first

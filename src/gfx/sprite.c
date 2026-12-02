@@ -526,7 +526,7 @@ int Sprite_SetMask(OpenBGI_t* o, Sprite_t* s, int bmp)
 	Gfx_CopyBackBmp(o->gfx.dispGfx, &back);
 	if(o->engine.profile->gen >= GEN_1_599)
 		ok = info.mode == PM_GRAY8 || info.mode == PM_ARGB32;
-	else if(o->engine.profile->gen >= GEN_1_529)
+	else if(o->engine.profile->gen >= GEN_1_521)
 		ok = info.mode == PM_GRAY8;
 	else
 		ok = info.mode == PM_GRAY8 && info.w == back.w && info.h == back.h;
@@ -1246,7 +1246,7 @@ static void FinishMasked(OpenBGI_t* o, Sprite_t* s, Bmp_t* dst, const Rect_t* lo
 		int32_t pos[2];
 		s->obj.vt->getDrawPos(o, &s->obj, pos);
 		Rect_Offset(&r, pos[0], pos[1]); // the piece on the screen
-		if(o->engine.profile->gen >= GEN_1_529)
+		if(o->engine.profile->gen >= GEN_1_521)
 		{
 			Rect_t mr;
 			Bmp_t tv = *tmp, dv = *dst;

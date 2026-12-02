@@ -152,8 +152,8 @@ int Window_CreateSurfaces(OpenBGI_t* o, Window_t* w, int cw, int ch)
 	if(uh < 0x14)
 		uh <<= 5;
 	// 1024 x 768 at most up to 1.494; 1920 x 32768 from 1.529 on
-	if(uw == 0 || uw > (o->engine.profile->gen >= GEN_1_529 ? 0x780u : 0x400u) || uh == 0 ||
-		uh > (o->engine.profile->gen >= GEN_1_529 ? 0x8000u : 0x300u))
+	if(uw == 0 || uw > (o->engine.profile->gen >= GEN_1_521 ? 0x780u : 0x400u) || uh == 0 ||
+		uh > (o->engine.profile->gen >= GEN_1_521 ? 0x8000u : 0x300u))
 		return w->ready;
 	w->w = (int)uw;
 	w->h = (int)uh;

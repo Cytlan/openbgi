@@ -76,7 +76,7 @@ int Text_LayoutCoreH(OpenBGI_t* o, RichState_t* rich, int32_t* outLines, const c
 			underline = 1;
 			str++;
 		}
-		else if(c == 3 && o->engine.profile->gen >= GEN_1_529)
+		else if(c == 3 && o->engine.profile->gen >= GEN_1_521)
 		{
 			noHangMeasure = 1;
 			str++;

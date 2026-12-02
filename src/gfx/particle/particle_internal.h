@@ -36,7 +36,7 @@
 /* particles per engine: 0x1000 up to 1.69, 0x4000 in 1.492 and 1.494, 0x8000 from
  * 1.529; the tables take the largest (PTCL_MAX, screens.h), the checks the
  * generation's */
-#define PtclMax(o) (o->engine.profile->gen >= GEN_1_529 ? 0x8000 : o->engine.profile->gen >= GEN_1_492 ? 0x4000 \
+#define PtclMax(o) (o->engine.profile->gen >= GEN_1_521 ? 0x8000 : o->engine.profile->gen >= GEN_1_492 ? 0x4000 \
 																									   : 0x1000)
 /* 8 patterns per type until 1.616; 64 from 1.636 on.
  * The tables are sized for PTCL_PATTERNS (64), the checks use the

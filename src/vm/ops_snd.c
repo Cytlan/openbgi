@@ -398,7 +398,7 @@ void Vm_OptableA0Init(OpenBGI_t* o)
 		{0x24, Opcode_Snd_SePlay, GEN_FIRST, GEN_LAST},
 		{0x25, Opcode_Snd_SeStop, GEN_FIRST, GEN_LAST},
 		{0x26, Opcode_Snd_SeFadeOut, GEN_FIRST, GEN_LAST},
-		{0x27, Opcode_Snd_SeLoadRate, GEN_1_547, GEN_LAST},
+		{0x27, Opcode_Snd_SeLoadRate, GEN_1_535, GEN_LAST},
 		{0x28, Opcode_Snd_SeLoadMem, GEN_1_547, GEN_LAST},
 		{0x2C, Opcode_Snd_SeChannelVolume, GEN_1_588, GEN_LAST},
 		{0x2F, Opcode_Snd_SeLength, GEN_1_573, GEN_LAST},

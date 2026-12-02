@@ -73,7 +73,7 @@ int Text_MeasureInfo(OpenBGI_t* o, int32_t out[3], const char* str, const FontIn
 	int glyphW, total = 0, firstHalf = 0, first = 1, gap = 0, pitch;
 
 	pitch = proportional ? 0 : o->text.charPitch;
-	if(!proportional && o->engine.profile->gen >= GEN_1_529 && fi->font)
+	if(!proportional && o->engine.profile->gen >= GEN_1_521 && fi->font)
 		pitch += fi->font->extraW[fi->italic ? 1 : 0];
 	Bmp_AllocScreen(o, &cell, 2 * fi->size, fi->size, 1);
 	glyphW = FontInfo_GlyphW(fi);

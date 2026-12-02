@@ -298,7 +298,7 @@ static uint8_t* Gdb3_Build(OpenBGI_t* o, uint32_t* size)
 // the fixed layout a build writes: B from 1.529 to 1.599, else A
 static const GdbLayout_t* OwnLayout(OpenBGI_t* o)
 {
-	return o->engine.profile->gen >= GEN_1_529 ? &kLayoutB : &kLayoutA;
+	return o->engine.profile->gen >= GEN_1_521 ? &kLayoutB : &kLayoutA;
 }
 
 // whether flag record 0 of layout L looks valid in a payload of n bytes
@@ -316,7 +316,7 @@ static int FirstRecordValid(const uint8_t* db, uint32_t n, const GdbLayout_t* L)
  * describe end exactly at n */
 static const GdbLayout_t* DetectLayout(OpenBGI_t* o, const uint8_t* db, uint32_t n)
 {
-	if(o->engine.profile->gen < GEN_1_529)
+	if(o->engine.profile->gen < GEN_1_521)
 		return &kLayoutA;
 	if(o->engine.profile->gen >= GEN_1_610 && n >= kLayoutWide.data)
 	{
@@ -461,7 +461,7 @@ uint32_t GlobalDB_Load(OpenBGI_t* o)
 			result = 0;
 		}
 	}
-	else if(o->engine.profile->gen < GEN_1_529 || n >= kLayoutA.data)
+	else if(o->engine.profile->gen < GEN_1_521 || n >= kLayoutA.data)
 		result = Fixed_Apply(o, db, n, DetectLayout(o, db, n));
 	BGI_Free(db);
 	return result;

@@ -110,7 +110,7 @@ int GetKeyStateEx(OpenBGI_t* o, int vk)
 	if(second)
 		r |= Input_KeyDown(o, second) ? 0x8000 : 0;
 	// 1.529 on: nothing while the window is inactive, unless "81 14" allows it
-	if(o->engine.profile->gen >= GEN_1_529 && !Window_IsActive(o) && !o->input.keysWhenInactive)
+	if(o->engine.profile->gen >= GEN_1_521 && !Window_IsActive(o) && !o->input.keysWhenInactive)
 		return 0;
 	return r;
 }
@@ -295,12 +295,12 @@ uint32_t SetStandardKey(OpenBGI_t* o, uint32_t group, const uint32_t* keys)
 		case 0x4000: slot = STDKEY_LEFT; break;
 		case 0x8000: slot = STDKEY_RIGHT; break;
 		case 0x40000000: // 1.529 on: Tab and the skip keys too
-			if(o->engine.profile->gen < GEN_1_529)
+			if(o->engine.profile->gen < GEN_1_521)
 				return 0x80000001u;
 			slot = STDKEY_TAB;
 			break;
 		case 0x80000000:
-			if(o->engine.profile->gen < GEN_1_529)
+			if(o->engine.profile->gen < GEN_1_521)
 				return 0x80000001u;
 			memcpy(o->input.skipKeys, keys, (size_t)(n + 1) * sizeof(uint32_t));
 			return 0;

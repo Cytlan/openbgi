@@ -100,7 +100,7 @@ static int Flags(OpenBGI_t* o, int h, int size)
 		flags |= OPENBGI_ENTRY_RIGHT;
 	if(size > 0 && h / size > 1)
 		flags |= OPENBGI_ENTRY_MULTILINE;
-	if(gen >= GEN_1_529)
+	if(gen >= GEN_1_521)
 		flags |= OPENBGI_ENTRY_TAB_HIDES;
 	if(o->edit.closeOnEnter)
 		flags |= OPENBGI_ENTRY_ENTER_HIDES;

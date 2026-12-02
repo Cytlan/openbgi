@@ -146,7 +146,7 @@ int Text_SetLayerMode(OpenBGI_t* o, int mode, int layerNo)
 			o->text.textLayerMode = mode;
 			return 0;
 		case 1:
-			if((uint32_t)layerNo >= (o->engine.profile->gen >= GEN_1_529 ? 0x10000u : 0x1000u)) // a priority: 0x10000 of them from 1.529 on
+			if((uint32_t)layerNo >= (o->engine.profile->gen >= GEN_1_521 ? 0x10000u : 0x1000u)) // a priority: 0x10000 of them from 1.529 on
 				return (int)0x80000005;
 			o->text.textLayerNo = layerNo;
 			o->text.textLayerMode = 1;
@@ -255,7 +255,7 @@ int Text_SetScaleDivisor(OpenBGI_t* o, int32_t v)
  * "91 99", a sixth of it by default. */
 int Text_PropGap(OpenBGI_t* o, const Glyph_t* g, int cellW)
 {
-	if(o->engine.profile->gen < GEN_1_529)
+	if(o->engine.profile->gen < GEN_1_521)
 		return Font_GapFor2(g, cellW);
 	return (int)((o->text.textScaleRecip * cellW) >> 16);
 }

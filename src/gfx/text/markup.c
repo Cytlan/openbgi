@@ -26,13 +26,13 @@ const TagDef_t gMarkupTags[TAG_COUNT] = {
 	{"i", GEN_1_492},
 	{"/i", GEN_1_492},
 	{"ruby", GEN_1_492},
-	{"r", GEN_1_529},
-	{"/r", GEN_1_529},
+	{"r", GEN_1_521},
+	{"/r", GEN_1_521},
 	{"cr", GEN_1_547},
-	{"c", GEN_1_529},
-	{"/c", GEN_1_529},
-	{"l", GEN_1_529},
-	{"/l", GEN_1_529},
+	{"c", GEN_1_521},
+	{"/c", GEN_1_521},
+	{"l", GEN_1_521},
+	{"/l", GEN_1_521},
 	{"t", GEN_1_547},
 };
 
@@ -399,7 +399,7 @@ int Markup_Apply(OpenBGI_t* o, Markup_t* m, int tag, const char* args, const cha
 int Markup_WordRun(OpenBGI_t* o, char* out, const char* p)
 {
 	int n = 0;
-	if(o->engine.profile->gen >= GEN_1_529)
+	if(o->engine.profile->gen >= GEN_1_521)
 	{
 		while(p[n] >= 0x21 && p[n] <= 0x7e)
 			n++;

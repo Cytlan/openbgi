@@ -96,7 +96,7 @@ void VirtualObject_Ctor(OpenBGI_t* o, VirtualObject_t* v, int slotId, DispObj_t*
  * show state included); unattached, or before 1.529, the object's own */
 static int VirtualObject_IsVisible(OpenBGI_t* o, DispObj_t* obj)
 {
-	if(o->engine.profile->gen >= GEN_1_529 && obj->owner)
+	if(o->engine.profile->gen >= GEN_1_521 && obj->owner)
 		return obj->owner->vt->isVisible(o, obj->owner);
 	return DispObj_IsVisible(o, obj);
 }

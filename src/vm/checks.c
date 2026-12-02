@@ -71,7 +71,7 @@ void CheckBitmapNo(OpenBGI_t* o, int32_t no, Thread_t* t) // 0.. 4095; 0.. 16383
 
 void CheckPriority(OpenBGI_t* o, uint32_t prio, Thread_t* t) // a display priority: 0.. 4095; 0 .. 65535 from 1.529 on
 {
-	if(prio >= (o->engine.profile->gen >= GEN_1_529 ? 0x10000u : 0x1000u))
+	if(prio >= (o->engine.profile->gen >= GEN_1_521 ? 0x10000u : 0x1000u))
 		CHECK_ERROR(o, t, MSG_BAD_PRIORITY, (int)prio);
 }
 
