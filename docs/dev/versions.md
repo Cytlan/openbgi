@@ -15,6 +15,7 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | Fortune-Arterial.exe | FortuneArterial (August) | 2008-01-05 | 1.69/438.1 | - | VC6 |
 | tayutama.exe | Tayutama (trial; the reference of this reimplementation) | 2008-04-12 | 1.69/444.2 | - | VC6 |
 | TayutamaFull.exe | Tayutama (the retail game, `Tayutama.exe` of the disc) | 2008-06-16 | 1.69/451.3 | - | VC6 |
+| (product DCENG) | DCENG | 2008-12-03 | 1.69/461.10 | - | VC6 |
 | TayutamaHD.exe | TayutamaHD | 2009-05-18 | 1.69/472.2 | - | VC6 |
 | BGI.exe (Kira Kira Curtain Call, English edition) | KiraKiraCurtainCallENG | 2010-04-21 | 1.492.1 | 1.69 | VC6 |
 | PrismRhythm.exe | PrismRhythm | 2010-04-27 | 1.494 | 1.69 | VC6 |
@@ -25,6 +26,7 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | magicha.exe | MagicalCharming! | 2013-05-14 | 1.573.2 | 1.71 | VC6 |
 | sekachu.exe | SekaiToSekaiNoMannakaDe | 2014-01-20 | 1.588.3 | 1.72 | VS2010 |
 | unmei.exe | UnmeisenjouNoPhi | 2014-10-13 | 1.599 | 1.72 | VS2010 (LTCG) |
+| (Pure Connect) | PureConnect | 2015-05-07 | 1.610.1 | 1.72 | VS2010 |
 | kodomo.exe | KodomoNoAsobi | 2015-11-09 | 1.616.3 | 1.72 | VS2010 (LTCG) |
 | senmomo.exe | SenNoHatouTsukisomeNoKouki (trial) | 2016-09-01 | 1.636.1 | 1.72 | VS2010 (LTCG) |
 | Tayutama2AS.exe | Tayutama2AS | 2017-04-05 | 1.640.10 | 1.72 | VS2010 (LTCG) |
@@ -39,11 +41,20 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | yumahorome.exe | Yumahorome | 2021-09-26 | 1.662.1 | 1.72 | VS2017 |
 | arcana.exe | ArcanaAlchemia | 2022-08-19 | 1.667 | 1.72 | VS2017 |
 | haruyome.exe | HarukaAonoHanayomeni | 2023-04-26 | 1.669.1 | 1.72 | VS2017 |
+| (Amairo Chocolate 3) | AmairoChocolate3 | 2023-10-23 | 1.678 | 1.72 | VS2017 |
 | BGI.exe (Subarashiki Hibi 15th) | Subarashikihibi15th | 2025-04-23 | 1.685.3 | 1.72 | 64-bit |
 
 - "Compat" is the `Compatibility` of the executable's version resource.
 - Profile names (`--engine=`, `--list-engines`) are the version without
   the minor build number: `1.69/444`, `1.69/451`, `1.69/472`, `1.529`.
+- `1.69/461` is build 461.10 (product DCENG), `1.610` build 1.610.1
+  (Pure Connect) and `1.678` the build of Amairo Chocolate 3. Each
+  differs from both of its neighbours in what an instruction does or
+  in an instruction it lacks, so none of them runs on a neighbour's
+  profile.
+- A build gets a profile of its own when it changes or drops an
+  instruction of the build before. A build that only adds instructions
+  runs on the profile of the build it extends.
 - `1.647` is Subarashiki Hibi HD's build; `1.647.2` is build 1.647.2.1
   of Amazing Grace, which changes two instructions of 1.647.
 - Fortune Arterial (build 438) runs on profile `1.69/444`. The three
@@ -68,8 +79,8 @@ OpenBGI lacks gets "not implemented", naming it.
 |---|---|---|
 | 1.58 .. 1.66 | 24 | 16 MB |
 | 1.69 builds 438 .. 451 | 25 | 32 MB |
-| 1.69 build 472 .. 1.669 | 26 | 64 MB |
-| 1.685 | 28 | 256 MB |
+| 1.69 build 461 .. 1.669 | 26 | 64 MB |
+| 1.678, 1.685 | 28 | 256 MB |
 
 ## openbgi.json
 
@@ -129,7 +140,8 @@ hash to the table when it is wrong.
 | 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`) |
 | 1.69 | `42`, `74`, `75`; 25-bit pointer layout |
 | 1.69/451 | The `81` family begins (`81 10`, `81 1F`); `80 39`, `80 6E`, `90 F4..F6`, `91 F0..F2`, `B0 03`, `B0 C0` |
-| 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; 26-bit pointer layout |
+| 1.69/461 | 26-bit pointer layout; the edit boxes (`B0 21`, `23`, `28`, `29`), `B0 02`, `80 2B`, `80 E9`, `81 11`, `81 3B`, `81 65`, `90 3A`, `91 1A`, `91 38`, `C0 18`. `B0 03` still gives nothing back |
+| 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; `B0 03` tells whether the picture lies on the screen; `80 05`, `81 3A`, `90 07`, `90 F7`, `91 37`, `91 F4..F6`, `92 37`, `B0 1C`, `B0 C2` |
 | 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)); both gone in 1.494 |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
 | 1.529 | `81` gets 21 opcodes; `66`; priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`); `80 3A` gives its result |
@@ -138,7 +150,8 @@ hash to the table when it is wrong.
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
 | 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584); a search through the folders (`80 24`, `80 25`) enters every folder beside the pattern's file part, where the builds before enter the folders the pattern matches (from build 1.584) |
 | 1.599 | Borrower threads (`81 44`); a block of no bytes (`70`, `80 20`) is a script error |
-| 1.616 | `80 EC..EF` dropped; database "BURIKO GDB 3.00" |
+| 1.610 | `80 9E`, `81 04`, `81 2F`, `81 36`, `81 37`, `81 6D..6F`, `90 CA`, `91 03`, `91 06`, `91 0B`, `92 97`; database "BURIKO GDB 3.00" |
+| 1.616 | `80 EC..EF` dropped; `81 07`, `81 16`, `81 17`, `90 C2`, `90 CC`, `90 CD`; ten more `D0` opcodes |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing |
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only |
 | 1.647 | `55`, `80 9F`, `81 48`, `91 00`, `91 09`, `92 99`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |
@@ -146,7 +159,8 @@ hash to the table when it is wrong.
 | 1.653 | `E0` family table; every string is judged by its bytes; `.bss` files; `6F` counts a width and a precision in characters, and its `%c` takes a UTF-16 unit; `6C` finds no kinsoku character in a Shift-JIS string; `6B` with its target as the second part is a script error, and so is a search through the folders (`80 24`, `80 25`) for a pattern without a folder part (all from build 1.652); `91 F4..F6` dropped |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target; the `%c` of `6F` gives the low byte of its value again, a 0 included (from build 1.665) |
-| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000 (`53`: 0x8000000000000000; in the builds before, `53` and `54` by zero are script errors, and `54` still is); a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
+| 1.678 | Eleven more combined base instructions (`03 0D 0E 13 36 37`, `E3..E7`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000 (`53`: 0x8000000000000000; in the builds before, `53` and `54` by zero are script errors, and `54` still is); a space in proportional text is as wide as the font makes it; 31 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
+| 1.685 | A 64-bit program. Twenty more combined base instructions (`3E 3F`, `E2`, `E8..FB` without `EB F3 F6`); `91 BC`, `91 BD`, `92 0F`, `D0 C0..C8` without `C3`; `53` of the smallest number by -1 is a script error (the number itself in every build before) |
 
 Rules that follow:
 
@@ -173,13 +187,13 @@ that have no handler.
 |---|---|
 | `81 B0`, `81 B7` (1.573 on) | Missing; used by `recoveryrip._bp` of one game |
 | `90 5D` (1.588 on) | The 3-D sprite: rotations are ignored |
-| `B0 8C` (1.616 on) | The list-selection dialog answers "cancelled" |
+| `B0 8C` (1.610 on) | The list-selection dialog answers "cancelled" |
 | `81 6C` (1.669) | The renderer's output size is stored only |
 | `91 F0..F7`, `92 F2..F5` | Video textures: frames decode, no player ([bfmovie.md](bfmovie.md)) |
 | `80 EC..EE` (1.636 on) | Plug-in DLLs: answered as "no such plug-in" |
-| `77` (1.685) | The debugging window's counters read 0. No handler in the older generations |
-| `91 0A` (1.685) | A switch of the 64-bit build's picture routines: answered, nothing changes. No handler in the older generations |
-| 1.685 | 217 opcodes have no handler. The programs of Subarashiki Hibi 15th use none of them |
+| `77` (1.678 on) | The debugging window's counters read 0. No handler in the older generations |
+| `91 0A` (1.678 on) | A switch of the picture routines: answered, nothing changes. No handler in the older generations |
+| 1.678, 1.685 | 206 and 217 opcodes have no handler. The programs of Subarashiki Hibi 15th (1.685) use none of them |
 | `91 99` with 0 (1.667 on) | The original then places a glyph by the font's own widths. Here the glyphs get no gap |
 | UTF-8 strings without `81 00` (1.653 on) | The original reads a UTF-8 string as UTF-8 in either mode. Here only after `81 00` or `obgi.text_encoding(1)` |
 
@@ -188,14 +202,15 @@ that have no handler.
 | Rule | Up to | From |
 |---|---|---|
 | Gap of a proportionally placed glyph (rich layout and its measure) | 1.494: by the glyph's ink width, wide for a narrow glyph (`Font_GapFor2`) | 1.529: glyph cell width divided by the divisor of `91 99`. The divisor is 6 until a program sets another (`Text_PropGap`) |
-| Width of a space in proportional text | 1.669: half the font size | 1.685: the font's own advance of the space |
+| Width of a space in proportional text | 1.669: half the font size | 1.678: the font's own advance of the space |
 | Encoding of a string | 1.640: Shift-JIS | 1.653: judged by its bytes for every string (`TextSniff`). No byte above 0x7F: single bytes. Well-formed UTF-8: UTF-8. Else Shift-JIS |
 
 - A glyph's advance in proportional text is its ink width, plus the
   gap, plus the character pitch. Half the gap lies before the ink.
 - The engines 1.529 to 1.662 were not read for the gap rule beyond
   1.529 itself. 1.667 and 1.685 were read.
-- The space rule was read in 1.685 only. Earlier builds may have it.
+- The space rule was read in 1.685 only. 1.678 gets it because it runs
+  as 1.685 in everything not seen to differ. Earlier builds may have it.
 - OpenBGI judges a string from the character it is reading, not from
   the string's start. The result differs only for a string that mixes
   both encodings.
@@ -290,5 +305,5 @@ a signed byte. "local" is the value of the local that L names.
 - `03` with bit 7 of the count byte pushes one value of 1, 2, 4 or 8
   bytes (bits 0..1 of the byte), and nothing when a bit of 2..6 is
   set. The assembler writes this form `push_raw`.
-- A division by zero gives -1 up to 1.669 and 0x80000000 in 1.685.
+- A division by zero gives -1 up to 1.669 and 0x80000000 from 1.678 on.
 - `73` of 1.667 has no handler. No program at hand uses it.

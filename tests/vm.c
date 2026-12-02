@@ -1734,6 +1734,49 @@ static void TestCombined(OpenBGI_t* o)
 		CHECK(Raises(o, &a) == (cc == 0x54));
 	}
 	CHECK(gT->data[0x90] == 0 && gT->data[0x97] == 0x80);
+	/* the smallest number by -1: the 64-bit program (1.685) faults in "53" and gives the remainder 0 in "54";
+	 * 1.678, a 32-bit program that is 1.685 otherwise, gives the number itself (as every build before) */
+	for(cc = 0; cc < 4; cc++)
+	{
+		CHECK(Engine_SelectProfile(o, cc < 2 ? "1.685" : "1.678"));
+		Vm_TablesInit(o);
+		memset(gT->data + 0x80, 0, 0x20);
+		gT->data[0x87] = 0x80;
+		memset(gT->data + 0x88, 0xff, 8);
+		gT->data[0x90] = 7;
+		a.len = 0;
+		PushI32(&a, 0x100);
+		Op(&a, 0x11);
+		Op(&a, 0x04);
+		A16(&a, 0x70);
+		Op(&a, 0x04);
+		A16(&a, 0x80);
+		Op(&a, 0x04);
+		A16(&a, 0x78);
+		Op(&a, 0x53 + (cc & 1));
+		CHECK(Raises(o, &a) == (cc == 0));
+		if(cc == 2)
+			CHECK(gT->data[0x90] == 0 && gT->data[0x97] == 0x80);
+		if(cc & 1)
+			CHECK(gT->data[0x90] == 0 && gT->data[0x97] == 0);
+	}
+	// 1.678 has the division by zero of 1.685, and not its 31 combined instructions
+	memset(gT->data + 0x80, 0, 0x20);
+	gT->data[0x80] = 5;
+	a.len = 0;
+	PushI32(&a, 0x100);
+	Op(&a, 0x11);
+	Op(&a, 0x04);
+	A16(&a, 0x70);
+	Op(&a, 0x04);
+	A16(&a, 0x80);
+	Op(&a, 0x04);
+	A16(&a, 0x78);
+	Op(&a, 0x53);
+	CHECK(!Raises(o, &a) && gT->data[0x90] == 0 && gT->data[0x97] == 0x80);
+	CHECK(OpSet_Has(OPFAM_MAIN, 0x09, GEN_1_678) && !OpSet_Has(OPFAM_MAIN, 0xe2, GEN_1_678) && OpSet_Has(OPFAM_MAIN, 0xe2, GEN_1_685));
+	CHECK(Engine_SelectProfile(o, "1.685"));
+	Vm_TablesInit(o);
 	// "43" takes x first: straight up is a quarter turn
 	a.len = 0;
 	PushI8(&a, 0);
@@ -2713,6 +2756,10 @@ static void TestProgramFile(OpenBGI_t* o)
 	CHECK(OpSet_Has(OPFAM_81, 0x3f, GEN_1_492) && !OpSet_Has(OPFAM_81, 0x3f, GEN_1_494));
 	CHECK(OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_492) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_494));
 	CHECK(!OpSet_Has(OPFAM_92, 0xf0, GEN_1_492) && OpSet_Has(OPFAM_92, 0xf0, GEN_1_494));
+	// 1.69/461 (between 451 and 472): the edit boxes of 472, not its 64-bit arithmetic; 1.610 keeps "80 EC..EF", which 1.616 drops
+	CHECK(OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_461) && !OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_451) && !OpSet_Has(OPFAM_MAIN, 0x50, GEN_1_69_461));
+	CHECK(OpSet_Has(OPFAM_80, 0xec, GEN_1_610) && !OpSet_Has(OPFAM_80, 0xec, GEN_1_616) && OpSet_Has(OPFAM_81, 0x6d, GEN_1_610) &&
+		!OpSet_Has(OPFAM_81, 0x6d, GEN_1_599) && !OpSet_Has(OPFAM_81, 0x07, GEN_1_610));
 	CHECK(Engine_SelectProfile(o, "1.492"));
 	Vm_TablesInit(o);
 	CHECK(SetGlobalMemSize(o, 0));

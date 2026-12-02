@@ -55,7 +55,7 @@ that Tab and Enter end the entry, drawn transparently over the picture.
 | Opcode | Arguments | Does |
 |---|---|---|
 | `B0 20` | x, y, w, h, font no, size, max length, focus | Set up and show. The rectangle must lie inside the picture and be at least 8 pixels; size 8 .. 0x40; length 1 .. 0x100. |
-| `B0 21` (1.69/472 on) | | Destroy the control |
+| `B0 21` (1.69/461 on) | | Destroy the control |
 | `B0 22` (1.529 on) | | The next set-up's glyph width, in percent of half-width |
 | `B0 23` | | Whether it is shown |
 | `B0 24`, `B0 25`, `B0 26` | | Show / hide; colour; set text |
@@ -80,7 +80,7 @@ keys.
 | `B0 82` | text, style | Style 1: OK / Cancel, pushes 1 for OK; else yes / no |
 | `B0 84` | | One text field, OK / Cancel; pushes 1 when confirmed and stores the text |
 | `B0 85` | | Two labelled fields |
-| `B0 8C` (1.616 on) | | List selection: answers "cancelled" (placeholder) |
+| `B0 8C` (1.610 on) | | List selection: answers "cancelled" (placeholder) |
 | `B0 8F` | | The player profile: surname, given name, nickname, pronoun (10 bytes each) and a birthday. Month and day are 0-based list selections. OK is the only button; a field with a single-byte character is rejected. |
 | `B0 F0` | path, stretch, tile | Set the desktop wallpaper (Windows only; elsewhere it reports failure) |
 

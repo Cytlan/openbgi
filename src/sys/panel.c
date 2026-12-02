@@ -1190,7 +1190,7 @@ int ButtonPanel_Update(OpenBGI_t* o, ButtonPanel_t* p)
 			sel = grp ? grp->selected : sel;
 			p->lastMouse[0] = m[0];
 			p->lastMouse[1] = m[1];
-			if(changed || o->engine.profile->gen < GEN_1_69_472)
+			if(changed || o->engine.profile->gen < GEN_1_69_461)
 				ButtonPanel_PushEvent(p, 0x10000004, PACK(f->group, f->index), 0);
 		}
 	}

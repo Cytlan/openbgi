@@ -572,7 +572,7 @@ void Vm_Start(OpenBGI_t* o)
 	Vm_TraceInit(o);
 	o->vm.rootThread = Thread_New(o, 0, 0, 0);
 	o->sysobj.semMgr = SemMgr_New();
-	if(o->engine.profile->gen >= GEN_1_685)
+	if(o->engine.profile->gen >= GEN_1_678)
 		SemMgr_HandleBase(o->sysobj.semMgr, 5); // (that build has made five locks of its own by then: a program's first is 6)
 	o->vm.sched.restart = 1;
 	o->vm.runEnded = 0;

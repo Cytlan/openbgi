@@ -31,7 +31,7 @@ uint32_t Dialog_AskInput1(OpenBGI_t* o, char* out, const char* title, const char
 {
 	OpenBGI_Request_t q;
 	int digits = 0;
-	if(maxLen < 0 && o->engine.profile->gen >= GEN_1_616)
+	if(maxLen < 0 && o->engine.profile->gen >= GEN_1_610)
 	{
 		digits = 1;
 		maxLen = -maxLen;

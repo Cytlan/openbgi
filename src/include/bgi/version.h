@@ -43,6 +43,7 @@ typedef enum EngineGen
 	GEN_1_66,     // Itsusora
 	GEN_1_69_444, // Tayutama (trial) - the reference build
 	GEN_1_69_451, // Tayutama (the retail game)
+	GEN_1_69_461, // DCENG (build 461.10): build 472 without 18 of its opcodes, and with "B0 03" as in build 451
 	GEN_1_69_472, // TayutamaHD
 	GEN_1_492,    // KiraKiraCurtainCall
 	GEN_1_494,    // PrismRhythm
@@ -53,6 +54,7 @@ typedef enum EngineGen
 	GEN_1_573,    // magicha
 	GEN_1_588,    // sekachu
 	GEN_1_599,    // unmei
+	GEN_1_610,    // PureConnect (1.610.1): 1.616 with "80 EC..EF" still there, and without 16 of its opcodes
 	GEN_1_616,    // kodomo
 	GEN_1_636,    // senmomo (Sen no Hatou, Tsukisome no Kouki, trial)
 	GEN_1_640,    // Tayutama2AS
@@ -64,6 +66,7 @@ typedef enum EngineGen
 	GEN_1_662,    // yumahorome
 	GEN_1_667,    // arcana
 	GEN_1_669,    // haruyome
+	GEN_1_678,    // AmairoChocolate3: what 1.685 does, in a 32-bit program and without 31 of its opcodes
 	GEN_1_685,    // Subarashikihibi15th: the 64-bit build
 	GEN_COUNT
 } EngineGen_t;
@@ -209,13 +212,13 @@ const char* Engine_ProductName(OpenBGI_t* o);
 void Engine_SetProductName(OpenBGI_t* o, const char* name); // copied, at most 0xFF characters
 
 // the generated table and the generation names (src/vm/opset.c)
-extern const uint32_t kOpSet[OPFAM_COUNT][256]; // bit `gen` set when the generation defines the opcode
+extern const uint64_t kOpSet[OPFAM_COUNT][256]; // bit `gen` set when the generation defines the opcode (64 bits: room for 64 generations)
 extern const char* const kGenNames[GEN_COUNT];
 
 // 1 when the generation `gen` defines opcode `op` of family `fam`
 static inline int OpSet_Has(OpFamily_t fam, int op, EngineGen_t gen)
 {
-	return (kOpSet[fam][op] >> gen) & 1u;
+	return (int)((kOpSet[fam][op] >> gen) & 1u);
 }
 
 /* --enable=FAM:OP / --disable=FAM:OP overrides of the opcode set ("80:63",

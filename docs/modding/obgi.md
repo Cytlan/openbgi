@@ -102,8 +102,8 @@ font ("91 88"); with the switch on, what they ask for is ignored.
   1.529 on the gap is a sixth of the font's cell width, the same for
   every glyph. A font whose letters all have the same advance is
   spaced by its ink too.
-- A space is as wide as the font makes it (engine 1.685), or half the
-  font size (earlier engines).
+- A space is as wide as the font makes it (engine 1.678 on), or half
+  the font size (earlier engines).
 
 ## The patch program
 

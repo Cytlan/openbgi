@@ -377,7 +377,7 @@ static int Opcode_Sys_Galloc(OpenBGI_t* o, Thread_t* t) // 80 20: size → p
 static int Opcode_Sys_Gfree(OpenBGI_t* o, Thread_t* t) // 80 21: p → ok
 {
 	uint32_t p = Thread_Pop(t);
-	int ok = p == 0 && o->engine.profile->gen >= GEN_1_616 ? 1 : GFree(o, p); // freeing nothing is fine from 1.610 on
+	int ok = p == 0 && o->engine.profile->gen >= GEN_1_610 ? 1 : GFree(o, p); // freeing nothing is fine from 1.610 on
 	if(!ok)
 		SYS_ERROR(o, t, MSG_GFREE_BAD_ADDRESS, p);
 	Thread_Push(t, (uint32_t)ok);
@@ -2544,7 +2544,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x01, Opcode_Sys_Rand, GEN_FIRST, GEN_LAST},
 		{0x02, Opcode_Sys_Random, GEN_FIRST, GEN_LAST},
 		{0x04, Opcode_Sys_GetTicks, GEN_FIRST, GEN_LAST},
-		{0x05, Opcode_Sys_PerfCounter, GEN_1_69_472, GEN_LAST},
+		{0x05, Opcode_Sys_PerfCounter, GEN_1_69_461, GEN_LAST},
 		{0x08, Opcode_Sys_GetMousePos, GEN_FIRST, GEN_LAST},
 		{0x0A, Opcode_Sys_GetSysinfo, GEN_FIRST, GEN_LAST},
 		{0x0B, Opcode_Sys_GetGfxProp, GEN_FIRST, GEN_LAST},
@@ -2579,10 +2579,10 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x2C, Opcode_Sys_GetAttr, GEN_FIRST, GEN_LAST},
 		{0x2D, Opcode_Sys_SetAttr, GEN_FIRST, GEN_LAST},
 		{0x2F, Opcode_Sys_CopyFile, GEN_FIRST, GEN_LAST},
-		{0x2B, Opcode_Sys_SplitPath, GEN_1_69_472, GEN_LAST},
+		{0x2B, Opcode_Sys_SplitPath, GEN_1_69_461, GEN_LAST},
 		{0x30, Opcode_Sys_LoadFile, GEN_FIRST, GEN_LAST},
 		{0x31, Opcode_Sys_LoadFileRange, GEN_FIRST, GEN_1_69_451},
-		{0x31, Opcode_Sys_LoadFileRangeDecoded, GEN_1_69_472, GEN_LAST},
+		{0x31, Opcode_Sys_LoadFileRangeDecoded, GEN_1_69_461, GEN_LAST},
 		{0x32, Opcode_Sys_WriteFile, GEN_FIRST, GEN_LAST},
 		{0x33, Opcode_Sys_DeleteFile, GEN_FIRST, GEN_LAST},
 		{0x34, Opcode_Sys_FileExists, GEN_FIRST, GEN_LAST},
@@ -2634,7 +2634,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x64, Opcode_Sys_SetTitle, GEN_1_58, GEN_1_58},
 		{0x64, Opcode_Sys_ShowWindow, GEN_1_64, GEN_LAST},
 		{0x65, Opcode_Sys_Minimize, GEN_FIRST, GEN_1_69_451},
-		{0x65, Opcode_Sys_Minimize_472, GEN_1_69_472, GEN_LAST},
+		{0x65, Opcode_Sys_Minimize_472, GEN_1_69_461, GEN_LAST},
 		{0x66, Opcode_Sys_SetCursorShape, GEN_1_58, GEN_1_58},
 		{0x66, Opcode_Sys_SetTitle, GEN_1_64, GEN_LAST},
 		{0x67, Opcode_Sys_SetCursorShape, GEN_1_64, GEN_LAST},
@@ -2675,7 +2675,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x9A, Opcode_Sys_RingCount, GEN_FIRST, GEN_LAST},
 		{0x9C, Opcode_Sys_RingPush, GEN_FIRST, GEN_LAST},
 		{0x9D, Opcode_Sys_RingGet, GEN_FIRST, GEN_LAST},
-		{0x9E, Opcode_Sys_RingRemove, GEN_1_616, GEN_LAST},
+		{0x9E, Opcode_Sys_RingRemove, GEN_1_610, GEN_LAST},
 		{0xA0, Opcode_Sys_MsgqGet, GEN_FIRST, GEN_LAST},
 		{0xA1, Opcode_Sys_MsgqPost, GEN_FIRST, GEN_LAST},
 		{0xA8, Opcode_Sys_SubobjSetEnabled, GEN_FIRST, GEN_LAST},
@@ -2714,7 +2714,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0xE2, Opcode_Sys_RunProgramWait, GEN_FIRST, GEN_LAST},
 		{0xE3, Opcode_Sys_ShellOpen, GEN_FIRST, GEN_LAST},
 		{0xE8, Opcode_Sys_GetProductName, GEN_FIRST, GEN_LAST},
-		{0xE9, Opcode_Sys_HashFile, GEN_1_69_472, GEN_LAST},
+		{0xE9, Opcode_Sys_HashFile, GEN_1_69_461, GEN_LAST},
 		{0xEC, Opcode_Sys_CheckRegistration, GEN_FIRST, GEN_1_616}, // dropped by 1.616; the numbers return in 1.636 for the plug-ins
 		{0xED, Opcode_Sys_ReadComap, GEN_FIRST, GEN_1_616},
 		{0xEE, Opcode_Sys_MachineKey, GEN_FIRST, GEN_1_616},

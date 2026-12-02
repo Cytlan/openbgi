@@ -198,7 +198,7 @@ uint32_t Text_SetFunction(OpenBGI_t* o, uint32_t func, int32_t param)
 	EngineGen_t gen = o->engine.profile->gen;
 	if(gen < GEN_1_573)
 		count = 0;
-	else if(gen < GEN_1_616)
+	else if(gen < GEN_1_610)
 		count = 1;
 	else if(gen < GEN_1_636)
 		count = 3;

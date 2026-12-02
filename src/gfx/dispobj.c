@@ -575,7 +575,7 @@ void DispObj_SetPos(OpenBGI_t* o, DispObj_t* obj, int x, int y)
  * follows it (setParam 0xC4, the default); 0 otherwise, `out` untouched. */
 int DispObj_GlobalOffset(OpenBGI_t* o, DispObj_t* obj, int32_t out[2])
 {
-	if(o->engine.profile->gen < GEN_1_616 || !obj->followOffset)
+	if(o->engine.profile->gen < GEN_1_610 || !obj->followOffset)
 		return 0;
 	out[0] = o->gfx.dispGlobalOffset[0];
 	out[1] = o->gfx.dispGlobalOffset[1];
@@ -671,7 +671,7 @@ int DispObj_SetParam(OpenBGI_t* o, DispObj_t* obj, int no, int a, int b)
 			obj->hiddenToChildren = a;
 			return 0;
 		case 0xc4:
-			if(o->engine.profile->gen < GEN_1_616)
+			if(o->engine.profile->gen < GEN_1_610)
 				break;
 			obj->followOffset = a;
 			return 0;
@@ -687,7 +687,7 @@ int DispObj_SetParam(OpenBGI_t* o, DispObj_t* obj, int no, int a, int b)
 			obj->noPerspective = a;
 			return 0;
 		case 0x8100: // 1.69/472 on
-			if(o->engine.profile->gen < GEN_1_69_472)
+			if(o->engine.profile->gen < GEN_1_69_461)
 				break;
 			obj->sortBias = a;
 			return 0;
@@ -776,7 +776,7 @@ int DispObj_GetParam(OpenBGI_t* o, DispObj_t* obj, int no, int32_t* out)
 			out[0] = obj->param_1;
 			return 0;
 		case -2: // the sort key
-			if(o->engine.profile->gen < GEN_1_616)
+			if(o->engine.profile->gen < GEN_1_610)
 				break;
 			out[0] = (int32_t)obj->vt->sortKey(o, obj);
 			return 0;

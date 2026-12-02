@@ -65,7 +65,7 @@ every move. The scripts play their hover sound on that event.
 | 0x10000004 Selection changed | group << 16 \| index | direction |
 | 0x10000005 The cursor hit the grid's edge | group << 16 \| index | direction |
 | 0x10000006 (sprite panel) A button was decided | group << 16 \| index | flag |
-| 0x10000007 (sprite panel, 1.69/472 on) Click position of a mouse decision | group << 16 \| index | y << 16 \| x, relative to the button |
+| 0x10000007 (sprite panel, 1.69/461 on) Click position of a mouse decision | group << 16 \| index | y << 16 \| x, relative to the button |
 | 0x10000007 (sprite panel, 1.494 on) A click beside every button | 0xffffffff | y << 16 \| x, relative to the window |
 
 Direction: -1 / 1 previous / next; 0xffff / 1 left / right;

@@ -742,7 +742,7 @@ static int Opcode_Gfx0_ObjMove2(OpenBGI_t* o, Thread_t* t) // 90 24: h, viaX, vi
  * (無効なアディションレベル) */
 static void CheckProgressArg(OpenBGI_t* o, uint32_t v, Thread_t* t)
 {
-	if(o->engine.profile->gen >= GEN_1_69_472)
+	if(o->engine.profile->gen >= GEN_1_69_461)
 	{
 		if((int32_t)v < -1 || (int32_t)v > 0x100)
 			GFX_ERROR(o, t, MSG_BAD_ADDITION_LEVEL, (int)v);
@@ -3169,7 +3169,7 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x05, Opcode_Gfx0_SnapshotPrio, GEN_FIRST, GEN_LAST},
 		{0x06, Opcode_Gfx0_SetProjCentre, GEN_1_529, GEN_LAST},
 		{0x17, Opcode_Gfx0_BmpSetMode, GEN_1_492, GEN_LAST},
-		{0x07, Opcode_Gfx0_SetSyncLoadWindow, GEN_1_69_472, GEN_LAST},
+		{0x07, Opcode_Gfx0_SetSyncLoadWindow, GEN_1_69_461, GEN_LAST},
 		{0x08, Opcode_Gfx0_SetGlobalEffect, GEN_FIRST, GEN_LAST},
 		{0x09, Opcode_Gfx0_SetDrawLimit, GEN_FIRST, GEN_LAST},
 		{0x0A, Opcode_Gfx0_WaitPresentMode, GEN_FIRST, GEN_LAST},
@@ -3211,7 +3211,7 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x36, Opcode_Gfx0_ObjSetOffset2, GEN_1_492, GEN_LAST},
 		{0x37, Opcode_Gfx0_ObjSetOffset, GEN_FIRST, GEN_LAST},
 		{0x38, Opcode_Gfx0_ObjSetParam, GEN_FIRST, GEN_LAST},
-		{0x3A, Opcode_Gfx0_ObjSetPriority, GEN_1_69_472, GEN_LAST},
+		{0x3A, Opcode_Gfx0_ObjSetPriority, GEN_1_69_461, GEN_LAST},
 		{0x3C, Opcode_Gfx0_ObjSetHitMask, GEN_FIRST, GEN_LAST},
 		{0x3D, Opcode_Gfx0_ObjHitTest, GEN_FIRST, GEN_LAST},
 		{0x3F, Opcode_Gfx0_ObjBuildCache, GEN_FIRST, GEN_LAST},
@@ -3292,7 +3292,7 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x98, Opcode_Gfx0_TextSetBitmaps, GEN_FIRST, GEN_LAST},
 		{0x99, Opcode_Gfx0_TextSetCursorInterval, GEN_FIRST, GEN_LAST},
 		{0x9A, Opcode_Gfx0_TextSetCursorPos, GEN_FIRST, GEN_LAST},
-		{0x9A, Opcode_Gfx0_TextSetCursorPos685, GEN_1_685, GEN_LAST},
+		{0x9A, Opcode_Gfx0_TextSetCursorPos685, GEN_1_678, GEN_LAST},
 		{0x9B, Opcode_Gfx0_TextSetStartDelay, GEN_FIRST, GEN_LAST},
 		{0x9C, Opcode_Gfx0_TextSetStyleOn, GEN_FIRST, GEN_LAST},
 		{0x9D, Opcode_Gfx0_TextSetStyleParams, GEN_FIRST, GEN_LAST},
@@ -3338,9 +3338,9 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0xC3, Opcode_Gfx0_HalfSize, GEN_1_599, GEN_LAST},
 		{0xC4, Opcode_Gfx0_BmpLoadPicture, GEN_1_553, GEN_LAST},
 		{0xC5, Opcode_Gfx0_BmpSavePicture, GEN_1_553, GEN_LAST},
-		{0xCA, Opcode_Gfx0_FitBicubic, GEN_1_616, GEN_LAST},
-		{0xCC, Opcode_Gfx0_ToneCurveRegister, GEN_1_616, GEN_LAST},
-		{0xCD, Opcode_Gfx0_ToneCurveApply, GEN_1_616, GEN_LAST},
+		{0xCA, Opcode_Gfx0_FitBicubic, GEN_1_610, GEN_LAST},
+		{0xCC, Opcode_Gfx0_ToneCurveRegister, GEN_1_610, GEN_LAST},
+		{0xCD, Opcode_Gfx0_ToneCurveApply, GEN_1_610, GEN_LAST},
 		{0xE0, Opcode_Gfx0_GroupCreate, GEN_FIRST, GEN_LAST},
 		{0xE1, Opcode_Gfx0_GroupDelete, GEN_FIRST, GEN_LAST},
 		{0xE4, Opcode_Gfx0_GroupShow, GEN_FIRST, GEN_LAST},
@@ -3352,10 +3352,10 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0xF2, Opcode_Gfx0_MoviePlaying, GEN_FIRST, GEN_LAST},
 		{0xF3, Opcode_Gfx0_MovieVolume, GEN_FIRST, GEN_LAST},
 		{0xF4, Opcode_Gfx0_SeqLoadSync, GEN_1_69_451, GEN_1_69_451},
-		{0xF4, Opcode_Gfx0_SeqLoad, GEN_1_69_472, GEN_LAST},
+		{0xF4, Opcode_Gfx0_SeqLoad, GEN_1_69_461, GEN_LAST},
 		{0xF5, Opcode_Gfx0_SeqFree, GEN_1_69_451, GEN_LAST},
 		{0xF6, Opcode_Gfx0_SeqDecode, GEN_1_69_451, GEN_LAST},
-		{0xF7, Opcode_Gfx0_SeqClone, GEN_1_69_472, GEN_LAST},
+		{0xF7, Opcode_Gfx0_SeqClone, GEN_1_69_461, GEN_LAST},
 		{0xF8, Opcode_Gfx0_TargetClear, GEN_FIRST, GEN_LAST},
 		{0xFA, Opcode_Gfx0_TargetAdd, GEN_FIRST, GEN_LAST},
 		{0xFB, Opcode_Gfx0_TargetRemove, GEN_FIRST, GEN_LAST},

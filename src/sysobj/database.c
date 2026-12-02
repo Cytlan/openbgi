@@ -132,7 +132,7 @@ static uint8_t* GdbReadFile(OpenBGI_t* o, uint32_t* size)
  * buffer and take whatever came out.  *n receives the decoded size. */
 static uint8_t* GdbDecode(OpenBGI_t* o, const uint8_t* file, uint32_t size, uint32_t* n)
 {
-	const int exact = o->engine.profile->gen >= GEN_1_616;
+	const int exact = o->engine.profile->gen >= GEN_1_610;
 	uint8_t* db;
 	uint32_t out;
 	*n = 0;
@@ -318,7 +318,7 @@ static const GdbLayout_t* DetectLayout(OpenBGI_t* o, const uint8_t* db, uint32_t
 {
 	if(o->engine.profile->gen < GEN_1_529)
 		return &kLayoutA;
-	if(o->engine.profile->gen >= GEN_1_616 && n >= kLayoutWide.data)
+	if(o->engine.profile->gen >= GEN_1_610 && n >= kLayoutWide.data)
 	{
 		const GdbFlagRec_t* rec = (const GdbFlagRec_t*)(db + kLayoutWide.flags);
 		uint64_t want = kLayoutWide.data;
@@ -396,7 +396,7 @@ static uint32_t Fixed_Apply(OpenBGI_t* o, const uint8_t* db, uint32_t n, const G
  * completely. */
 int GlobalDB_Save(OpenBGI_t* o)
 {
-	const int v3 = o->engine.profile->gen >= GEN_1_616;
+	const int v3 = o->engine.profile->gen >= GEN_1_610;
 	uint8_t* db;
 	uint8_t* enc;
 	uint32_t total, encSize, written;
@@ -447,7 +447,7 @@ uint32_t GlobalDB_Load(OpenBGI_t* o)
 	BGI_Free(file);
 	if(!db)
 		return 0x80000002u;
-	if(o->engine.profile->gen >= GEN_1_616 && n >= 16 && memcmp(db, GDB3_MAGIC, 16) == 0)
+	if(o->engine.profile->gen >= GEN_1_610 && n >= 16 && memcmp(db, GDB3_MAGIC, 16) == 0)
 	{
 		if(Gdb3_Parse(&v, db, n))
 		{
@@ -486,7 +486,7 @@ int SavedWindowPos_Load(OpenBGI_t* o, int* x, int* y)
 	BGI_Free(file);
 	if(!db)
 		return 0;
-	if(o->engine.profile->gen >= GEN_1_616 && n >= 0x1c && memcmp(db, GDB3_MAGIC, 16) == 0)
+	if(o->engine.profile->gen >= GEN_1_610 && n >= 0x1c && memcmp(db, GDB3_MAGIC, 16) == 0)
 	{
 		if(Le32(db + 0x10) == n)
 		{
@@ -495,7 +495,7 @@ int SavedWindowPos_Load(OpenBGI_t* o, int* x, int* y)
 			have = 1;
 		}
 	}
-	else if(n >= (o->engine.profile->gen >= GEN_1_616 ? kLayoutB.data : kLayoutA.data))
+	else if(n >= (o->engine.profile->gen >= GEN_1_610 ? kLayoutB.data : kLayoutA.data))
 	{
 		memcpy(&px, db + 0, 4);
 		memcpy(&py, db + 4, 4);

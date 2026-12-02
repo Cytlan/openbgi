@@ -428,7 +428,7 @@ void CheckBgmChannel(OpenBGI_t* o, uint32_t channel, Thread_t* t); // 0.. 15
 void CheckDivCount(OpenBGI_t* o, int32_t n, Thread_t* t);          // 1.. 256
 void CheckFontNo(OpenBGI_t* o, int32_t no, Thread_t* t);           // a number FontNameByNo knows
 // the bitmap table: 4096 entries, 16384 from 1.69 build 472 on (the manager always has 16384 here)
-#define BMP_NO_LIMIT(o) (o->engine.profile->gen >= GEN_1_69_472 ? 0x4000 : 0x1000)
+#define BMP_NO_LIMIT(o) (o->engine.profile->gen >= GEN_1_69_461 ? 0x4000 : 0x1000)
 void CheckBitmapNo(OpenBGI_t* o, int32_t no, Thread_t* t);          // 0.. BMP_NO_LIMIT - 1
 void CheckPriority(OpenBGI_t* o, uint32_t prio, Thread_t* t);       // 0.. 4095; 0 .. 65535 from 1.529 on
 void ErrBitmapNotRegistered(OpenBGI_t* o, int32_t no, Thread_t* t); // always raises

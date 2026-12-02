@@ -57,7 +57,7 @@ void Display_InitSizeTable(OpenBGI_t* o)
 	static const int w685[DISPLAY_SIZES] = {320, 640, 800, 1024, 1024, 1280, 1280, 1920, 1920, 2560, 2560, 3840, 3840, 1600, 1366, 960}; // 1.685: sixteen
 	static const int h685[DISPLAY_SIZES] = {240, 480, 600, 768, 576, 960, 720, 1440, 1080, 1920, 1440, 2880, 2160, 900, 768, 540};
 	const int *w = w169, *h = h169;
-	if(o->engine.profile->gen >= GEN_1_685)
+	if(o->engine.profile->gen >= GEN_1_678)
 		w = w685, h = h685;
 	else if(o->engine.profile->gen <= GEN_1_66)
 		w = w158, h = h158;
@@ -73,7 +73,7 @@ void Display_InitSizeTable(OpenBGI_t* o)
 int Display_SizeCount(OpenBGI_t* o)
 {
 	EngineGen_t gen = o->engine.profile->gen;
-	return gen >= GEN_1_685 ? 16 : gen >= GEN_1_492 ? 8 : 4;
+	return gen >= GEN_1_678 ? 16 : gen >= GEN_1_492 ? 8 : 4;
 }
 
 // "81 60" (1.492 on): redefine a size entry; 0 ok, 1 bad index, 2 bad size.
@@ -149,7 +149,7 @@ void Display_CentredWindowPos(OpenBGI_t* o, int w, int h, int* x, int* y)
  * always 0 on a 4:3 screen. */
 int CanFullscreen(OpenBGI_t* o, int sizeIdx)
 {
-	if(o->display.aspectClass == 0 || sizeIdx + 1 >= (o->engine.profile->gen >= GEN_1_685 ? 16 : 8)) // (four entries: the rest are zero)
+	if(o->display.aspectClass == 0 || sizeIdx + 1 >= (o->engine.profile->gen >= GEN_1_678 ? 16 : 8)) // (four entries: the rest are zero)
 		return 0;
 	// the next entry must be a larger mode (the 1.492+ tables are not sorted)
 	if(o->display.screenWidths[sizeIdx + 1] <= o->display.screenWidths[sizeIdx] || o->display.screenHeights[sizeIdx + 1] <= o->display.screenHeights[sizeIdx])

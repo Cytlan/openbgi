@@ -74,7 +74,7 @@ static const OpenBGI_TextEntry_t* Host(OpenBGI_t* o)
 // 1.69/472 on: the control is made by a setup and destroyed by "B0 21"
 static int MadeBySetup(OpenBGI_t* o)
 {
-	return o->engine.profile->gen >= GEN_1_69_472;
+	return o->engine.profile->gen >= GEN_1_69_461;
 }
 
 // a control exists: always up to 1.69/451 (it is made with the window), else from a setup until "B0 21"
@@ -91,7 +91,7 @@ static int Made(OpenBGI_t* o)
 static int Flags(OpenBGI_t* o, int h, int size)
 {
 	int gen = o->engine.profile->gen, flags;
-	if(gen < GEN_1_69_472)
+	if(gen < GEN_1_69_461)
 		return OPENBGI_ENTRY_CENTRE;
 	flags = OPENBGI_ENTRY_IME_STATUS;
 	if(o->edit.align == 1)

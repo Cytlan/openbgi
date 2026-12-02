@@ -711,7 +711,7 @@ void Vm_Optable92Init(OpenBGI_t* o)
 		{0x12, Opcode_Gfx2_BmpSetBaseSize, GEN_1_535, GEN_LAST},
 		{0x16, Opcode_Gfx2_BmpBaseSize, GEN_1_529, GEN_LAST},
 		{0x17, Opcode_Gfx2_BmpGetPixel, GEN_1_529, GEN_LAST},
-		{0x97, Opcode_Gfx2_SetRubyFontEx, GEN_1_616, GEN_LAST},
+		{0x97, Opcode_Gfx2_SetRubyFontEx, GEN_1_610, GEN_LAST},
 		{0x98, Opcode_Gfx2_TextSetCharImage, GEN_1_588, GEN_LAST},
 		{0x9D, Opcode_Gfx2_SetLinkFont, GEN_1_529, GEN_LAST},
 		{0x9E, Opcode_Gfx2_TakeLinks, GEN_1_529, GEN_LAST},

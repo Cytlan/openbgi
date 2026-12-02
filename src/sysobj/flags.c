@@ -89,7 +89,7 @@ static FlagGroup_t* FlagMgr_Find(FlagMgr_t* m, const char* name)
  * cleared, a resized group keeps its old bits as far as they fit. */
 uint32_t FlagMgr_Register(OpenBGI_t* o, FlagMgr_t* m, const char* name, uint32_t bits)
 {
-	const int limited = o->engine.profile->gen < GEN_1_616;
+	const int limited = o->engine.profile->gen < GEN_1_610;
 	size_t len = strlen(name);
 	uint32_t bytes = FlagBytes(bits);
 	FlagGroup_t* g;

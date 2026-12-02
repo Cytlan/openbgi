@@ -717,7 +717,7 @@ static void SpritePanel_PushClickEvent(OpenBGI_t* o, ButtonPanel_t* p, int btn, 
 {
 	int m[2], x = 0, y = 0;
 	Rect_t r;
-	if(o->engine.profile->gen < GEN_1_69_472)
+	if(o->engine.profile->gen < GEN_1_69_461)
 		return;
 	GetMouseClientPos(o, m);
 	if(!p->buttons[btn].virt)

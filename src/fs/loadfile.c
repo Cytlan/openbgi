@@ -170,7 +170,7 @@ static uint32_t LoadFileNow(OpenBGI_t* o, void* buf, const char* arc, const char
 	char msg[0x200];
 	uint32_t* hdr = (uint32_t*)buf;
 
-	if(o->engine.profile->gen >= GEN_1_69_472)
+	if(o->engine.profile->gen >= GEN_1_69_461)
 		return LoadFileDecoded(o, buf, arc, name);
 	hdr[0] = hdr[1] = hdr[2] = hdr[3] = 0; // so that the magic tests fail on an empty read
 	n = ReadWholeFile(o, buf, o->files.baseDir, name);
@@ -266,7 +266,7 @@ static uint32_t DecodedLimit(OpenBGI_t* o)
 
 uint32_t LoadFile_BufferSize(OpenBGI_t* o)
 {
-	return o->engine.profile->gen >= GEN_1_69_472 ? DecodedLimit(o) : 0x2000000u; // (the builds before have no limit: 32 MB buffers)
+	return o->engine.profile->gen >= GEN_1_69_461 ? DecodedLimit(o) : 0x2000000u; // (the builds before have no limit: 32 MB buffers)
 }
 
 // n bytes for a file as stored, with a zeroed tail so that the header tests never read past the data
@@ -675,7 +675,7 @@ uint32_t GetFileSize_(OpenBGI_t* o, const char* arc, const char* name)
 	uint8_t* buf;
 	uint32_t n;
 	char path[0x104];
-	if(o->engine.profile->gen >= GEN_1_69_472)
+	if(o->engine.profile->gen >= GEN_1_69_461)
 		return GetFileSizeDecoded(o, arc, name);
 	buf = (uint8_t*)BGI_Alloc(0x2000000);
 	memset(buf, 0, 16); // so that the DSC magic test fails on an empty read

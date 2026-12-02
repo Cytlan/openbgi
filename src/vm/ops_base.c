@@ -475,7 +475,7 @@ static int Opcode_Muldiv(OpenBGI_t* o, Thread_t* t) // 42: a, b, c → a * b / c
 	int64_t p = (int64_t)a * (int64_t)b;
 	if(c == 0)
 	{ // the original's 64-bit division faults, and the engine reports it; 1.685 gives 0x80000000 instead
-		if(o->engine.profile->gen >= GEN_1_685)
+		if(o->engine.profile->gen >= GEN_1_678)
 		{
 			Thread_Push(t, 0x80000000u);
 			return 0;
@@ -551,10 +551,11 @@ static int Opcode_Atan2(OpenBGI_t* o, Thread_t* t) // 43 (1.69/472 on): x, y →
  * on three script pointers to 64-bit values stored as two little-endian
  * dwords each.  `op` is 0 add, 1 subtract, 2 multiply, 3 divide, 4
  * remainder; division and remainder are signed.  A zero divisor is a fault
- * in the original and a script error here; the 64-bit build (1.685) gives
- * the quotient 0x8000000000000000 instead and faults on the remainder only.
- * The remainder by -1 is 0 and the quotient by -1 the plain negation (so
- * INT64_MIN cannot overflow the division). */
+ * in the original and a script error here; from 1.678 on the quotient is
+ * 0x8000000000000000 instead and only the remainder faults.  The remainder
+ * by -1 is 0 and the quotient by -1 the plain negation, so the smallest
+ * number by -1 is itself - except in the 64-bit program (1.685), which
+ * faults there. */
 static void Int64Op(OpenBGI_t* o, Thread_t* t, int op)
 {
 	uint32_t* b = (uint32_t*)PopMem(o, t);
@@ -563,8 +564,10 @@ static void Int64Op(OpenBGI_t* o, Thread_t* t, int op)
 	int64_t va = (int64_t)(((uint64_t)a[1] << 32) | a[0]);
 	int64_t vb = (int64_t)(((uint64_t)b[1] << 32) | b[0]);
 	int64_t r;
-	if(vb == 0 && op >= 3 && !(op == 3 && o->engine.profile->gen >= GEN_1_685))
-		ScriptError(o, MSG_SOMETHING_WRONG, t); // the original faults on a zero divisor; 1.685 gives the quotient 0x8000000000000000 and faults on the remainder only
+	if(vb == 0 && op >= 3 && !(op == 3 && o->engine.profile->gen >= GEN_1_678))
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the original faults on a zero divisor; 1.678 on gives the quotient 0x8000000000000000 and faults on the remainder only
+	if(va == INT64_MIN && vb == -1 && op == 3 && o->engine.profile->gen >= GEN_1_685)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the 64-bit program divides with the processor, which faults when the quotient does not fit
 	switch(op)
 	{
 		case 0: r = (int64_t)((uint64_t)va + (uint64_t)vb); break;
@@ -1364,7 +1367,7 @@ static void SetWatchMode(OpenBGI_t* o, int on)
 {
 	if(on)
 	{
-		o->vm.optablemain[0x09] = o->engine.profile->gen >= GEN_1_685 ? Opcode_StoreDropWatch : Opcode_StoreKeepWatch;
+		o->vm.optablemain[0x09] = o->engine.profile->gen >= GEN_1_678 ? Opcode_StoreDropWatch : Opcode_StoreKeepWatch;
 		o->vm.optablemain[0x0a] = Opcode_StoreWatch;
 		o->vm.optablemain[0x0c] = Opcode_StoreMultiWatch;
 		o->vm.optablemain[0x60] = Opcode_MemcpyWatch;
@@ -1375,7 +1378,7 @@ static void SetWatchMode(OpenBGI_t* o, int on)
 	}
 	else
 	{
-		o->vm.optablemain[0x09] = o->engine.profile->gen >= GEN_1_685 ? Opcode_StoreDrop : Opcode_StoreKeep;
+		o->vm.optablemain[0x09] = o->engine.profile->gen >= GEN_1_678 ? Opcode_StoreDrop : Opcode_StoreKeep;
 		o->vm.optablemain[0x0a] = Opcode_Store;
 		o->vm.optablemain[0x0c] = Opcode_StoreMulti;
 		o->vm.optablemain[0x60] = Opcode_Memcpy;
@@ -1714,7 +1717,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x06, Opcode_PushCodeOff, GEN_FIRST, GEN_LAST},
 		{0x08, Opcode_Load, GEN_FIRST, GEN_LAST},
 		{0x09, Opcode_StoreKeep, GEN_FIRST, GEN_LAST},
-		{0x09, Opcode_StoreDrop, GEN_1_685, GEN_LAST},
+		{0x09, Opcode_StoreDrop, GEN_1_678, GEN_LAST},
 		{0x0a, Opcode_Store, GEN_FIRST, GEN_LAST},
 		{0x0b, Opcode_StoreInline, GEN_FIRST, GEN_LAST},
 		{0x0c, Opcode_StoreMulti, GEN_FIRST, GEN_LAST},
@@ -1747,15 +1750,15 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x3a, Opcode_Lnot, GEN_FIRST, GEN_LAST},
 		{0x40, Opcode_Select, GEN_FIRST, GEN_LAST},
 		{0x42, Opcode_Muldiv, GEN_FIRST, GEN_LAST},
-		{0x43, Opcode_Atan2, GEN_1_69_472, GEN_LAST},
+		{0x43, Opcode_Atan2, GEN_1_69_461, GEN_LAST},
 		{0x47, Opcode_MuldivStore, GEN_1_492, GEN_1_492}, // (1.662 on has another instruction under the number)
 		{0x48, Opcode_Sin, GEN_FIRST, GEN_LAST},
 		{0x49, Opcode_Cos, GEN_FIRST, GEN_LAST},
-		{0x50, Opcode_Add64, GEN_1_69_472, GEN_LAST},
-		{0x51, Opcode_Sub64, GEN_1_69_472, GEN_LAST},
-		{0x52, Opcode_Mul64, GEN_1_69_472, GEN_LAST},
-		{0x53, Opcode_Div64, GEN_1_69_472, GEN_LAST},
-		{0x54, Opcode_Mod64, GEN_1_69_472, GEN_LAST},
+		{0x50, Opcode_Add64, GEN_1_69_461, GEN_LAST},
+		{0x51, Opcode_Sub64, GEN_1_69_461, GEN_LAST},
+		{0x52, Opcode_Mul64, GEN_1_69_461, GEN_LAST},
+		{0x53, Opcode_Div64, GEN_1_69_461, GEN_LAST},
+		{0x54, Opcode_Mod64, GEN_1_69_461, GEN_LAST},
 		{0x60, Opcode_Memcpy, GEN_FIRST, GEN_LAST},
 		{0x61, Opcode_Memclr, GEN_FIRST, GEN_LAST},
 		{0x62, Opcode_Memset, GEN_FIRST, GEN_LAST},
@@ -1779,9 +1782,9 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x79, Opcode_DebugMsg, GEN_FIRST, GEN_LAST},
 		{0x7a, Opcode_DebugNum, GEN_FIRST, GEN_LAST},
 		{0x7b, Opcode_DebugDump, GEN_FIRST, GEN_LAST},
-		{0x77, Opcode_DebugCounter, GEN_1_685, GEN_LAST},
+		{0x77, Opcode_DebugCounter, GEN_1_678, GEN_LAST},
 		{0x7d, Opcode_DebugText, GEN_FIRST, GEN_LAST},
-		{0x7e, Opcode_ClipboardSet, GEN_1_69_472, GEN_LAST},
+		{0x7e, Opcode_ClipboardSet, GEN_1_69_461, GEN_LAST},
 		{0x7f, Opcode_Nop, GEN_FIRST, GEN_1_662}, // a build-dependent debugging hook before 1.667
 		{0x80, Opcode_Sys, GEN_FIRST, GEN_LAST},
 		{0x90, Opcode_Grp0, GEN_FIRST, GEN_LAST},
@@ -1796,12 +1799,12 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0xd0, Opcode_Eval, GEN_1_535, GEN_LAST},
 		{0xe0, Opcode_Ext2, GEN_1_588, GEN_LAST},
 		// the combined instructions of 1.667 and of 1.685 (ops_super.c)
-		{0x03, Opcode_PushN, GEN_1_685, GEN_LAST},
-		{0x0d, Opcode_StoreImm, GEN_1_685, GEN_LAST},
-		{0x0e, Opcode_SetLocal, GEN_1_685, GEN_LAST},
+		{0x03, Opcode_PushN, GEN_1_678, GEN_LAST},
+		{0x0d, Opcode_StoreImm, GEN_1_678, GEN_LAST},
+		{0x0e, Opcode_SetLocal, GEN_1_678, GEN_LAST},
 		{0x0f, Opcode_StoreLocal, GEN_1_667, GEN_LAST},
 		{0x12, Opcode_AddFp, GEN_1_667, GEN_LAST},
-		{0x13, Opcode_JmpRel, GEN_1_685, GEN_LAST},
+		{0x13, Opcode_JmpRel, GEN_1_678, GEN_LAST},
 		{0x15, Opcode_Jcc_667, GEN_1_667, GEN_LAST},
 		{0x18, Opcode_LoadAbs, GEN_1_667, GEN_LAST},
 		{0x19, Opcode_PushLocal, GEN_1_667, GEN_LAST},
@@ -1815,37 +1818,37 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x2d, Opcode_MulImm, GEN_1_667, GEN_LAST},
 		{0x2e, Opcode_MuladdImm, GEN_1_667, GEN_LAST},
 		{0x2f, Opcode_DivImm, GEN_1_667, GEN_LAST},
-		{0x36, Opcode_CmpImm, GEN_1_685, GEN_LAST},
-		{0x37, Opcode_JcmpImm, GEN_1_685, GEN_LAST},
+		{0x36, Opcode_CmpImm, GEN_1_678, GEN_LAST},
+		{0x37, Opcode_JcmpImm, GEN_1_678, GEN_LAST},
 		{0x3b, Opcode_Jcmp, GEN_1_667, GEN_LAST},
 		{0x3c, Opcode_ShiftImm, GEN_1_667, GEN_LAST},
-		{0x3e, Opcode_StoreOp, GEN_1_685, GEN_LAST},
-		{0x3f, Opcode_StoreOpImm, GEN_1_685, GEN_LAST},
-		{0xe2, Opcode_StoreLocals, GEN_1_685, GEN_LAST},
-		{0xe3, Opcode_PushLocals, GEN_1_685, GEN_LAST},
-		{0xe4, Opcode_LoadLocalRel, GEN_1_685, GEN_LAST},
-		{0xe5, Opcode_LoadLocalIndex, GEN_1_685, GEN_LAST},
-		{0xe6, Opcode_StoreLocalAdd, GEN_1_685, GEN_LAST},
-		{0xe7, Opcode_StoreLocalIndex, GEN_1_685, GEN_LAST},
-		{0xe8, Opcode_SelectLocal, GEN_1_685, GEN_LAST},
-		{0xe9, Opcode_StoreAtLocal, GEN_1_685, GEN_LAST},
-		{0xea, Opcode_StoreImmAtLocal, GEN_1_685, GEN_LAST},
-		{0xec, Opcode_Copy, GEN_1_685, GEN_LAST},
-		{0xed, Opcode_CopyLocal, GEN_1_685, GEN_LAST},
-		{0xee, Opcode_CallRel, GEN_1_685, GEN_LAST},
-		{0xef, Opcode_CallAbs, GEN_1_685, GEN_LAST},
-		{0xf0, Opcode_SetAbsAdd, GEN_1_685, GEN_LAST},
-		{0xf1, Opcode_SetLocalAdd, GEN_1_685, GEN_LAST},
-		{0xf2, Opcode_SetAtLocalAdd, GEN_1_685, GEN_LAST},
-		{0xf4, Opcode_SetLocalIndexAbs, GEN_1_685, GEN_LAST},
-		{0xf5, Opcode_SetLocalIndex, GEN_1_685, GEN_LAST},
-		{0xf7, Opcode_PushAtLocalIndex, GEN_1_685, GEN_LAST},
-		{0xf8, Opcode_PushIndexAbs, GEN_1_685, GEN_LAST},
-		{0xf9, Opcode_PushIndex, GEN_1_685, GEN_LAST},
-		{0xfa, Opcode_LoadIndexAbs, GEN_1_685, GEN_LAST},
-		{0xfb, Opcode_LoadIndexLocal, GEN_1_685, GEN_LAST},
-		{0x23, Opcode_Div_685, GEN_1_685, GEN_LAST},
-		{0x24, Opcode_Mod_685, GEN_1_685, GEN_LAST},
+		{0x3e, Opcode_StoreOp, GEN_1_678, GEN_LAST},
+		{0x3f, Opcode_StoreOpImm, GEN_1_678, GEN_LAST},
+		{0xe2, Opcode_StoreLocals, GEN_1_678, GEN_LAST},
+		{0xe3, Opcode_PushLocals, GEN_1_678, GEN_LAST},
+		{0xe4, Opcode_LoadLocalRel, GEN_1_678, GEN_LAST},
+		{0xe5, Opcode_LoadLocalIndex, GEN_1_678, GEN_LAST},
+		{0xe6, Opcode_StoreLocalAdd, GEN_1_678, GEN_LAST},
+		{0xe7, Opcode_StoreLocalIndex, GEN_1_678, GEN_LAST},
+		{0xe8, Opcode_SelectLocal, GEN_1_678, GEN_LAST},
+		{0xe9, Opcode_StoreAtLocal, GEN_1_678, GEN_LAST},
+		{0xea, Opcode_StoreImmAtLocal, GEN_1_678, GEN_LAST},
+		{0xec, Opcode_Copy, GEN_1_678, GEN_LAST},
+		{0xed, Opcode_CopyLocal, GEN_1_678, GEN_LAST},
+		{0xee, Opcode_CallRel, GEN_1_678, GEN_LAST},
+		{0xef, Opcode_CallAbs, GEN_1_678, GEN_LAST},
+		{0xf0, Opcode_SetAbsAdd, GEN_1_678, GEN_LAST},
+		{0xf1, Opcode_SetLocalAdd, GEN_1_678, GEN_LAST},
+		{0xf2, Opcode_SetAtLocalAdd, GEN_1_678, GEN_LAST},
+		{0xf4, Opcode_SetLocalIndexAbs, GEN_1_678, GEN_LAST},
+		{0xf5, Opcode_SetLocalIndex, GEN_1_678, GEN_LAST},
+		{0xf7, Opcode_PushAtLocalIndex, GEN_1_678, GEN_LAST},
+		{0xf8, Opcode_PushIndexAbs, GEN_1_678, GEN_LAST},
+		{0xf9, Opcode_PushIndex, GEN_1_678, GEN_LAST},
+		{0xfa, Opcode_LoadIndexAbs, GEN_1_678, GEN_LAST},
+		{0xfb, Opcode_LoadIndexLocal, GEN_1_678, GEN_LAST},
+		{0x23, Opcode_Div_685, GEN_1_678, GEN_LAST},
+		{0x24, Opcode_Mod_685, GEN_1_678, GEN_LAST},
 		{OBGI_BYTE, Opcode_Obgi, GEN_FIRST, GEN_LAST},
 	};
 	Vm_FillTable(o, o->vm.optablemain, OPFAM_MAIN, ops, BGI_COUNTOF(ops));

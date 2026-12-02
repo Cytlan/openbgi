@@ -307,7 +307,7 @@ static int Mem_Init(OpenBGI_t* o)
 // the system area size of the generation (after the profile is known)
 static void Mem_SetSysAreaSize(OpenBGI_t* o)
 {
-	o->mem.sysAreaSize = o->engine.profile->gen >= GEN_1_616 ? 0x100000 : 0x40000;
+	o->mem.sysAreaSize = o->engine.profile->gen >= GEN_1_610 ? 0x100000 : 0x40000;
 }
 
 /* The worker pool, the compositor, the bitmap manager and the archive

@@ -54,6 +54,7 @@ static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	{"1.66", GEN_1_66, 166, LAYOUT_A, BOOT_A},
 	{"1.69/444", GEN_1_69_444, 169, LAYOUT_B, BOOT_A},
 	{"1.69/451", GEN_1_69_451, 169, LAYOUT_B, BOOT_A},
+	{"1.69/461", GEN_1_69_461, 169, LAYOUT_C, BOOT_B},
 	{"1.69/472", GEN_1_69_472, 169, LAYOUT_C, BOOT_B},
 	{"1.492", GEN_1_492, 169, LAYOUT_C, BOOT_B},
 	{"1.494", GEN_1_494, 169, LAYOUT_C, BOOT_B},
@@ -64,6 +65,7 @@ static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	{"1.573", GEN_1_573, 171, LAYOUT_D, BOOT_B},
 	{"1.588", GEN_1_588, 172, LAYOUT_D, BOOT_B},
 	{"1.599", GEN_1_599, 172, LAYOUT_D, BOOT_B},
+	{"1.610", GEN_1_610, 172, LAYOUT_D, BOOT_B},
 	{"1.616", GEN_1_616, 172, LAYOUT_D, BOOT_B},
 	{"1.636", GEN_1_636, 172, LAYOUT_D, BOOT_C},
 	{"1.640", GEN_1_640, 172, LAYOUT_D, BOOT_C},
@@ -75,6 +77,7 @@ static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	{"1.662", GEN_1_662, 172, LAYOUT_D, BOOT_C},
 	{"1.667", GEN_1_667, 172, LAYOUT_D, BOOT_C},
 	{"1.669", GEN_1_669, 172, LAYOUT_D, BOOT_C},
+	{"1.678", GEN_1_678, 172, LAYOUT_E, BOOT_C},
 	{"1.685", GEN_1_685, 172, LAYOUT_E, BOOT_C},
 };
 
@@ -204,6 +207,7 @@ static const struct
 	{"FortuneArterial", "1.69/444", "df6f236a194f009f", NULL},
 	{"Tayutama", "1.69/444", "f9ef0e96e6048b82", "Tayutama (trial)"},
 	{"Tayutama", "1.69/451", "6f4bf879ae5c1b53", NULL}, // the retail disc
+	{"DCENG", "1.69/461", NULL, NULL},
 	{"TayutamaHD", "1.69/472", "737b40584e06a11d", NULL},
 	// Kira Kira Curtain Call (OVERDRIVE), the English edition
 	{"KiraKiraCurtainCallENG", "1.492", "fe03c4188dabd1dc", NULL},
@@ -215,6 +219,7 @@ static const struct
 	{"MagicalCharming!", "1.573", "f39e60570d084c31", NULL},
 	{"SekaiToSekaiNoMannakaDe", "1.588", "ae7792666d4eacbc", NULL},
 	{"UnmeisenjouNoPhi", "1.599", "25c30f5be421f8fd", NULL},
+	{"PureConnect", "1.610", NULL, NULL},
 	{"KodomoNoAsobi", "1.616", "6139b78eeb682f01", NULL},
 	{"SenNoHatouTsukisomeNoKouki", "1.636", "65984daa7839388a", NULL},
 	{"Tayutama2AS", "1.640", "3dbb76da6baa9730", NULL},
@@ -231,6 +236,7 @@ static const struct
 	{"Yumahorome", "1.662", "d3aba0d577667236", NULL},
 	{"ArcanaAlchemia", "1.667", "8e07d42f4e3df576", NULL},
 	{"HarukaAonoHanayomeni", "1.669", "6a3fd794bb81d38f", NULL},
+	{"AmairoChocolate3", "1.678", NULL, NULL},
 	{"Subarashikihibi15th", "1.685", "171cbae0b6fa1978", NULL},
 };
 

@@ -16,7 +16,7 @@
 #include "bgi/core.h"
 
 // 1.616 on keep the names in the string table; "80 D8" (clear the string tables) leaves it alone
-#define GNAME_IN_STRTAB(o) (o->engine.profile->gen >= GEN_1_616)
+#define GNAME_IN_STRTAB(o) (o->engine.profile->gen >= GEN_1_610)
 
 int GName_Slots(OpenBGI_t* o)
 {

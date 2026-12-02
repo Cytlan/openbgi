@@ -181,7 +181,7 @@ static uint32_t PopMarked(Thread_t* t, uint8_t* mark)
  * (where the base instructions "23" and "24" give it too) */
 static uint32_t DivByZero(OpenBGI_t* o)
 {
-	return o->engine.profile->gen >= GEN_1_685 ? 0x80000000u : 0xffffffffu;
+	return o->engine.profile->gen >= GEN_1_678 ? 0x80000000u : 0xffffffffu;
 }
 
 // a / b; INT_MIN / -1 faults in the original, here it is INT_MIN
