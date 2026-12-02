@@ -661,7 +661,7 @@ void Vm_OptableB0Init(OpenBGI_t* o)
 		{0xC0, Opcode_Ext0_FontRegister, GEN_1_69_451, GEN_LAST},
 		{0xC1, Opcode_Ext0_FontRegisterEx, GEN_1_521, GEN_LAST},
 		{0xC2, Opcode_Ext0_FontAddFile, GEN_1_69_461, GEN_LAST},
-		{0xC3, Opcode_Ext0_FontAddFileArc, GEN_1_492, GEN_LAST},
+		{0xC3, Opcode_Ext0_FontAddFileArc, GEN_1_69_476, GEN_LAST},
 		{0xC4, Opcode_Ext0_FontEnum, GEN_1_521, GEN_LAST},
 		{0xC5, Opcode_Ext0_FontEnumCharset, GEN_1_653, GEN_LAST},
 		{0xC6, Opcode_Ext0_FontExistsEx, GEN_1_535, GEN_LAST},

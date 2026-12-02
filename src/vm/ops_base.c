@@ -1795,7 +1795,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x40, Opcode_Select, GEN_FIRST, GEN_LAST},
 		{0x42, Opcode_Muldiv, GEN_FIRST, GEN_LAST},
 		{0x43, Opcode_Atan2, GEN_1_69_461, GEN_LAST},
-		{0x47, Opcode_MuldivStore, GEN_1_492, GEN_1_529}, // in some builds of 1.69/480 .. 1.530 (1.662 on has another instruction under the number)
+		{0x47, Opcode_MuldivStore, GEN_1_69_476, GEN_1_529}, // in some builds of 1.69/480 .. 1.530 (1.662 on has another instruction under the number)
 		{0x48, Opcode_Sin, GEN_FIRST, GEN_LAST},
 		{0x49, Opcode_Cos, GEN_FIRST, GEN_LAST},
 		{0x50, Opcode_Add64, GEN_1_69_461, GEN_LAST},
@@ -1826,7 +1826,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x79, Opcode_DebugMsg, GEN_FIRST, GEN_LAST},
 		{0x7a, Opcode_DebugNum, GEN_FIRST, GEN_LAST},
 		{0x7b, Opcode_DebugDump, GEN_FIRST, GEN_LAST},
-		{0x77, Opcode_DebugCounter, GEN_1_492, GEN_LAST},
+		{0x77, Opcode_DebugCounter, GEN_1_69_476, GEN_LAST},
 		{0x7d, Opcode_DebugText, GEN_FIRST, GEN_LAST},
 		{0x7e, Opcode_ClipboardSet, GEN_1_69_461, GEN_LAST},
 		{0x7f, Opcode_Nop, GEN_FIRST, GEN_1_662}, // a build-dependent debugging hook before 1.667

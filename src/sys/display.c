@@ -63,7 +63,7 @@ void Display_InitSizeTable(OpenBGI_t* o)
 		w = w158, h = h158;
 	else if(o->engine.profile->gen >= GEN_1_659)
 		w = w659, h = h659;
-	else if(o->engine.profile->gen >= GEN_1_492)
+	else if(o->engine.profile->gen >= GEN_1_69_476)
 		w = w494, h = h494;
 	memcpy(o->display.screenWidths, w, sizeof o->display.screenWidths);
 	memcpy(o->display.screenHeights, h, sizeof o->display.screenHeights);
@@ -73,7 +73,7 @@ void Display_InitSizeTable(OpenBGI_t* o)
 int Display_SizeCount(OpenBGI_t* o)
 {
 	EngineGen_t gen = o->engine.profile->gen;
-	return gen >= GEN_1_678 ? 16 : gen >= GEN_1_492 ? 8 : 4;
+	return gen >= GEN_1_678 ? 16 : gen >= GEN_1_69_476 ? 8 : 4;
 }
 
 // "81 60" (1.492 on): redefine a size entry; 0 ok, 1 bad index, 2 bad size.

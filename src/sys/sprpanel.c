@@ -234,7 +234,7 @@ static int SpritePriority(OpenBGI_t* o, const SpriteButton_t* b, int dflt)
 {
 	if(o->engine.profile->gen >= GEN_1_588 && (b->flags & 0x10))
 		return b->shown;
-	if(o->engine.profile->gen >= GEN_1_492 && (b->flags & 0x2))
+	if(o->engine.profile->gen >= GEN_1_69_476 && (b->flags & 0x2))
 		return b->y;
 	return dflt;
 }
@@ -623,7 +623,7 @@ static int SpritePanel_SetFocus(OpenBGI_t* o, ButtonPanel_t* p, int btn, int for
 			if((flags & 0x1) || ((flags & 0x8) && f->index != SGROUPS(sp)[f->group].selected))
 				SpriteRewind(st);
 		}
-		if(o->engine.profile->gen >= GEN_1_492 && (SGROUPS(sp)[f->group].flags & 0x1))
+		if(o->engine.profile->gen >= GEN_1_69_476 && (SGROUPS(sp)[f->group].flags & 0x1))
 			Window_SubSetPriority(o, p->win, st->sub, st->prio);
 		PANEL_VT(p)->getBitmap(o, p, &no, f->group, f->index, 0, 1);
 		SpritePanel_ShowSub(o, sp, sp->states[f->group][f->index].sub, no);
@@ -631,7 +631,7 @@ static int SpritePanel_SetFocus(OpenBGI_t* o, ButtonPanel_t* p, int btn, int for
 	if(btn != -1)
 	{
 		const PanelInfo_t* f = &p->buttons[btn];
-		if(o->engine.profile->gen >= GEN_1_492 && (SGROUPS(sp)[f->group].flags & 0x1)) // the focused button over its neighbours
+		if(o->engine.profile->gen >= GEN_1_69_476 && (SGROUPS(sp)[f->group].flags & 0x1)) // the focused button over its neighbours
 			Window_SubSetPriority(o, p->win, sp->states[f->group][f->index].sub, sp->states[f->group][f->index].prio + 0x100);
 		PANEL_VT(p)->getBitmap(o, p, &no, f->group, f->index, 1, 1);
 		SpritePanel_ShowSub(o, sp, sp->states[f->group][f->index].sub, no);
@@ -777,7 +777,7 @@ static void SpritePanel_ClickOutside(OpenBGI_t* o, ButtonPanel_t* p)
 {
 	int m[2];
 	Rect_t r;
-	if(o->engine.profile->gen < GEN_1_492)
+	if(o->engine.profile->gen < GEN_1_69_476)
 		return;
 	GetMouseClientPos(o, m);
 	p->win->obj.vt->screenRect(o, &p->win->obj, &r);

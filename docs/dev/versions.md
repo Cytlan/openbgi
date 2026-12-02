@@ -55,8 +55,12 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
   it, and opcodes the build after it drops.
 - A profile has the opcodes of its build and of every build that runs
   on it. A build that only adds opcodes to the one before it runs on
-  that build's profile: 1.69/453 and 457 on `1.69/451`, 1.501 on
-  `1.494`, 1.530 on `1.529`, 1.541 on `1.535`.
+  that build's profile: 1.69/453 and 457 on `1.69/451`, 1.530 on
+  `1.529`, 1.541 on `1.535`.
+- `1.69/476` (builds 476.5, 480 and 482), `1.501` (build 1.501.2.1),
+  `1.644` (build 1.644.1) and `1.656` (build 1.656.3) each change one
+  or two instructions of the profile they would otherwise run on. The
+  table "Changes between versions" names them.
 - `1.521` is build 1.521.2 (the trial of Dengeki Stryker). It is 1.529
   in everything not seen to differ: it lacks eleven of its opcodes, and
   its `91 70` takes five values where 1.529 takes six.
@@ -158,9 +162,10 @@ hash to the table when it is wrong.
 | 1.69/451 | The `81` family begins (`81 10`, `81 1F`); `80 39`, `80 6E`, `90 F4..F6`, `91 F0..F2`, `B0 03`, `B0 C0` |
 | 1.69/461 | 26-bit pointer layout; the edit boxes (`B0 21`, `23`, `28`, `29`), `B0 02`, `80 2B`, `80 E9`, `81 11`, `81 3B`, `81 65`, `90 3A`, `91 1A`, `91 38`, `C0 18`. `B0 03` still gives nothing back |
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; `B0 03` tells whether the picture lies on the screen; `80 05`, `81 3A`, `90 07`, `90 F7`, `91 37`, `91 F4..F6`, `92 37`, `B0 1C`, `B0 C2` |
+| 1.69/476 | Builds 476.5, 480 and 482: `47`, `77`, `80 27`, `80 53`, `90 36`, `91 16`, `91 36`, `91 F3`, `92 14`, `92 15`, `92 1A`, `C0 1F`; `92 37` dropped. Everything else as 1.492, but the global flags (`80 89..8B`) still raise script errors where the builds from 1.69/484 on give codes |
 | 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)). Both come and go with the release, not with the version: `47` is in 1.69/482, both are in 1.492.1, in one of the two builds of 1.501 and in 1.530.4 (English releases), and in no other build up to 1.535. `77` is there from the first build of this profile on (1.69 build 476) |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
-| 1.501 (profile 1.494) | `66`, `80 06`, `80 07`, `80 EA`, `81 0A`, `91 1D`, `91 55`, `A0 23` |
+| 1.501 | `66`, `80 06`, `80 07`, `80 EA`, `81 0A`, `91 1D`, `91 55`, `A0 23`. `91 1D` has the modes 0 to 2 only (0 to 4 from 1.521 on) |
 | 1.521 | `81` gets 11 opcodes (`0B..0F`, `14`, `1E`, `30`, `63`, `64`, `F2`); 23 more in `90`, `91`, `92` and `B0`; `80 3A` gives its result; what the row of 1.529 names, as far as not seen to differ |
 | 1.529 | `81 31`, `81 E9` and 9 more opcodes; `91 70` takes six values (five in 1.521); priorities 0 .. 0xFFFF; second database layout; the gap of proportionally placed text is the same for every glyph (`91 99`, from 1.521) |
 | 1.535 | The `D0` family (13 of its opcodes are in 1.530.4 already); `91 7B` takes five arguments (four before, six from 1.547); dynamic blocks from pools; clock can stop while inactive (`81 68`) |
@@ -173,10 +178,12 @@ hash to the table when it is wrong.
 | 1.622 | 27 more opcodes (`81 D0..D5`, `90 CE`, `92 9B`, `C0 1A`, `C0 1B`, 17 of `D0`). Of these only `C0 1A` and `C0 1B` have a handler here before 1.636. `90 15` writes the number of bytes it copied through its second operand, which was dropped before |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing |
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only. `90 11` refuses a bitmap of no width or height |
-| 1.647 | `55`, `80 9F`, `81 48`, `91 00`, `91 09`, `92 99`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |
+| 1.644 | `55`, `91 00`, `91 09`, `92 99`. `91 99` takes 0 (refused before). `91 F2` gives 4 for a bitmap with no texture (1 before) |
+| 1.647 | `80 9F`, `81 48`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |
 | 1.647.2 | `81 00`; `E0 90`, `92`, `94`, `96`; `67` with nothing to look for is a script error; `6D` lower-cases the full-width letters too (this build only) |
 | 1.653 | `E0` family table; every string is judged by its bytes; `.bss` files; `6F` counts a width and a precision in characters, and its `%c` takes a UTF-16 unit; `6C` finds no kinsoku character in a Shift-JIS string; `6B` with its target as the second part is a script error, and so is a search through the folders (`80 24`, `80 25`) for a pattern without a folder part (all from build 1.652); `91 F4..F6` dropped |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
+| 1.656 | `92 94`, `92 95`, `B0 C8`. `81 20` gives the length of the converted text (1 before) |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target; the `%c` of `6F` gives the low byte of its value again, a 0 included (from build 1.665) |
 | 1.678 | Eleven more combined base instructions (`03 0D 0E 13 36 37`, `E3..E7`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000 (`53`: 0x8000000000000000; in the builds before, `53` and `54` by zero are script errors, and `54` still is); a space in proportional text is as wide as the font makes it; 31 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
 | 1.685 | A 64-bit program. Twenty more combined base instructions (`3E 3F`, `E2`, `E8..FB` without `EB F3 F6`); `91 BC`, `91 BD`, `92 0F`, `D0 C0..C8` without `C3`; `53` of the smallest number by -1 is a script error (the number itself in every build before) |

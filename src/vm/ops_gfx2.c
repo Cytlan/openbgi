@@ -710,8 +710,8 @@ static int Opcode_Gfx2_VideoTexturePosition(OpenBGI_t* o, Thread_t* t)
 void Vm_Optable92Init(OpenBGI_t* o)
 {
 	static const OpEntry_t ops[] = {
-		{0x14, Opcode_Gfx2_PreloadImage, GEN_1_492, GEN_LAST},
-		{0x15, Opcode_Gfx2_PreloadClear, GEN_1_492, GEN_LAST},
+		{0x14, Opcode_Gfx2_PreloadImage, GEN_1_69_476, GEN_LAST},
+		{0x15, Opcode_Gfx2_PreloadClear, GEN_1_69_476, GEN_LAST},
 		{0x12, Opcode_Gfx2_BmpSetBaseSize, GEN_1_535, GEN_LAST},
 		{0x16, Opcode_Gfx2_BmpBaseSize, GEN_1_521, GEN_LAST},
 		{0x17, Opcode_Gfx2_BmpGetPixel, GEN_1_521, GEN_LAST},
@@ -727,7 +727,7 @@ void Vm_Optable92Init(OpenBGI_t* o)
 		{0xF2, Opcode_Gfx2_VideoTextureAttach, GEN_1_494, GEN_LAST},
 		{0xF4, Opcode_Gfx2_VideoTextureControl, GEN_1_547, GEN_LAST},
 		{0xF5, Opcode_Gfx2_VideoTexturePosition, GEN_1_573, GEN_LAST},
-		{0x1A, Opcode_Gfx2_AlphaToScreenGray, GEN_1_492, GEN_LAST},
+		{0x1A, Opcode_Gfx2_AlphaToScreenGray, GEN_1_69_476, GEN_LAST},
 		{0x37, Opcode_Gfx2_ObjSetFixedOffset2, GEN_1_69_472, GEN_1_69_472}, // the other builds have it at "91 36" from 1.492
 		{0x00, Opcode_Gfx2_DefineRipple, GEN_FIRST, GEN_LAST},
 		{0x01, Opcode_Gfx2_DefineRippleEx, GEN_FIRST, GEN_LAST},

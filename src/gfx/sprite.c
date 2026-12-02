@@ -737,7 +737,7 @@ static int Sprite_SetParam(OpenBGI_t* o, DispObj_t* obj, int no, int a, int c)
 				Sprite_SetAngle(o, s, a);
 			return 0;
 		case 0x42: // 1.492 on; one value until 1.573
-			if(o->engine.profile->gen < GEN_1_492)
+			if(o->engine.profile->gen < GEN_1_69_476)
 				break;
 			Sprite_SetZoom(o, s, a, o->engine.profile->gen >= GEN_1_588 ? c : 0);
 			return 0;

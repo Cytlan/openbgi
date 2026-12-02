@@ -298,8 +298,9 @@ static int Opcode_Sys81_SetWindowSize(OpenBGI_t* o, Thread_t* t) // 81 64: w, h 
  * anything else to the current script text encoding ("81 00").  The
  * source's encoding is judged from its bytes (TextSniff, strutil.h):
  * plain ASCII and text already in the target encoding are copied as they
- * are, a conversion is bounded to 0x10000 bytes of dst.  Always pushes 1. */
-static int Opcode_Sys81_ConvertText(OpenBGI_t* o, Thread_t* t) // 81 20 (1.653 on): dst, src, mode → 1
+ * are, a conversion is bounded to 0x10000 bytes of dst.  Pushes 1 up to
+ * 1.655, and the length of the text in dst from 1.656 on. */
+static int Opcode_Sys81_ConvertText(OpenBGI_t* o, Thread_t* t) // 81 20 (1.653 on): dst, src, mode → 1, or the length
 {
 	uint32_t mode = Thread_Pop(t);
 	const char* src = (const char*)PopPtr(o, t);
@@ -316,7 +317,7 @@ static int Opcode_Sys81_ConvertText(OpenBGI_t* o, Thread_t* t) // 81 20 (1.653 o
 		Sjis_ToUtf8(src, dst, 0x10000, o->enc.textUtf8);
 	else
 		Sjis_FromUtf8(src, dst, 0x10000);
-	Thread_Push(t, 1);
+	Thread_Push(t, o->engine.profile->gen >= GEN_1_656 ? (uint32_t)strlen(dst) : 1u);
 	return 0;
 }
 
@@ -799,8 +800,8 @@ void Vm_Optable81Init(OpenBGI_t* o)
 		{0x31, Opcode_Sys81_HttpGet, GEN_1_521, GEN_LAST},
 		{0x3B, Opcode_Sys81_ArcEntryDialog, GEN_1_69_451, GEN_LAST},
 		{0x38, Opcode_Sys81_FileDialogMulti, GEN_1_553, GEN_LAST},
-		{0x3F, Opcode_Sys81_ProgramPath, GEN_1_492, GEN_LAST},
-		{0x60, Opcode_Sys81_SetSizeEntry, GEN_1_492, GEN_LAST},
+		{0x3F, Opcode_Sys81_ProgramPath, GEN_1_69_476, GEN_LAST},
+		{0x60, Opcode_Sys81_SetSizeEntry, GEN_1_69_476, GEN_LAST},
 		{0x63, Opcode_Sys81_SetFullscreenFit, GEN_1_521, GEN_LAST},
 		{0x64, Opcode_Sys81_SetWindowSize, GEN_1_521, GEN_LAST},
 		{0x6C, Opcode_Sys81_SetRenderSize, GEN_1_669, GEN_LAST},

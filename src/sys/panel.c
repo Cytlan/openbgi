@@ -1485,7 +1485,7 @@ void ButtonPanel_Targets(OpenBGI_t* o, ButtonPanel_t* p, TargetSink_t* s)
 		d.part = k;
 		TargetSink_Add(s, &d);
 	}
-	if(p->isSprite && o->engine.profile->gen >= GEN_1_492 && (p->modal || p->mouse) && p->win->obj.vt->isVisible(o, &p->win->obj))
+	if(p->isSprite && o->engine.profile->gen >= GEN_1_69_476 && (p->modal || p->mouse) && p->win->obj.vt->isVisible(o, &p->win->obj))
 	{
 		TargetDesc_t d;
 		TargetDesc_Init(&d, OPENBGI_TARGET_PANEL, WIN_KEY(o, p));

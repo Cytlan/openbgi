@@ -55,7 +55,7 @@ int Text_LayoutCoreH(OpenBGI_t* o, RichState_t* rich, int32_t* outLines, const c
 	if(!BmpMgr_FontInfo(o->text.textBmpMgr, &fi, font))
 		return 0;
 	memset(&m, 0, sizeof m);
-	m.on = o->engine.profile->gen >= GEN_1_492;
+	m.on = o->engine.profile->gen >= GEN_1_69_476;
 	m.base = &fi;
 	m.cur = fi;
 	m.cur.font = NULL;

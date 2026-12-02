@@ -403,6 +403,8 @@ static int Opcode_Gfx1_ColourMode(OpenBGI_t* o, Thread_t* t)
 	int mode = (int)Thread_Pop(t);
 	int src = (int)Thread_Pop(t), dst = (int)Thread_Pop(t);
 	CheckAlpha(o, (uint32_t)level, t);
+	if(o->engine.profile->gen < GEN_1_521 && (unsigned)mode > 2) // 1.501 has the modes 0 to 2 only
+		GFX_ERROR(o, t, MSG_BAD_PROCESS_TYPE, mode);
 	switch(BmpOp_ColourMode(o, dst, src, mode, colour, level))
 	{
 		case 1: GFX_ERROR(o, t, MSG_OUT_BMP_INVALID, dst); break;
@@ -522,7 +524,7 @@ static int Opcode_Gfx1_ObjGetParam(OpenBGI_t* o, Thread_t* t)
 	{
 		case 5: GFX_ERROR(o, t, MSG_BAD_PARAM_NO, (unsigned)no); break;
 		case 0xfe:
-			if(o->engine.profile->gen >= GEN_1_492)
+			if(o->engine.profile->gen >= GEN_1_69_476)
 				GFX_ERROR(o, t, MSG_BAD_GETPARAM_ARG, (unsigned)no, (int)out[0], (unsigned)out[0]);
 			break;
 		case 0xff: ScriptError(o, MSG_BAD_OBJ_HANDLE, t); break;
@@ -633,6 +635,14 @@ static int Opcode_Gfx1_VideoTextureState(OpenBGI_t* o, Thread_t* t) // 91 F1: bm
 static int Opcode_Gfx1_VideoTextureSlotOp(OpenBGI_t* o, Thread_t* t) // 91 F2 / F5 / F6: bmp → code
 {
 	Thread_Push(t, VideoTextureSlotCode(o, (int)Thread_Pop(t)));
+	return 0;
+}
+
+// from 1.644 on the release of a slot that has a bitmap and no texture says so (4), as the originals answer
+static int Opcode_Gfx1_VideoTextureRelease(OpenBGI_t* o, Thread_t* t) // 91 F2: bmp → code
+{
+	uint32_t code = VideoTextureSlotCode(o, (int)Thread_Pop(t));
+	Thread_Push(t, o->engine.profile->gen >= GEN_1_644 ? 4u : code);
 	return 0;
 }
 
@@ -1387,10 +1397,10 @@ void Vm_Optable91Init(OpenBGI_t* o)
 		{0x13, Opcode_Gfx1_VecPolar, GEN_FIRST, GEN_LAST},
 		{0x14, Opcode_Gfx1_VecBendAngle, GEN_FIRST, GEN_LAST},
 		{0x15, Opcode_Gfx1_VecBend, GEN_FIRST, GEN_LAST},
-		{0x16, Opcode_Gfx1_VecSine, GEN_1_492, GEN_LAST},
+		{0x16, Opcode_Gfx1_VecSine, GEN_1_69_476, GEN_LAST},
 		{0x18, Opcode_Gfx1_Xform, GEN_FIRST, GEN_LAST},
 		{0x19, Opcode_Gfx1_XformCopy, GEN_FIRST, GEN_LAST},
-		{0x1B, Opcode_Gfx1_GatherAdd, GEN_1_492, GEN_LAST},
+		{0x1B, Opcode_Gfx1_GatherAdd, GEN_1_69_476, GEN_LAST},
 		{0x1C, Opcode_Gfx1_Resample, GEN_FIRST, GEN_LAST},
 		{0x1D, Opcode_Gfx1_ColourMode, GEN_1_494, GEN_LAST},
 		{0x1E, Opcode_Gfx1_ApplyGray, GEN_FIRST, GEN_LAST},
@@ -1398,25 +1408,25 @@ void Vm_Optable91Init(OpenBGI_t* o)
 		{0x1A, Opcode_Gfx1_BmpColourWithAlpha, GEN_1_69_461, GEN_LAST},
 		{0x31, Opcode_Gfx1_ObjSetHidden, GEN_1_573, GEN_LAST},
 		{0x33, Opcode_Gfx1_ObjSetFixedPos, GEN_FIRST, GEN_LAST},
-		{0x36, Opcode_Gfx1_ObjSetFixedOffset2, GEN_1_492, GEN_LAST},
+		{0x36, Opcode_Gfx1_ObjSetFixedOffset2, GEN_1_69_476, GEN_LAST},
 		{0x37, Opcode_Gfx1_ObjSetFixedOffset, GEN_1_69_461, GEN_LAST},
 		{0x38, Opcode_Gfx1_ObjGetParam, GEN_1_69_461, GEN_LAST},
-		{0x3E, Opcode_Gfx1_ObjAttach, GEN_1_492, GEN_LAST},
-		{0x3F, Opcode_Gfx1_ObjDetach, GEN_1_492, GEN_LAST},
-		{0x97, Opcode_Gfx1_SetRubyFont, GEN_1_492, GEN_LAST},
+		{0x3E, Opcode_Gfx1_ObjAttach, GEN_1_69_476, GEN_LAST},
+		{0x3F, Opcode_Gfx1_ObjDetach, GEN_1_69_476, GEN_LAST},
+		{0x97, Opcode_Gfx1_SetRubyFont, GEN_1_69_476, GEN_LAST},
 		{0x99, Opcode_Gfx1_SetTextScaleDivisor, GEN_1_521, GEN_LAST},
-		{0x9B, Opcode_Gfx1_MeasureText, GEN_1_492, GEN_LAST},
+		{0x9B, Opcode_Gfx1_MeasureText, GEN_1_69_476, GEN_LAST},
 		{0x9A, Opcode_Gfx1_SetTextFunction, GEN_1_521, GEN_LAST},
 		{0x9E, Opcode_Gfx1_TextCountLinks, GEN_1_521, GEN_LAST},
 		{0x9F, Opcode_Gfx1_TextStripTags, GEN_1_521, GEN_LAST},
 		{0xF0, Opcode_Gfx1_VideoTextureOpen, GEN_1_69_451, GEN_LAST},
 		{0xF1, Opcode_Gfx1_VideoTextureState, GEN_1_69_451, GEN_LAST},
-		{0xF2, Opcode_Gfx1_VideoTextureSlotOp, GEN_1_69_451, GEN_LAST},
+		{0xF2, Opcode_Gfx1_VideoTextureRelease, GEN_1_69_451, GEN_LAST},
 		{0xF3, Opcode_Gfx1_VideoTextureControl1, GEN_1_69_461, GEN_LAST},
 		{0xF4, Opcode_Gfx1_VideoTextureControl4, GEN_1_69_461, GEN_LAST},
 		{0xF5, Opcode_Gfx1_VideoTextureSlotOp, GEN_1_69_461, GEN_LAST},
 		{0xF6, Opcode_Gfx1_VideoTextureSlotOp, GEN_1_69_461, GEN_LAST},
-		{0xF7, Opcode_Gfx1_VideoTextureFrame, GEN_1_492, GEN_LAST},
+		{0xF7, Opcode_Gfx1_VideoTextureFrame, GEN_1_69_476, GEN_LAST},
 		{0x40, Opcode_Gfx1_BgSetLayers, GEN_FIRST, GEN_LAST},
 		{0x41, Opcode_Gfx1_BglSelect, GEN_FIRST, GEN_LAST},
 		{0x42, Opcode_Gfx1_BglShow, GEN_FIRST, GEN_LAST},

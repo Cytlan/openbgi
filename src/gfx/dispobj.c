@@ -680,9 +680,9 @@ int DispObj_SetParam(OpenBGI_t* o, DispObj_t* obj, int no, int a, int b)
 				break;
 			obj->paramC5 = a;
 			return 0;
-		case 0x8000: DispObj_SetSnap(obj, a, o->engine.profile->gen >= GEN_1_492 ? b : 0); return 0;
+		case 0x8000: DispObj_SetSnap(obj, a, o->engine.profile->gen >= GEN_1_69_476 ? b : 0); return 0;
 		case 0x8001:
-			if(o->engine.profile->gen < GEN_1_492)
+			if(o->engine.profile->gen < GEN_1_69_476)
 				break;
 			obj->noPerspective = a;
 			return 0;
@@ -707,12 +707,12 @@ int DispObj_SetParam(OpenBGI_t* o, DispObj_t* obj, int no, int a, int b)
 			return 0;
 		}
 		case 0x7fff0000: // 1.492 on
-			if(o->engine.profile->gen < GEN_1_492)
+			if(o->engine.profile->gen < GEN_1_69_476)
 				break;
 			obj->redrawEveryFrame = a;
 			return 0;
 		case 0x7fffffff:
-			if(o->engine.profile->gen < GEN_1_492)
+			if(o->engine.profile->gen < GEN_1_69_476)
 				break;
 			if((uint32_t)a >= 16)
 				return (int)0xffff0002;
@@ -766,7 +766,7 @@ int DispObj_GetParam(OpenBGI_t* o, DispObj_t* obj, int no, int32_t* out)
 		case 1: out[0] = obj->effect; return 0;
 		case 2: out[0] = obj->vt->getLevel(o, obj); return 0;
 		case 3: // 1.492 on: the priority
-			if(o->engine.profile->gen < GEN_1_492)
+			if(o->engine.profile->gen < GEN_1_69_476)
 				break;
 			out[0] = obj->priority;
 			return 0;
@@ -787,7 +787,7 @@ int DispObj_GetParam(OpenBGI_t* o, DispObj_t* obj, int no, int32_t* out)
 			out[2] = v[2];
 			return 0;
 		case 0x7fffffff: // 1.492 on: out[0] names the slot and receives the value
-			if(o->engine.profile->gen < GEN_1_492)
+			if(o->engine.profile->gen < GEN_1_69_476)
 				break;
 			if((uint32_t)out[0] >= 16)
 				return (int)0xffff0002;

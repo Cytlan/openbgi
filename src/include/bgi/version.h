@@ -47,8 +47,10 @@ typedef enum EngineGen
 	GEN_1_69_451, // Tayutama (the retail game)
 	GEN_1_69_461, // DCENG (build 461.10): build 472 without 18 of its opcodes, and with "B0 03" as in build 451
 	GEN_1_69_472, // TayutamaHD
+	GEN_1_69_476, // H2ORTAAACSE, ShuffleENG, HigurashiNoNakuKoroNiENG (builds 476.5 to 482): 1.492 with the global flags' errors of the builds before
 	GEN_1_492,    // KiraKiraCurtainCall
 	GEN_1_494,    // PrismRhythm
+	GEN_1_501,    // EdelweissENG (1.501.2.1): 1.494 with eight more opcodes; "91 1D" has the modes 0 to 2 only
 	GEN_1_521,    // DengekiStrykerTV (1.521.2): 1.529 without 11 of its opcodes, and with "91 70" taking five values
 	GEN_1_529,    // DiamicDays
 	GEN_1_535,    // Gackoh
@@ -62,10 +64,12 @@ typedef enum EngineGen
 	GEN_1_622,    // FriendToLoverHD (1.622): 1.616 with 27 more opcodes, and "90 15" writes its byte count
 	GEN_1_636,    // senmomo (Sen no Hatou, Tsukisome no Kouki, trial)
 	GEN_1_640,    // Tayutama2AS
+	GEN_1_644,    // MakingLovers (1.644.1): 1.640 where "91 99" takes 0 and "91 F2" says there is no texture
 	GEN_1_647,    // SubarashikihibiHD: the locks by handle, with the string code of 1.640
 	GEN_1_647_2,  // AmazingGrace (1.647.2.1): "81 00", and its own "67" and "6D"
 	GEN_1_653,    // WakabaironoQuartet
 	GEN_1_654,    // Nekotsuku
+	GEN_1_656,    // HaremKingdom (1.656.3): 1.654 where "81 20" gives the length of the text
 	GEN_1_659,    // madokino
 	GEN_1_662,    // yumahorome
 	GEN_1_667,    // arcana

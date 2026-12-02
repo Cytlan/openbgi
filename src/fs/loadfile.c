@@ -259,7 +259,7 @@ static uint32_t DecodedLimit(OpenBGI_t* o)
 {
 	if(o->engine.profile->gen <= GEN_1_69_472)
 		return 0x2800000u; // 40 MB
-	if(o->engine.profile->gen <= GEN_1_494)
+	if(o->engine.profile->gen <= GEN_1_501)
 		return 0x3000000u; // 48 MB
 	return 0x4000000u;     // 64 MB from 1.529
 }

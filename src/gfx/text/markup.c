@@ -20,12 +20,12 @@
  * matched exactly, or by prefix so that arguments may follow ("<r まお>");
  * "/" matches exactly only.  Each tag is accepted from its generation on. */
 const TagDef_t gMarkupTags[TAG_COUNT] = {
-	{"/", GEN_1_492},
-	{"b", GEN_1_492},
-	{"/b", GEN_1_492},
-	{"i", GEN_1_492},
-	{"/i", GEN_1_492},
-	{"ruby", GEN_1_492},
+	{"/", GEN_1_69_476},
+	{"b", GEN_1_69_476},
+	{"/b", GEN_1_69_476},
+	{"i", GEN_1_69_476},
+	{"/i", GEN_1_69_476},
+	{"ruby", GEN_1_69_476},
 	{"r", GEN_1_521},
 	{"/r", GEN_1_521},
 	{"cr", GEN_1_547},

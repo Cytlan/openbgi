@@ -84,7 +84,7 @@ void Layout_GlyphBitmap(OpenBGI_t* o, Bmp_t* dst, int w, int h, const Bmp_t* vie
 {
 	Bmp_AllocScreen(o, dst, w, h, 1);
 	Bmp_Fill(dst, NULL, 0);
-	if(style[0] == 2 && o->engine.profile->gen >= GEN_1_492)
+	if(style[0] == 2 && o->engine.profile->gen >= GEN_1_69_476)
 	{
 		Bmp_t cell, tmp, tmp2;
 		Bmp_AllocScreen(o, &cell, view->w + 2 * sdx, view->h, 1);
@@ -124,7 +124,7 @@ void Layout_GlyphBitmap(OpenBGI_t* o, Bmp_t* dst, int w, int h, const Bmp_t* vie
  * offset itself, style 2 (1.492 on) twice, the outline going both ways */
 int Layout_ShadowReserve(OpenBGI_t* o, const int32_t style[5], int sd)
 {
-	if(style[0] == 2 && o->engine.profile->gen >= GEN_1_492)
+	if(style[0] == 2 && o->engine.profile->gen >= GEN_1_69_476)
 		return 2 * sd;
 	return style[0] ? sd : 0;
 }

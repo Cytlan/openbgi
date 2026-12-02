@@ -225,11 +225,11 @@ int FontNames_AddFile(OpenBGI_t* o, const char* file)
 {
 	char path[0x208];
 	int r;
-	if(o->engine.profile->gen >= GEN_1_492 && FontFiles_Known(o, file))
+	if(o->engine.profile->gen >= GEN_1_69_476 && FontFiles_Known(o, file))
 		return 1;
 	snprintf(path, sizeof path, "%s%s", o->files.baseDir, file);
 	r = Typefaces_AddFile(o, path);
-	if(r && o->engine.profile->gen >= GEN_1_492)
+	if(r && o->engine.profile->gen >= GEN_1_69_476)
 		FontFiles_Remember(o, file);
 	return r;
 }

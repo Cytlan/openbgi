@@ -74,6 +74,11 @@ static void TestDefaults(OpenBGI_t* o)
 	CHECK(n >= 23);
 	CHECK(ProfileNamed(o, "1.69/451") != NULL && ProfileNamed(o, "1.69/451")->gen == GEN_1_69_451 && ProfileNamed(o, "1.69/451")->tagShift == 25);
 	CHECK(ProfileNamed(o, "1.622") != NULL && ProfileNamed(o, "1.622")->gen == GEN_1_622 && ProfileNamed(o, "1.622")->bootCode == 0x80000);
+	// the profiles split off for one changed instruction each: every one has the layout of the profile it left
+	CHECK(ProfileNamed(o, "1.69/476") != NULL && ProfileNamed(o, "1.69/476")->gen == GEN_1_69_476 && ProfileNamed(o, "1.69/476")->tagShift == ProfileNamed(o, "1.492")->tagShift);
+	CHECK(ProfileNamed(o, "1.501") != NULL && ProfileNamed(o, "1.501")->gen == GEN_1_501 && ProfileNamed(o, "1.501")->tagShift == ProfileNamed(o, "1.494")->tagShift);
+	CHECK(ProfileNamed(o, "1.644") != NULL && ProfileNamed(o, "1.644")->gen == GEN_1_644 && ProfileNamed(o, "1.644")->bootCode == ProfileNamed(o, "1.640")->bootCode);
+	CHECK(ProfileNamed(o, "1.656") != NULL && ProfileNamed(o, "1.656")->gen == GEN_1_656 && ProfileNamed(o, "1.656")->bootCode == ProfileNamed(o, "1.654")->bootCode);
 	// the trial of Sen no Hatou, Tsukisome no Kouki: build 1.636, found by its product name in ipl._bp
 	CHECK(ProfileNamed(o, "1.636") != NULL && ProfileNamed(o, "1.636")->gen == GEN_1_636 && ProfileNamed(o, "1.636")->dynCount == 0 &&
 		ProfileNamed(o, "1.636")->bootCode == 0x800000 && ProfileNamed(o, "1.616")->bootCode == 0x80000);

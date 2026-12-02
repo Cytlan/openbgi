@@ -461,17 +461,17 @@ typedef struct ArgRule
 static const ArgRule_t kArgRules[] = {
 	// "90 38" set parameter: h, no, a, b - the numbers the base object handles
 	{0x90, 0x38, 2, 0x8100, 0x8100, GEN_1_69_472},      // the sort bias
-	{0x90, 0x38, 2, 0x8001, 0x8001, GEN_1_492},         // no perspective scaling
-	{0x90, 0x38, 2, 0x7fff0000, 0x7fff0000, GEN_1_492}, // redraw every frame
-	{0x90, 0x38, 2, 0x7fffffff, 0x7fffffff, GEN_1_492}, // the script values
+	{0x90, 0x38, 2, 0x8001, 0x8001, GEN_1_69_476},         // no perspective scaling
+	{0x90, 0x38, 2, 0x7fff0000, 0x7fff0000, GEN_1_69_476}, // redraw every frame
+	{0x90, 0x38, 2, 0x7fffffff, 0x7fffffff, GEN_1_69_476}, // the script values
 	{0x90, 0x38, 2, 0xc0, 0xc1, GEN_1_573},             // pass "90 31" / "91 31" on to the children
 	{0x90, 0x38, 2, 0xc4, 0xc4, GEN_1_616},             // follow the "91 06" offset
 	{0x90, 0x38, 2, 0x8101, 0x8101, GEN_1_636},         // the sort mode
 	{0x90, 0x38, 2, 0xc5, 0xc5, GEN_1_640},             // a switch (stored; its use was not found)
 	{0x90, 0x38, 2, 0xffff, 0xffff, GEN_1_640},         // the flag bits
 	// "91 38" read a parameter: out, h, no
-	{0x91, 0x38, 0, 3, 3, GEN_1_492},                   // the priority
-	{0x91, 0x38, 0, 0x7fffffff, 0x7fffffff, GEN_1_492}, // a script value
+	{0x91, 0x38, 0, 3, 3, GEN_1_69_476},                   // the priority
+	{0x91, 0x38, 0, 0x7fffffff, 0x7fffffff, GEN_1_69_476}, // a script value
 	{0x91, 0x38, 0, 0xffffffff, 0xffffffff, GEN_1_535}, // the filter's stored value
 	{0x91, 0x38, 0, 0xfffffffe, 0xfffffffe, GEN_1_616}, // the class order
 	// "91 9A" set a text function: func, param - each build knows the functions it had

@@ -2816,6 +2816,12 @@ static void TestProgramFile(OpenBGI_t* o)
 		OpSet_Has(OPFAM_80, 0x3a, GEN_1_521));
 	// 1.69/461 (between 451 and 472): the edit boxes of 472, not its 64-bit arithmetic; 1.610 keeps "80 EC..EF", which 1.616 drops
 	CHECK(OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_461) && !OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_451) && !OpSet_Has(OPFAM_MAIN, 0x50, GEN_1_69_461));
+	// the four profiles split off: 1.69/476 between 472 and 1.492, 1.501 with the set of 1.494, 1.644 with four of 1.647's, 1.656 with three more than 1.654
+	CHECK(OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_69_476) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_69_472) && !OpSet_Has(OPFAM_81, 0x60, GEN_1_69_476) &&
+		OpSet_Has(OPFAM_81, 0x60, GEN_1_492) && !OpSet_Has(OPFAM_92, 0x37, GEN_1_69_476));
+	CHECK(OpSet_Has(OPFAM_91, 0x1d, GEN_1_501) && !OpSet_Has(OPFAM_81, 0x30, GEN_1_501) && OpSet_Has(OPFAM_91, 0x09, GEN_1_644) &&
+		!OpSet_Has(OPFAM_91, 0x09, GEN_1_640) && !OpSet_Has(OPFAM_81, 0x48, GEN_1_644));
+	CHECK(OpSet_Has(OPFAM_B0, 0xc8, GEN_1_656) && !OpSet_Has(OPFAM_B0, 0xc8, GEN_1_654) && !OpSet_Has(OPFAM_81, 0x01, GEN_1_656));
 	// 1.622: the set of 1.616 and 27 more
 	CHECK(OpSet_Has(OPFAM_81, 0xd0, GEN_1_622) && !OpSet_Has(OPFAM_81, 0xd0, GEN_1_616) && OpSet_Has(OPFAM_92, 0x9b, GEN_1_622) &&
 		!OpSet_Has(OPFAM_80, 0xec, GEN_1_622) && OpSet_Has(OPFAM_90, 0x15, GEN_1_622));
