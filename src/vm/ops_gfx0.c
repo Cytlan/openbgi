@@ -380,8 +380,7 @@ static int Opcode_Gfx0_BmpPut(OpenBGI_t* o, Thread_t* t) // 90 14: bmp, w, h, mo
  * read.  From 1.622 on it is a pointer, and the number of bytes copied
  * (width x height x the packed pixel size) is written through it; the
  * original faults on a null pointer there, which is a script error here.
- * (1.622 itself runs on the profile 1.616 and does not get the count
- * yet.)  Errors: 9 no bitmap in the slot, 10 the buffer is too small. */
+ * Errors: 9 no bitmap in the slot, 10 the buffer is too small. */
 static int Opcode_Gfx0_BmpGet(OpenBGI_t* o, Thread_t* t) // 90 15: dst, outCount, size, bmp →
 {
 	static const int packed[4] = {2, 3, 4, 1};
@@ -389,7 +388,7 @@ static int Opcode_Gfx0_BmpGet(OpenBGI_t* o, Thread_t* t) // 90 15: dst, outCount
 	int size = (int)Thread_Pop(t);
 	void* outCount = PopPtr(o, t);
 	void* dst = PopPtr(o, t);
-	int counted = o->engine.profile->gen >= GEN_1_636;
+	int counted = o->engine.profile->gen >= GEN_1_622;
 	Bmp_t b;
 	CheckBitmapNo(o, bmp, t);
 	switch(BmpOp_Get(o, dst, 0, size, bmp))

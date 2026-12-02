@@ -73,6 +73,7 @@ static void TestDefaults(OpenBGI_t* o)
 	n = gDefaultGames = Engine_GameCount(o);
 	CHECK(n >= 23);
 	CHECK(ProfileNamed(o, "1.69/451") != NULL && ProfileNamed(o, "1.69/451")->gen == GEN_1_69_451 && ProfileNamed(o, "1.69/451")->tagShift == 25);
+	CHECK(ProfileNamed(o, "1.622") != NULL && ProfileNamed(o, "1.622")->gen == GEN_1_622 && ProfileNamed(o, "1.622")->bootCode == 0x80000);
 	// the trial of Sen no Hatou, Tsukisome no Kouki: build 1.636, found by its product name in ipl._bp
 	CHECK(ProfileNamed(o, "1.636") != NULL && ProfileNamed(o, "1.636")->gen == GEN_1_636 && ProfileNamed(o, "1.636")->dynCount == 0 &&
 		ProfileNamed(o, "1.636")->bootCode == 0x800000 && ProfileNamed(o, "1.616")->bootCode == 0x80000);

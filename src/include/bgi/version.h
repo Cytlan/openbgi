@@ -59,6 +59,7 @@ typedef enum EngineGen
 	GEN_1_599,    // unmei
 	GEN_1_610,    // PureConnect (1.610.1): 1.616 with "80 EC..EF" still there, and without 16 of its opcodes
 	GEN_1_616,    // kodomo
+	GEN_1_622,    // FriendToLoverHD (1.622): 1.616 with 27 more opcodes, and "90 15" writes its byte count
 	GEN_1_636,    // senmomo (Sen no Hatou, Tsukisome no Kouki, trial)
 	GEN_1_640,    // Tayutama2AS
 	GEN_1_647,    // SubarashikihibiHD: the locks by handle, with the string code of 1.640
