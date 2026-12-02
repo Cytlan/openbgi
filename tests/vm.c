@@ -37,6 +37,8 @@
  *   extensions   - the "C8 xx" family of OpenBGI's own instructions exists
  *                  in the profile, reports its level and sets the text
  *                  switches it is there for
+ *   strings by build - what "67", "6B", "6C" and "6F" do differently from one
+ *                  build to the next, as the probe found it on the originals
  *   later builds - the services that instructions of the later builds rely
  *                  on: the priority limit by generation, the kept error of
  *                  "81 6A" / "81 6B", the gamepad table of "81 1B" and the
@@ -1080,6 +1082,174 @@ static void TestLaterBuilds(OpenBGI_t* o)
 	CHECK(Engine_SelectProfile(o, "1.69/444"));
 }
 
+/* format `fmt` with "6F".  `args` names the arguments of the conversions in
+ * order of appearance: 's' is the string `str`, anything else the next
+ * value of `v`.  The text, or NULL when the instruction raised a script
+ * error. */
+static const char* Format(OpenBGI_t* o, const char* fmt, const char* args, const char* str, const int32_t* v)
+{
+	Asm_t a;
+	Thread_t* t = gT;
+	int n = (int)strlen(args), i, k = 0;
+	for(i = 0; i < n; i++)
+		k += args[i] != 's';
+	strcpy((char*)t->data + 0x40, fmt);
+	memset(t->data + 0x80, 0, 0x40);
+	strcpy((char*)t->data + 0xc0, str);
+	a.len = 0;
+	PushI32(&a, 0x100);
+	Op(&a, 0x11);
+	for(i = n - 1; i >= 0; i--) // the first conversion's argument is pushed last
+	{
+		if(args[i] == 's')
+		{
+			Op(&a, 0x04);
+			A16(&a, 0x40);
+		}
+		else
+			PushI32(&a, (uint32_t)v[--k]);
+	}
+	Op(&a, 0x04);
+	A16(&a, 0x80); // dst = data[0x80]
+	Op(&a, 0x04);
+	A16(&a, 0xc0); // fmt = data[0x40]
+	Op(&a, 0x6f);
+	return Raises(o, &a) ? NULL : (const char*)t->data + 0x80;
+}
+
+// "6C" on the string s: 1 when the three values it leaves are the code, the width flag and the kinsoku flag given
+static int CharIs(OpenBGI_t* o, const char* s, uint32_t code, uint32_t wide, uint32_t kinsoku)
+{
+	Asm_t a;
+	Thread_t* t = gT;
+	strcpy((char*)t->data + 0xc0, s);
+	a.len = 0;
+	PushI32(&a, 0x100);
+	Op(&a, 0x11);
+	Op(&a, 0x04);
+	A16(&a, 0x40);
+	Op(&a, 0x6c);
+	Ret(&a);
+	return Run(o, &a) == 4 && Depth() == 3 && t->stack[0] == code && t->stack[1] == wide && t->stack[2] == kinsoku;
+}
+
+// "6B": dst = data[0x80 + dstOff], the parts data[0x80 + aOff] and data[0x80 + bOff] (a negative offset: the string "cd" kept apart); 1 when it raised a script error
+static int Concat(OpenBGI_t* o, const char* was, int dstOff, int aOff, int bOff)
+{
+	Asm_t a;
+	Thread_t* t = gT;
+	memset(t->data + 0x80, 0, 0x40);
+	strcpy((char*)t->data + 0x80, was);
+	strcpy((char*)t->data + 0xc0, "cd");
+	a.len = 0;
+	PushI32(&a, 0x100);
+	Op(&a, 0x11);
+	Op(&a, 0x04);
+	A16(&a, (uint32_t)(0x80 - dstOff));
+	Op(&a, 0x04);
+	A16(&a, aOff < 0 ? 0x40u : (uint32_t)(0x80 - aOff));
+	Op(&a, 0x04);
+	A16(&a, bOff < 0 ? 0x40u : (uint32_t)(0x80 - bOff));
+	Op(&a, 0x6b);
+	return Raises(o, &a);
+}
+
+/* The string instructions that changed with the builds, as the probe found
+ * them on the originals.  A failure means a text a script puts together
+ * comes out differently than under the original of that build.
+ *
+ * "6F": 16 conversions at most up to 1.622 and no limit after; "%5d" and %f
+ * (a 16.16 fixed-point number) from 1.636 on; a %c of the value 0 cuts the
+ * text up to 1.622 and from 1.665 on and adds nothing in between; from
+ * 1.652 on a width and a precision count characters, and up to 1.662 %c
+ * takes a UTF-16 unit.
+ * "6B" with the target as its second part: the first part twice up to
+ * 1.647, a script error from 1.652 on.  "67" with an empty part to look
+ * for: nothing replaced, and a script error from 1.652 on.
+ * "6C": from 1.652 on no character of a Shift-JIS string is a kinsoku
+ * character, one of an ASCII or a UTF-8 string is. */
+static void TestStringsByBuild(OpenBGI_t* o)
+{
+	static const int32_t v17[17] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7};
+	static const int32_t zero[1] = {0}, big[1] = {0x3042}, half[3] = {0x10000, 0x18000, -0x8000};
+	static const char seventeen[] = "%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d%d";
+	Thread_t* t = gT;
+	const char* r;
+	Asm_t a;
+	printf("strings by build\n");
+	// the kinsoku set ends with the opening quotation marks, as the original's does
+	CHECK(IsKinsokuChar(o, 0x8165) && IsKinsokuChar(o, 0x8167) && !IsKinsokuChar(o, 0x8166) && !IsKinsokuChar(o, 0x8168));
+	CHECK(IsKinsokuCodePoint(0x2018) && IsKinsokuCodePoint(0x201c) && IsKinsokuCodePoint(0x3001) && IsKinsokuCodePoint(0xff64) && IsKinsokuCodePoint(',') && !IsKinsokuCodePoint(0x2019) && !IsKinsokuCodePoint('A'));
+
+	CHECK(Engine_SelectProfile(o, "1.616"));
+	Vm_TablesInit(o);
+	CHECK(Format(o, seventeen, "ddddddddddddddddd", "", v17) == NULL);
+	CHECK(Format(o, "%f|", "d", "", half) == NULL);
+	CHECK(Format(o, "%5d|", "d", "", half) == NULL);
+	r = Format(o, "a%cb", "c", "", zero);
+	CHECK(r && strlen(r) == 1 && r[2] == 'b');
+	r = Format(o, "%-3s|%.2s|", "ss", "\x93\xfa\x96\x7b", NULL); // two two-byte characters: four bytes, so no padding, and the precision takes one of them
+	CHECK(r && strcmp(r, "\x93\xfa\x96\x7b|\x93\xfa|") == 0);
+	CHECK(!Concat(o, "ab", 0, -1, 0) && strcmp((char*)t->data + 0x80, "cdcd") == 0);  // strcat(buf, "cd", buf)
+	CHECK(!Concat(o, "ab", 0, 0, -1) && strcmp((char*)t->data + 0x80, "abcd") == 0);  // strcat(buf, buf, "cd")
+	CHECK(!Concat(o, "abcd", 1, 0, -1) && strcmp((char*)t->data + 0x80, "aaaaacd") == 0); // the target one byte into the first part: its first byte over and over
+	CHECK(CharIs(o, "\x81\x41", 0x8141, 1, 1) && CharIs(o, ",\x82\xa0", ',', 0, 1));
+
+	CHECK(Engine_SelectProfile(o, "1.636"));
+	Vm_TablesInit(o);
+	r = Format(o, seventeen, "ddddddddddddddddd", "", v17);
+	CHECK(r && strcmp(r, "12345678901234567") == 0);
+	r = Format(o, "%f|%.2f|%8.3f|", "ddd", "", half);
+	CHECK(r && strcmp(r, "1.000000|1.50|  -0.500|") == 0);
+	r = Format(o, "a%cb", "c", "", zero);
+	CHECK(r && strcmp(r, "ab") == 0);
+	r = Format(o, "%c|", "c", "", big);
+	CHECK(r && strcmp(r, "B|") == 0);
+	CHECK(Format(o, "%u", "d", "", zero) == NULL && Format(o, "%ld", "d", "", zero) == NULL);
+
+	CHECK(Engine_SelectProfile(o, "1.653"));
+	Vm_TablesInit(o);
+	r = Format(o, "%3s|%.1s|%-3s|", "sss", "\x93\xfa\x96\x7b", NULL); // two characters: one of padding, and the precision takes a whole one
+	CHECK(r && strcmp(r, " \x93\xfa\x96\x7b|\x93\xfa|\x93\xfa\x96\x7b |") == 0);
+	r = Format(o, "%c|", "c", "", big);
+	CHECK(r && strcmp(r, "\x82\xa0|") == 0); // U+3042 in Shift-JIS
+	r = Format(o, "a%cb%3c|", "cc", "", v17 + 9); // 0, then 1: nothing, then the character 1 after two spaces
+	CHECK(r && strcmp(r, "ab  \x01|") == 0);
+	r = Format(o, "%4d|%-4x|%s", "dds", "str", v17 + 14);
+	CHECK(r && strcmp(r, "   5|6   |str") == 0);
+	CHECK(Format(o, "%s", "d", "", zero) == NULL); // no string: the original faults
+	CHECK(Concat(o, "ab", 0, -1, 0)); // the second copy reads the terminator it has written over
+	CHECK(!Concat(o, "ab", 0, 0, -1) && strcmp((char*)t->data + 0x80, "abcd") == 0);
+	CHECK(Concat(o, "abcd", 1, 0, -1));
+	CHECK(CharIs(o, "\x81\x41", 0x8141, 1, 0) && CharIs(o, ",\x82\xa0", ',', 0, 0)); // Shift-JIS strings
+	CHECK(CharIs(o, ",a", ',', 0, 1) && CharIs(o, "\xe3\x80\x81", 0x3001, 1, 1));       // ASCII, UTF-8
+	// "67" with nothing to look for
+	strcpy((char*)t->data + 0xc0, "abc");
+	t->data[0xb0] = 0;
+	a.len = 0;
+	PushI32(&a, 0x100);
+	Op(&a, 0x11);
+	Op(&a, 0x04);
+	A16(&a, 0x80); // dst
+	Op(&a, 0x04);
+	A16(&a, 0x40); // src
+	Op(&a, 0x04);
+	A16(&a, 0x50); // old: ""
+	Op(&a, 0x04);
+	A16(&a, 0x40); // new
+	Op(&a, 0x67);
+	CHECK(Raises(o, &a));
+
+	CHECK(Engine_SelectProfile(o, "1.667"));
+	Vm_TablesInit(o);
+	r = Format(o, "a%cb", "c", "", zero);
+	CHECK(r && strlen(r) == 1 && r[2] == 'b');
+	r = Format(o, "%c|", "c", "", big);
+	CHECK(r && strcmp(r, "B|") == 0);
+	CHECK(Engine_SelectProfile(o, "1.69/444"));
+	Vm_TablesInit(o);
+}
+
 // step thread t from where it is until a handler returns a non-zero scheduler code; -1 for an opcode without a handler
 static int Step(OpenBGI_t* o, Thread_t* t)
 {
@@ -2093,6 +2263,45 @@ static void TestFiles(OpenBGI_t* o)
 		CHECK(Call(o, 0x81, 0x38, open, 7) == 0xffffffffu); // nothing chosen (no dialog here)
 	}
 
+	{ /* "80 24" / "80 25": the files that match the pattern, then every folder
+	   * beside them searched for the same file part.  The names are packed
+	   * one after the other; without a buffer the answer is the bytes they
+	   * take.  When nothing matches at the top no folder is entered, and a
+	   * limit that the top has used up is no limit below. */
+		uint32_t pat = DataPtr(o, 0x580), names = DataPtr(o, 0x600), dir = DataPtr(o, 0x680);
+		static const char* const dirs[3] = {"bin\\test_vm_d", "bin\\test_vm_d\\sub", "bin\\test_vm_d\\sub\\deep"};
+		static const char* const files[4] = {"bin/test_vm_d/x.tmp", "bin/test_vm_d/sub/y.tmp", "bin/test_vm_d/sub/deep/z.tmp", "bin/test_vm_d/sub/other.bin"};
+		static const char all[] = "x.tmp\0sub\\y.tmp\0sub\\deep\\z.tmp";
+		const uint32_t flat[] = {pat, 0}, deep[] = {pat, 1};
+		const uint32_t list[] = {names, 0x80, pat, 1, 0}, size[] = {0, 0, pat, 1, 0}, small[] = {names, 8, pat, 1, 0}, one[] = {names, 0x80, pat, 1, 1}, flatOne[] = {names, 0x80, pat, 0, 1};
+		int i;
+		for(i = 0; i < 3; i++)
+		{
+			strcpy((char*)d + 0x680, dirs[i]);
+			Call(o, 0x80, 0x28, &dir, 1);
+		}
+		for(i = 0; i < 4; i++)
+			Spit(files[i], "1");
+		strcpy((char*)d + 0x580, "bin\\test_vm_d\\*.tmp");
+		CHECK(Call(o, 0x80, 0x24, flat, 2) == 1 && Call(o, 0x80, 0x24, deep, 2) == 3);
+		memset(d + 0x600, 0x55, 0x80);
+		CHECK(Call(o, 0x80, 0x25, list, 5) == 3 && memcmp(d + 0x600, all, sizeof all) == 0);
+		CHECK(Call(o, 0x80, 0x25, size, 5) == sizeof all);
+		CHECK(Call(o, 0x80, 0x25, small, 5) == 0xffffffffu);
+		CHECK(Call(o, 0x80, 0x25, one, 5) == 3); // the top used the limit up: none below
+		strcpy((char*)d + 0x580, "bin\\test_vm_d\\*.bin");
+		CHECK(Call(o, 0x80, 0x24, deep, 2) == 0); // sub\other.bin is not found: nothing matched at the top
+		strcpy((char*)d + 0x580, "bin\\test_vm_d\\sub\\*.*");
+		CHECK(Call(o, 0x80, 0x24, flat, 2) == 2 && Call(o, 0x80, 0x25, flatOne, 5) == 1); // two files, and the limit of one
+		for(i = 0; i < 4; i++)
+			remove(files[i]);
+		for(i = 2; i >= 0; i--)
+		{
+			strcpy((char*)d + 0x680, dirs[i]);
+			Call(o, 0x80, 0x29, &dir, 1);
+		}
+	}
+
 	// 1.553: two modes, a close without a status word, no seek
 	CHECK(Engine_SelectProfile(o, "1.553"));
 	Vm_TablesInit(o);
@@ -2569,6 +2778,7 @@ int main(void)
 	TestExtensions(o);
 	TestLaterBuilds(o);
 	TestCombined(o);
+	TestStringsByBuild(o);
 	TestBorrower(o);
 	TestFiles(o);
 	TestLauncher(o);

@@ -44,7 +44,7 @@ static const char kKinsoku[] =
 	"\x81\x4a\x81\x4b\x81\x5d"                                         // ゛ ゜ ‐ (voiced and semi-voiced sound marks, hyphen)
 	"]})"
 	"\x81\x6a\x81\x6c\x81\x6e\x81\x70\x81\x72\x81\x74\x81\x76\x81\x78\x81\x7a" // ）〕］｝〉》」』】 (full-width closing brackets)
-	"\x81\x66\x81\x68";                                                        // ’ ” (closing single and double quotation marks)
+	"\x81\x65\x81\x67";                                                        // ‘ “ (the opening single and double quotation marks: the original's table has these, not the closing ones)
 
 // 1 when `ch` (a TextGetChar code) is in the kinsoku set
 int IsKinsokuChar(OpenBGI_t* o, uint32_t ch)
@@ -61,6 +61,27 @@ int IsKinsokuChar(OpenBGI_t* o, uint32_t ch)
 	for(i = 0; i < o->enc.kinsokuCount; i++)
 		if(o->enc.kinsokuCodes[i] == ch)
 			return 1;
+	return 0;
+}
+
+/* 1 when the Unicode scalar `cp` is in the kinsoku set.  "6C" of 1.653 on
+ * keeps the set as Unicode and looks a character up in it whatever the
+ * text mode is. */
+int IsKinsokuCodePoint(uint32_t cp)
+{
+	const char* p = kKinsoku;
+	while(*p)
+	{
+		uint32_t c;
+		int dbcs = SjisGetChar(&c, p);
+		p += dbcs ? 2 : 1;
+		if(dbcs)
+			c = Sjis_CodePoint((uint16_t)c);
+		else if(c >= 0xa1 && c <= 0xdf)
+			c = 0xff61 + (c - 0xa1); // half-width katakana
+		if(c == cp)
+			return 1;
+	}
 	return 0;
 }
 

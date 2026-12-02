@@ -23,6 +23,7 @@
 int SjisIsLead(uint8_t c);                                                                  // 1 for the first byte of a double-byte character (0x80..0x9F, 0xE0..0xFF)
 int SjisGetChar(uint32_t* out, const char* s);                                              // the Shift-JIS code at s (lead << 8 | trail); 1 when double byte
 int IsKinsokuChar(OpenBGI_t* o, uint32_t ch);                                               // line-head prohibited (kinsoku) punctuation, in the current encoding
+int IsKinsokuCodePoint(uint32_t cp);                                                        // the same set, asked with a Unicode scalar ("6C" of 1.653 on)
 void SjisStrLwr(OpenBGI_t* o, char* s);                                                     // ASCII upper case to lower case in place, multi-byte characters left alone
 int StrFindSjis(OpenBGI_t* o, const char* s, const char* pat);                              // byte offset of `pat` in `s`, or -1 (character-wise; see strutil.c for the quirk)
 int StrReplace(OpenBGI_t* o, char* dst, const char* src, const char* from, const char* to); // "67": copy with every `from` replaced; the count

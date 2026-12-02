@@ -292,7 +292,12 @@ int FileDialog_Ask(OpenBGI_t* o, uint32_t* req, char* filter, char* path, const 
 	const char* initialDir, int mode); // 4 bad mode
 int FileDialogN_Ask(OpenBGI_t* o, uint32_t* req, char* path, int count, const char* const* descs, const char* const* pats,
 	const char* title, const char* initialDir, int kind);                                               // 4 bad kind, 7 no filter
-int FindFiles(OpenBGI_t* o, char** out, const char* pattern, int recurse, const char* prefix, int max); // "80 24" / "80 25": the count; out NULL counts only
+/* "80 24" / "80 25": the files matching `pattern`; their names are packed
+ * into buf (room bytes; NULL counts only), the folders are entered with
+ * `recurse`, `max` 0 is no limit.  The count, -1 when the names do not fit
+ * or *fault was set (the original faults there); *bytes = the bytes the
+ * names take.  The rules are at the function. */
+int FindFiles(OpenBGI_t* o, char* buf, uint32_t room, uint32_t* bytes, const char* pattern, int recurse, const char* prefix, uint32_t max, int* fault);
 
 void RetryPrompt(OpenBGI_t* o, const char* msg);                                   // the loader's "insert the disc" prompt; throws when there is no disc or the user aborts
 uint32_t Arc_Read(OpenBGI_t* o, void* dst, const char* arcPath, const char* name); // ArcMgr_Read on o->files.arcMgr after the name-length check

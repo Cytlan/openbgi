@@ -384,57 +384,45 @@ static int Opcode_Sys_Gfree(OpenBGI_t* o, Thread_t* t) // 80 21: p → ok
 	return 0;
 }
 
-// the number of files matching `pattern`, sub-directories entered when `recurse` is set
+/* the number of files matching `pattern`, the folders beside them entered
+ * when `recurse` is set (FindFiles has the rules, and where the original
+ * faults: a script error here) */
 static int Opcode_Sys_CountFiles(OpenBGI_t* o, Thread_t* t) // 80 24: pattern, recurse → n
 {
-	uint32_t recurse = Thread_Pop(t);
+	uint32_t recurse = Thread_Pop(t), bytes;
 	const char* pattern = (const char*)PopPtr(o, t);
-	Thread_Push(t, (uint32_t)FindFiles(o, NULL, pattern, (int)recurse, o->files.emptyPath, -1));
+	int fault = 0, n;
+	if(!pattern)
+		SYS_ERROR(o, t, MSG_BAD_POINTER, 0u);
+	n = FindFiles(o, NULL, 0, &bytes, pattern, (int)recurse, NULL, 0x7fffffffu, &fault);
+	if(fault)
+		ScriptError(o, MSG_SOMETHING_WRONG, t);
+	Thread_Push(t, (uint32_t)n);
 	return 0;
 }
 
 /*
- * The names of the files matching `pattern` (sub-directories entered when
- * `recurse` is set, their name prefixed): up to `max` names are enumerated
- * into 0x104-byte slots, then packed into `buf` (bufSize bytes) as
- * consecutive NUL-terminated strings while they fit.  Pushes the number of
- * names found, or -1 when the buffer was too small for all of them.
+ * The names of the files matching `pattern` (the folders beside them
+ * entered when `recurse` is set, their names in front), packed into `buf`
+ * (bufSize bytes) as consecutive NUL-terminated strings, `max` of them at
+ * most (0: no limit).  Pushes the number of names, or -1 when the buffer
+ * was too small for them.  Without a buffer (0) nothing is stored and the
+ * answer is the number of bytes the names take.
  */
 static int Opcode_Sys_ListFiles(OpenBGI_t* o, Thread_t* t) // 80 25: buf, bufSize, pattern, recurse, max → n
 {
 	uint32_t max = Thread_Pop(t);
 	uint32_t recurse = Thread_Pop(t);
 	const char* pattern = (const char*)PopPtr(o, t);
-	uint32_t bufSize = Thread_Pop(t);
+	uint32_t bufSize = Thread_Pop(t), bytes;
 	char* buf = (char*)PopPtr(o, t);
-	char** names = (char**)BGI_Alloc(max * sizeof(char*));
-	uint32_t i, found;
-	int fits = 1;
-
-	for(i = 0; i < max; i++)
-		names[i] = (char*)BGI_Alloc(0x104);
-	found = (uint32_t)FindFiles(o, names, pattern, (int)recurse, NULL, (int)max);
-
-	for(i = 0; i < max; i++)
-	{
-		if(i < found && fits)
-		{
-			uint32_t len = (uint32_t)strlen(names[i]) + 1;
-			if(len <= bufSize)
-			{
-				memcpy(buf, names[i], len);
-				buf += len;
-				bufSize -= len;
-			}
-			else
-			{
-				fits = 0;
-			}
-		}
-		BGI_Free(names[i]);
-	}
-	BGI_Free(names);
-	Thread_Push(t, fits ? found : 0xffffffffu);
+	int fault = 0, n;
+	if(!pattern)
+		SYS_ERROR(o, t, MSG_BAD_POINTER, 0u);
+	n = FindFiles(o, buf, bufSize, &bytes, pattern, (int)recurse, NULL, max, &fault);
+	if(fault)
+		ScriptError(o, MSG_SOMETHING_WRONG, t);
+	Thread_Push(t, buf ? (uint32_t)n : bytes);
 	return 0;
 }
 

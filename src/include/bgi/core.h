@@ -183,7 +183,7 @@ struct OpenBGI
 		int packed;               // the load under way unpacked its file
 		uint32_t unpackHits;      // loads the cache answered (for the tests)
 		// src/fs/loadfile.c
-		char emptyPath[8]; // zero and only ever read: the empty path prefix of FindFiles, the seed byte of Window_DrawText's tag buffer
+		char emptyPath[8]; // zero and only ever read: the seed byte of Window_DrawText's tag buffer
 		// src/fs/loader.c
 		int loaderRun;            // between Loader_Start and Loader_Stop
 		int inLoad;               // a loader job runs: a disc prompt is the loader's (RetryPrompt)

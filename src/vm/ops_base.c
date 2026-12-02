@@ -27,6 +27,7 @@
 #include "bgi/error.h"
 #include "bgi/waitobj.h"
 #include "bgi/strutil.h"
+#include "bgi/sjis.h"
 #include "bgi/msg.h"
 #include "bgi/gfx.h"
 #include "bgi/gfx/bmpops.h"
@@ -701,6 +702,8 @@ static int Opcode_Strreplace(OpenBGI_t* o, Thread_t* t) // 67: dst, src, old, ne
 	char* old = (char*)PopMem(o, t);
 	char* src = (char*)PopMem(o, t);
 	char* dst = (char*)PopMem(o, t);
+	if(!*old && o->engine.profile->gen >= GEN_1_653)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // 1.647.2 on finds an empty part at every place and never comes back: the original stops on the fault
 	Thread_Push(t, (uint32_t)StrReplace(o, dst, src, old, nw));
 	return 0;
 }
@@ -755,13 +758,47 @@ static int Opcode_Strcpy(OpenBGI_t* o, Thread_t* t) // 6A: dst, src →
 	return 0;
 }
 
-// dst receives a followed by b (`strcat(buf, buf, "x")` appends: see StrAssemble)
+/* dst receives a followed by b (`strcat(buf, buf, "x")` appends).
+ *
+ * Up to 1.647 the original is the CRT's sprintf(dst, "%s%s", a, b): the
+ * bytes of a are written first, then b is measured and written, and the
+ * terminator comes last.  A part that lies in dst is therefore read as the
+ * writing has left it: `strcat(buf, "x", buf)` gives "xx", not "x" and the
+ * old text.
+ *
+ * From 1.652 on it is two copies byte by byte, each up to its terminator,
+ * with a measured again in between.  A copy that writes over the
+ * terminator it is reading towards never ends; the original stops on the
+ * fault, which is a script error here. */
 static int Opcode_Strcat2(OpenBGI_t* o, Thread_t* t) // 6B: dst, a, b →
 {
 	char* b = (char*)PopMem(o, t);
 	char* a = (char*)PopMem(o, t);
 	char* dst = (char*)PopMem(o, t);
-	StrAssemble(dst, a, strlen(a), b, strlen(b), "", 0);
+	size_t la = strlen(a), lb = strlen(b), i;
+	if(o->engine.profile->gen >= GEN_1_653)
+	{
+		char* d;
+		if(dst > a && dst <= a + la)
+			ScriptError(o, MSG_SOMETHING_WRONG, t);
+		for(i = 0; i <= la; i++)
+			dst[i] = a[i];
+		la = strlen(a);
+		lb = strlen(b);
+		d = dst + la;
+		if(d > b && d <= b + lb)
+			ScriptError(o, MSG_SOMETHING_WRONG, t);
+		for(i = 0; i <= lb; i++)
+			d[i] = b[i];
+		return 0;
+	}
+	if(b + lb >= dst && b + lb < dst + la)
+		lb = (size_t)(dst + la - b) + strlen(dst + la); // a is written over b's terminator: b runs on into what follows it
+	for(i = 0; i < la; i++)
+		dst[i] = a[i];
+	for(i = 0; i < lb; i++)
+		dst[la + i] = b[i];
+	dst[la + lb] = 0;
 	return 0;
 }
 
@@ -782,18 +819,25 @@ static int Opcode_Getchar(OpenBGI_t* o, Thread_t* t) // 6C: s → ch, dbcs, kins
 /* "6C" of 1.653 on: the string's encoding is judged from its bytes
  * (TextSniff) and the first character decoded accordingly; `wide` is the
  * full-width flag rather than "two bytes".  From 1.654 on the byte length of
- * the character is pushed first: s → len, ch, wide, kinsoku. */
+ * the character is pushed first: s → len, ch, wide, kinsoku.
+ *
+ * The kinsoku set is kept as Unicode here.  A character of a UTF-8 or a
+ * plain ASCII string is looked up as it is.  One of a Shift-JIS string is
+ * converted first, and that conversion never succeeds: it asks the system
+ * for one character and is given two, the character and its terminator.
+ * So no character of a Shift-JIS string is in the set, in every build from
+ * 1.652 to 1.685. */
 static int Opcode_Getchar_653(OpenBGI_t* o, Thread_t* t) // 6C (1.653 on): s → ch, wide, kinsoku
 {
 	char* s = (char*)PopMem(o, t);
-	uint32_t ch;
+	uint32_t ch, mode = TextSniff(s);
 	int wide;
-	int len = TextGetCharMode(&ch, &wide, s, TextSniff(s));
+	int len = TextGetCharMode(&ch, &wide, s, mode);
 	if(o->engine.profile->gen >= GEN_1_654)
 		Thread_Push(t, (uint32_t)len);
 	Thread_Push(t, ch);
 	Thread_Push(t, (uint32_t)wide);
-	Thread_Push(t, (uint32_t)IsKinsokuChar(o, ch));
+	Thread_Push(t, mode == TEXT_SJIS ? 0u : (uint32_t)IsKinsokuCodePoint(ch));
 	return 0;
 }
 
@@ -825,16 +869,128 @@ static int Opcode_Strquote(OpenBGI_t* o, Thread_t* t) // 6E: dst, src, ch →
  * the sprintf of "6F".  The format is scanned once; for every conversion
  * one argument is popped from the evaluation stack in order of appearance:
  * an integer for %d %x %X %c, a script pointer for %s.  "%%" is a literal
- * percent sign.  One flag character (' ', '0', '-', '.') followed by digits
- * is accepted; any other conversion character is a script error, and so are
- * more than 16 conversions.  The original collects the arguments and calls
- * the CRT sprintf once; here each conversion is formatted on its own, which
- * produces the same text.  The text is formatted aside and copied into dst
- * at the end, so that an argument may be the destination itself (the note
- * at StrAssemble above).
+ * percent sign.  Any other conversion character is a script error.  The
+ * text is formatted aside and copied into dst at the end, so that an
+ * argument may be the destination itself (the note at StrAssemble above).
+ *
+ * The original has had three formatters:
+ *
+ *   up to 1.622      The arguments are collected, 16 at most, and the CRT's
+ *                    sprintf is called once.  One more is a script error
+ *                    from 1.584 on; before that the original prints what
+ *                    lies beyond its 16 places, which is a script error
+ *                    here as well.  One flag character (' ', '-', '.';
+ *                    '0' from 1.66 on) followed by digits is accepted.
+ *   1.636 .. 1.647   One call of the CRT's sprintf for every conversion,
+ *                    the text taken from where it ends (strlen).  Any run
+ *                    of digits, '.', ' ' and '-' is accepted before the
+ *                    type, there is no limit to the conversions, and %f
+ *                    prints an integer as a 16.16 fixed-point number.  A
+ *                    %c of the value 0 adds nothing.
+ *   1.652 on         The same, on UTF-16 text: the format and every
+ *                    string are converted first and the result converted
+ *                    back.  A width and a precision count characters, not
+ *                    bytes.  Up to 1.662 %c takes a UTF-16 unit, which
+ *                    comes out in the text encoding ('?' when that has no
+ *                    such character); from 1.665 on %c gives the low byte
+ *                    of its value again, a 0 included.
+ *
+ * What is not followed: a string in another encoding than the text mode's
+ * is converted by the last formatter and is copied as it is here.
  */
+
+// the flags of one conversion (the text from '%' to the type) for the formatter of 1.652 on
+static void FmtFlags(const char* spec, int* left, int* zero, int* width, int* prec)
+{
+	const char* p = spec + 1;
+	*left = *zero = *width = 0;
+	*prec = -1;
+	for(; *p == '-' || *p == ' ' || *p == '0'; p++)
+	{
+		if(*p == '-')
+			*left = 1;
+		else if(*p == '0')
+			*zero = 1;
+	}
+	for(; *p >= '0' && *p <= '9'; p++)
+		if(*width < 0x10000)
+			*width = *width * 10 + (*p - '0');
+	if(*p == '.')
+	{
+		*prec = 0;
+		for(p++; *p >= '0' && *p <= '9'; p++)
+			if(*prec < 0x10000)
+				*prec = *prec * 10 + (*p - '0');
+	}
+}
+
+// `n` bytes of s, with `pad` characters of padding before them (or after, with `left`), into [dst, end); the new end of the text
+static char* FmtPadded(char* dst, char* end, const char* s, size_t n, int pad, int left, int zero)
+{
+	int i;
+	if(!left)
+		for(i = 0; i < pad && dst < end; i++)
+			*dst++ = zero ? '0' : ' ';
+	if(n > (size_t)(end - dst))
+		n = (size_t)(end - dst);
+	memcpy(dst, s, n);
+	dst += n;
+	if(left)
+		for(i = 0; i < pad && dst < end; i++)
+			*dst++ = ' ';
+	*dst = 0;
+	return dst;
+}
+
+// %s of 1.652 on: the width and the precision count the characters of s (UTF-16 units), whose encoding is judged from its bytes
+static char* FmtStringWide(char* dst, char* end, const char* spec, const char* s)
+{
+	int left, zero, width, prec, units = 0;
+	uint32_t mode = TextSniff(s);
+	size_t n = 0;
+	FmtFlags(spec, &left, &zero, &width, &prec);
+	while(s[n])
+	{
+		uint32_t c;
+		int len = TextGetCharMode(&c, NULL, s + n, mode), u, k;
+		for(k = 1; k < len; k++)
+			if(!s[n + k])
+				len = k; // a character cut short by the end of the string
+		u = c >= 0x10000 ? 2 : 1;
+		if(prec >= 0 && units + u > prec)
+			break;
+		units += u;
+		n += (size_t)len;
+	}
+	return FmtPadded(dst, end, s, n, width - units, left, zero);
+}
+
+// %c of 1.652 .. 1.662: the UTF-16 unit v in the text encoding; the value 0 is the end of what the conversion printed
+static char* FmtCharWide(OpenBGI_t* o, char* dst, char* end, const char* spec, uint32_t v)
+{
+	int left, zero, width, prec;
+	char ch[TEXT_CHAR_MAX];
+	size_t n = 0;
+	FmtFlags(spec, &left, &zero, &width, &prec);
+	v &= 0xffff;
+	if(v == 0)
+		return left ? dst : FmtPadded(dst, end, ch, 0, width - 1, 0, zero);
+	if(v < 0x80)
+		ch[n++] = (char)v;
+	else if(o->enc.textUtf8)
+		n = (size_t)TextPutChar(o, ch, v - 0xd800u < 0x800u ? 0xfffdu : v); // (half of a surrogate pair is no character)
+	else
+	{
+		n = (size_t)Sjis_FromCodePoint(v, ch);
+		if(!n)
+			ch[n++] = '?';
+	}
+	return FmtPadded(dst, end, ch, n, width - 1, left, zero);
+}
+
 static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 {
+	const int gen = o->engine.profile->gen;
 	const char* p = fmt;
 	int count = 0;
 	char spec[32];
@@ -858,12 +1014,13 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			const char* q = p + 1;
 			char type;
 			size_t n;
-			if(o->engine.profile->gen >= GEN_1_636)
+			int k = 0;
+			if(gen >= GEN_1_636)
 			{ // 1.636 on: any run of digits, '.', ' ' and '-' ("%5d" is taken)
 				while((*q >= '0' && *q <= '9') || *q == '.' || *q == ' ' || *q == '-')
 					q++;
 			}
-			else if(*q == ' ' || *q == '-' || *q == '.' || (*q == '0' && o->engine.profile->gen >= GEN_1_66))
+			else if(*q == ' ' || *q == '-' || *q == '.' || (*q == '0' && gen >= GEN_1_66))
 			{ // one flag, then digits; "0" is a flag from 1.66 on
 				q++;
 				while(*q >= '0' && *q <= '9')
@@ -887,36 +1044,43 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 				n = sizeof spec - 1;
 			memcpy(spec, start, n);
 			spec[n] = 0;
-			switch(type)
+			if(type == 'c' && gen >= GEN_1_653 && gen <= GEN_1_662)
 			{
-				case 'd':
-				case 'x':
-				case 'X':
-				case 'c':
-				{
-					int32_t v = (int32_t)Thread_Pop(t);
-					int k = snprintf(dst, (size_t)(end - dst) + 1, spec, v);
-					dst += k < 0 ? 0 : k > end - dst ? end - dst
-													 : k;
-					break;
-				}
-				case 's':
-				{
-					const char* s = (const char*)PopPtr(o, t);
-					int k = snprintf(dst, (size_t)(end - dst) + 1, spec, s);
-					dst += k < 0 ? 0 : k > end - dst ? end - dst
-													 : k;
-					break;
-				}
-				default:
-				{
-					char msg[0x100];
-					sprintf(msg, MSG_FMT_BAD_TYPE, type);
-					ScriptError(o, msg, t);
-					break;
-				}
+				dst = FmtCharWide(o, dst, end, spec, Thread_Pop(t));
 			}
-			if(count >= 16)
+			else if(type == 'd' || type == 'x' || type == 'X' || type == 'c')
+			{
+				int32_t v = (int32_t)Thread_Pop(t);
+				k = snprintf(dst, (size_t)(end - dst) + 1, spec, v);
+				if(type == 'c' && gen >= GEN_1_636 && gen <= GEN_1_662 && k > 0)
+					k = (int)strlen(dst); // the text is taken up to its end: a character of the value 0 adds nothing
+			}
+			else if(type == 'f' && gen >= GEN_1_636)
+			{
+				int32_t v = (int32_t)Thread_Pop(t);
+				k = snprintf(dst, (size_t)(end - dst) + 1, spec, (double)v * (1.0 / 65536.0));
+			}
+			else if(type == 's')
+			{
+				const char* s = (const char*)PopPtr(o, t);
+				if(gen >= GEN_1_653 && !s)
+					ScriptError(o, MSG_SOMETHING_WRONG, t); // the conversion of the string faults in the original
+				if(!s)
+					s = "(null)"; // what the original's CRT prints for no string
+				if(gen >= GEN_1_653)
+					dst = FmtStringWide(dst, end, spec, s);
+				else
+					k = snprintf(dst, (size_t)(end - dst) + 1, spec, s);
+			}
+			else
+			{
+				char msg[0x100];
+				sprintf(msg, MSG_FMT_BAD_TYPE, type);
+				ScriptError(o, msg, t);
+			}
+			dst += k < 0 ? 0 : k > end - dst ? end - dst
+											 : k;
+			if(count >= 16 && gen < GEN_1_636)
 				ScriptError(o, MSG_FMT_TOO_MANY, t);
 			count++;
 			p = q + 1;

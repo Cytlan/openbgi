@@ -858,60 +858,112 @@ int FileDialogN_Ask(OpenBGI_t* o, uint32_t* req, char* path, int count, const ch
 	return 0;
 }
 
-/* "80 24" / "80 25": the files matching `pattern`, their names (with
- * `prefix` in front when given) stored into out[] when out is not NULL,
- * at most `max`; sub-directories are entered when `recurse` is set, with
- * their name added to the prefix.  The count. */
-int FindFiles(OpenBGI_t* o, char** out, const char* pattern, int recurse, const char* prefix, int max)
+/* "80 24" / "80 25": the files matching `pattern`, found the way the
+ * original finds them.
+ *
+ *  1. Every entry that matches the pattern and is no folder counts.  With
+ *     `buf`, its name (after `prefix`, when there is one) is stored there
+ *     with its terminator, one name after the other, `room` bytes at most;
+ *     a name that does not fit ends the search with -1.  With a limit
+ *     (`max` other than 0) the pass ends once that many are counted.
+ *     When nothing at all matches the pattern, no folder either, the
+ *     search ends here with 0.
+ *  2. With `recurse`, every folder beside the pattern's file part is then
+ *     entered - every one, not the ones the pattern matches - and searched
+ *     the same way for that file part, with its name and a backslash added
+ *     to the prefix.  The limit handed down is what is left of it; when
+ *     nothing is left that is 0, which means no limit.
+ *
+ * A pattern without a folder part finds nothing in the folders it enters:
+ * the original builds their pattern from the last backslash on, and without
+ * one the text is "(null)" up to 1.647.  From 1.652 on the original faults
+ * at the first folder instead: *fault is set and the search ends.
+ *
+ * Returns the count (-1: the buffer was too small, or the fault); *bytes
+ * receives the bytes the names take with their terminators. */
+int FindFiles(OpenBGI_t* o, char* buf, uint32_t room, uint32_t* bytes, const char* pattern, int recurse, const char* prefix, uint32_t max, int* fault)
 {
 	OpenBGI_FindData_t fd;
 	FsFind_t* h = Fs_FindFirst(o, pattern, &fd);
-	int count = 0;
+	uint32_t count = 0, total = 0;
+	int over = 0;
+	char name[0x210], sub[0x210];
+	*bytes = 0;
 	if(!h)
 		return 0;
-	do
+	for(;;)
 	{
-		if(fd.attrs & OPENBGI_ATTR_DIRECTORY)
+		if(!(fd.attrs & OPENBGI_ATTR_DIRECTORY))
 		{
-			char sub[0x208], subPrefix[0x104], filePart[0x104];
-			char* slash;
-			int n;
-			if(!recurse || strcmp(fd.name, ".") == 0 || strcmp(fd.name, "..") == 0)
-				continue;
-			// the pattern with the directory inserted before its file part
-			strcpy(sub, pattern);
-			slash = strrchr(sub, '\\');
-			if(slash)
+			uint32_t len;
+			snprintf(name, sizeof name, "%s%s", prefix ? prefix : "", fd.name);
+			len = (uint32_t)strlen(name) + 1;
+			if(buf)
 			{
-				strcpy(filePart, slash + 1);
-				sprintf(slash + 1, "%s\\%s", fd.name, filePart);
-			}
-			else
-			{
-				sprintf(sub, "%s\\%s", fd.name, pattern);
-			}
-			if(prefix)
-				sprintf(subPrefix, "%s%s\\", prefix, fd.name);
-			else
-				sprintf(subPrefix, "%s\\", fd.name);
-			n = FindFiles(o, out, sub, 1, subPrefix, max - count);
-			count += n;
-			if(out)
-				out += n;
-		}
-		else
-		{
-			if(out)
-			{
-				if(prefix)
-					sprintf(*out, "%s%s", prefix, fd.name);
-				else
-					strcpy(*out, fd.name);
-				out++;
+				if(len > room)
+				{
+					over = 1;
+					break;
+				}
+				memcpy(buf, name, len);
+				buf += len;
+				room -= len;
 			}
 			count++;
+			total += len;
 		}
-	} while(Fs_FindNext(h, &fd) && (max < 0 || count < max)); // (a negative max: no limit, as "80 24" counts)
+		if((max && count >= max) || !Fs_FindNext(h, &fd))
+			break;
+	}
 	Fs_FindClose(h);
-	return count;
+	if(recurse && !over)
+	{
+		const char* tail = strrchr(pattern, '\\'); // the file part with its backslash
+		size_t dirLen = tail ? (size_t)(tail + 1 - pattern) : 0;
+		h = NULL;
+		if(dirLen + 2 <= sizeof sub)
+		{
+			memcpy(sub, pattern, dirLen);
+			strcpy(sub + dirLen, "*");
+			h = Fs_FindFirst(o, sub, &fd);
+		}
+		if(h)
+		{
+			do
+			{
+				uint32_t used;
+				int n;
+				if(!(fd.attrs & OPENBGI_ATTR_DIRECTORY) || strcmp(fd.name, ".") == 0 || strcmp(fd.name, "..") == 0)
+					continue;
+				if(!tail && o->engine.profile->gen >= GEN_1_653)
+				{
+					*fault = 1;
+					over = 1;
+					break;
+				}
+				if((size_t)snprintf(sub + dirLen, sizeof sub - dirLen, "%s%s", fd.name, tail ? tail : "(null)") >= sizeof sub - dirLen)
+					continue; // a path too long to hold
+				if((size_t)snprintf(name, sizeof name, "%s%s\\", prefix ? prefix : "", fd.name) >= sizeof name)
+					continue;
+				n = FindFiles(o, buf, room, &used, sub, 1, name, max ? max - count : 0, fault);
+				if(n < 0)
+				{
+					over = 1;
+					break;
+				}
+				if(buf)
+				{
+					buf += used;
+					room -= used;
+				}
+				count += (uint32_t)n;
+				total += used;
+			} while(Fs_FindNext(h, &fd));
+			Fs_FindClose(h);
+		}
+	}
+	if(over)
+		return -1;
+	*bytes = total;
+	return (int)count;
 }
