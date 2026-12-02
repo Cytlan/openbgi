@@ -132,12 +132,12 @@ hash to the table when it is wrong.
 | 1.535 | The `D0` family; dynamic blocks from pools; clock can stop while inactive (`81 68`) |
 | 1.547 | Kept script errors (`81 6A`, `81 6B`); a game's own pad keys (`81 1B`) |
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
-| 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced |
-| 1.599 | Borrower threads (`81 44`) |
+| 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584) |
+| 1.599 | Borrower threads (`81 44`); a block of no bytes (`70`, `80 20`) is a script error |
 | 1.616 | `80 EC..EF` dropped; database "BURIKO GDB 3.00" |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`) |
-| 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31` |
-| 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`), and every string is judged by its bytes; `.bss` files |
+| 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only |
+| 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`), and every string is judged by its bytes; `.bss` files; `80 B0..B6` are locks by handle (from build 1.647) |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target |
 | 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |

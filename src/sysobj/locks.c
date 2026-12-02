@@ -36,9 +36,19 @@ typedef struct Sem // one lock
 	struct Sem* next;
 } Sem_t;
 
+// a lock by handle, of 1.647 on: how often it was entered
+typedef struct HLock
+{
+	uint32_t id;
+	uint32_t depth;
+	struct HLock* next;
+} HLock_t;
+
 struct SemMgr
 {
-	Sem_t* head; // the nameless sentinel; the locks follow it
+	Sem_t* head;     // the nameless sentinel; the locks follow it
+	HLock_t* locks;  // the locks by handle, newest first
+	uint32_t serial; // the last handle given
 };
 
 // a lock with no holders or waiters; NULL names the sentinel
@@ -137,7 +147,74 @@ SemMgr_t* SemMgr_New(void)
 {
 	SemMgr_t* m = (SemMgr_t*)BGI_Alloc(sizeof(SemMgr_t));
 	m->head = Sem_New(NULL, 0);
+	m->locks = NULL;
+	m->serial = 0;
 	return m;
+}
+
+// ---- the locks by handle ("80 B0" .. "80 B6" of 1.647 on) --------------------
+// The original guards them with a critical section of Windows.  Every script
+// thread runs on one system thread, so entering never waits: a count is all.
+
+void SemMgr_HandleBase(SemMgr_t* m, uint32_t used)
+{
+	m->serial = used;
+}
+
+uint32_t SemMgr_HandleNew(SemMgr_t* m)
+{
+	HLock_t* k = (HLock_t*)BGI_Alloc(sizeof(HLock_t));
+	k->id = ++m->serial;
+	k->depth = 0;
+	k->next = m->locks;
+	m->locks = k;
+	return k->id;
+}
+
+static HLock_t* HLock_Find(SemMgr_t* m, uint32_t id)
+{
+	HLock_t* k;
+	for(k = m->locks; k; k = k->next)
+		if(k->id == id)
+			return k;
+	return NULL;
+}
+
+uint32_t SemMgr_HandleDelete(SemMgr_t* m, uint32_t id)
+{
+	HLock_t** at;
+	for(at = &m->locks; *at; at = &(*at)->next)
+	{
+		HLock_t* k = *at;
+		if(k->id != id)
+			continue;
+		if(k->depth)
+			return 4;
+		*at = k->next;
+		BGI_Free(k);
+		return 0;
+	}
+	return 1;
+}
+
+uint32_t SemMgr_HandleEnter(SemMgr_t* m, uint32_t id)
+{
+	HLock_t* k = HLock_Find(m, id);
+	if(!k)
+		return 1;
+	k->depth++;
+	return 0;
+}
+
+uint32_t SemMgr_HandleLeave(SemMgr_t* m, uint32_t id)
+{
+	HLock_t* k = HLock_Find(m, id);
+	if(!k)
+		return 1;
+	if(!k->depth)
+		return 3;
+	k->depth--;
+	return 0;
 }
 
 // Drop every lock; the sentinel stays.
@@ -151,6 +228,12 @@ void SemMgr_Clear(SemMgr_t* m)
 		s = next;
 	}
 	m->head->next = NULL;
+	while(m->locks)
+	{
+		HLock_t* next = m->locks->next;
+		BGI_Free(m->locks);
+		m->locks = next;
+	}
 }
 
 void SemMgr_Destroy(SemMgr_t* m)

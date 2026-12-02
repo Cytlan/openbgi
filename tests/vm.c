@@ -1502,6 +1502,27 @@ static void TestCombined(OpenBGI_t* o)
 	PushI8(&a, -1);
 	Op(&a, 0x23);
 	CHECK(Raises(o, &a));
+	// "43" takes x first: straight up is a quarter turn
+	a.len = 0;
+	PushI8(&a, 0);
+	PushI8(&a, 100);
+	Op(&a, 0x43);
+	CHECK(Eval(o, &a) == 0x5a0000);
+	{ // the locks by handle of "80 B0" .. "80 B6": never the same handle twice; 3 for leaving what was not entered, 4 for deleting what is
+		SemMgr_t* m = SemMgr_New();
+		uint32_t h;
+		SemMgr_HandleBase(m, 5);
+		h = SemMgr_HandleNew(m);
+		CHECK(h == 6 && SemMgr_HandleLeave(m, h) == 3 && SemMgr_HandleEnter(m, h) == 0 && SemMgr_HandleEnter(m, h) == 0);
+		CHECK(SemMgr_HandleDelete(m, h) == 4 && SemMgr_HandleLeave(m, h) == 0 && SemMgr_HandleLeave(m, h) == 0 && SemMgr_HandleLeave(m, h) == 3);
+		CHECK(SemMgr_HandleDelete(m, h) == 0 && SemMgr_HandleDelete(m, h) == 1 && SemMgr_HandleEnter(m, h) == 1 && SemMgr_HandleNew(m) == 7);
+		SemMgr_Destroy(m);
+	}
+	// a block of no bytes is a script error
+	a.len = 0;
+	PushI8(&a, 0);
+	Op(&a, 0x70);
+	CHECK(Raises(o, &a));
 	// "90 9A" gives a value back in 1.685, "80 3A" from 1.529 on (0: no such folder)
 	a.len = 0;
 	PushI8(&a, 0);

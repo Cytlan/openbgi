@@ -147,8 +147,8 @@ uint32_t OS_FileAttrs(const char* path)
 		a |= OS_ATTR_DIRECTORY;
 	if(!(st.st_mode & S_IWUSR))
 		a |= OS_ATTR_READONLY;
-	if(OsCommon_FilePart(p)[0] == '.')
-		a |= OS_ATTR_HIDDEN;
+	if(OsCommon_FilePart(p)[0] == '.' && strcmp(OsCommon_FilePart(p), ".") != 0 && strcmp(OsCommon_FilePart(p), "..") != 0)
+		a |= OS_ATTR_HIDDEN; // (a name with a dot in front; not the folder itself or the one above)
 	if(!(a & OS_ATTR_DIRECTORY))
 		a |= OS_ATTR_ARCHIVE;
 	return a;

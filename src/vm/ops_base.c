@@ -525,10 +525,10 @@ static int Opcode_MuldivStore(OpenBGI_t* o, Thread_t* t) // 47 (1.492): dst, a, 
  * rest is a = atan(y / x) scaled to 16.16 degrees and truncated (-90 .. 90),
  * folded into the right quadrant: x > 0 gives a, plus 360 when y < 0;
  * x < 0 gives 180 + a. */
-static int Opcode_Atan2(OpenBGI_t* o, Thread_t* t) // 43 (1.69/472 on): y, x → angle
+static int Opcode_Atan2(OpenBGI_t* o, Thread_t* t) // 43 (1.69/472 on): x, y → angle
 {
-	int32_t x = (int32_t)Thread_Pop(t);
 	int32_t y = (int32_t)Thread_Pop(t);
+	int32_t x = (int32_t)Thread_Pop(t);
 	const double k = 180.0 / 3.141592653589793 * 65536.0;
 	int32_t r;
 	if(x == 0)
@@ -608,12 +608,34 @@ static int Opcode_ClipboardSet(OpenBGI_t* o, Thread_t* t) // 7E (1.69/472 on): t
 
 // ---- memory and strings ----------------------------------------------------
 
+/* The copy of "60".  Up to 1.573 it is a forward copy of four bytes at a
+ * time, then of the bytes left over: a target that starts inside the source
+ * repeats what was just written.  From 1.584 on overlapping ranges copy as
+ * if through a buffer. */
+static void ScriptCopy(OpenBGI_t* o, uint8_t* dst, const uint8_t* src, uint32_t n)
+{
+	uint32_t i;
+	if(o->engine.profile->gen > GEN_1_573)
+	{
+		memmove(dst, src, n);
+		return;
+	}
+	for(i = 0; i + 4 <= n; i += 4)
+	{
+		uint8_t four[4];
+		memcpy(four, src + i, 4);
+		memcpy(dst + i, four, 4);
+	}
+	for(; i < n; i++)
+		dst[i] = src[i];
+}
+
 static int Opcode_Memcpy(OpenBGI_t* o, Thread_t* t) // 60: dst, src, n →
 {
 	uint32_t n = Thread_Pop(t);
 	void* src = PopMemN(o, t, n);
 	void* dst = PopMemN(o, t, n);
-	memcpy(dst, src, n); // the original is a forward rep movs; memcpy assumes the ranges do not overlap
+	ScriptCopy(o, (uint8_t*)dst, (const uint8_t*)src, n);
 	if(o->vm.follow.live)
 		Follow_Copied(o, (uint8_t*)dst, (const uint8_t*)src, n);
 	return 0;
@@ -657,6 +679,16 @@ static int Opcode_Strstr(OpenBGI_t* o, Thread_t* t) // 66 (1.529 on): s, pat →
 	const char* pat = (const char*)PopMem(o, t);
 	const char* s = (const char*)PopMem(o, t);
 	const char* f = strstr(s, pat);
+	if(o->engine.profile->gen >= GEN_1_640 && !o->enc.textUtf8)
+	{ // 1.640 on: a match starts at a character, not at the second byte of one
+		const char* p = s;
+		while(f && p < f)
+		{
+			p += SjisIsLead((uint8_t)*p) && p[1] ? 2 : 1;
+			if(p > f)
+				f = strstr(p, pat);
+		}
+	}
 	Thread_Push(t, f ? (uint32_t)(f - s) : 0xffffffffu);
 	return 0;
 }
@@ -909,8 +941,8 @@ static int Opcode_Sprintf(OpenBGI_t* o, Thread_t* t) // 6F: args…, dst, fmt �
  * 1.69); shared with the global allocation of "80 20" */
 void CheckAllocSize(OpenBGI_t* o, uint32_t size, Thread_t* t)
 {
-	if(size > o->engine.profile->heapLimit)
-	{
+	if(size > o->engine.profile->heapLimit || (size == 0 && o->engine.profile->gen >= GEN_1_599))
+	{ // (no block of nothing from 1.599 on)
 		char msg[0x100];
 		sprintf(msg, MSG_ALLOC_TOO_BIG, (int)size, (int)o->engine.profile->heapLimit);
 		ScriptError(o, msg, t);
@@ -1091,7 +1123,7 @@ static int Opcode_MemcpyWatch(OpenBGI_t* o, Thread_t* t) // 60: dst, src, n →
 	uint32_t n = Thread_Pop(t);
 	void* src = PopPtr(o, t);
 	uint32_t dp = Thread_Pop(t);
-	memcpy(WatchCheckRange(o, dp, n, t, MSG_WATCH_WRITE), src, n);
+	ScriptCopy(o, (uint8_t*)WatchCheckRange(o, dp, n, t, MSG_WATCH_WRITE), (const uint8_t*)src, n);
 	return 0;
 }
 

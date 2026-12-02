@@ -116,7 +116,7 @@ static uint32_t AttrsOfStat(const struct stat* st, const char* name)
 		a |= OS_ATTR_DIRECTORY;
 	if(!(st->st_mode & S_IWUSR))
 		a |= OS_ATTR_READONLY;
-	if(name[0] == '.')
+	if(name[0] == '.' && strcmp(name, ".") != 0 && strcmp(name, "..") != 0)
 		a |= OS_ATTR_HIDDEN;
 	if(!(a & OS_ATTR_DIRECTORY))
 		a |= OS_ATTR_ARCHIVE; // (as every file a program wrote has on Windows)

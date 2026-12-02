@@ -377,7 +377,7 @@ static int Opcode_Sys_Galloc(OpenBGI_t* o, Thread_t* t) // 80 20: size → p
 static int Opcode_Sys_Gfree(OpenBGI_t* o, Thread_t* t) // 80 21: p → ok
 {
 	uint32_t p = Thread_Pop(t);
-	int ok = GFree(o, p);
+	int ok = p == 0 && o->engine.profile->gen >= GEN_1_616 ? 1 : GFree(o, p); // freeing nothing is fine from 1.610 on
 	if(!ok)
 		SYS_ERROR(o, t, MSG_GFREE_BAD_ADDRESS, p);
 	Thread_Push(t, (uint32_t)ok);
@@ -1794,11 +1794,23 @@ static int Opcode_Sys_SubobjPost(OpenBGI_t* o, Thread_t* t) // 80 AC: id, n, dat
 // 80 B0 .. 80 BF : named locks
 // -------------------------------------------------------------------------
 
+// the name of a lock from the stack; a null pointer is a script error (and the empty name)
+static const char* PopLockName(OpenBGI_t* o, Thread_t* t)
+{
+	const char* name = (const char*)PopPtr(o, t);
+	if(!name)
+	{
+		SYS_ERROR(o, t, MSG_BAD_POINTER, 0u);
+		return "";
+	}
+	return name;
+}
+
 // a named lock (locks.h) admitting `max` holders at once; ok 1 created, 0 the name exists
 static int Opcode_Sys_SemCreate(OpenBGI_t* o, Thread_t* t) // 80 B0: name, max → ok
 {
 	uint32_t max = Thread_Pop(t);
-	const char* name = (const char*)PopPtr(o, t);
+	const char* name = PopLockName(o, t);
 	Thread_Push(t, (uint32_t)SemMgr_Create(o->sysobj.semMgr, name, max));
 	return 0;
 }
@@ -1806,7 +1818,7 @@ static int Opcode_Sys_SemCreate(OpenBGI_t* o, Thread_t* t) // 80 B0: name, max �
 // 0 ok, 0x80000001 unknown lock, 0x80000002 the lock is held or awaited
 static int Opcode_Sys_SemDelete(OpenBGI_t* o, Thread_t* t) // 80 B1: name → code
 {
-	Thread_Push(t, SemMgr_Delete(o->sysobj.semMgr, (const char*)PopPtr(o, t)));
+	Thread_Push(t, SemMgr_Delete(o->sysobj.semMgr, PopLockName(o, t)));
 	return 0;
 }
 
@@ -1817,7 +1829,7 @@ static int Opcode_Sys_SemDelete(OpenBGI_t* o, Thread_t* t) // 80 B1: name → co
 static int Opcode_Sys_SemWait(OpenBGI_t* o, Thread_t* t) // 80 B4: name, prio → (pushes later)
 {
 	uint32_t prio = Thread_Pop(t);
-	const char* name = (const char*)PopPtr(o, t);
+	const char* name = PopLockName(o, t);
 	Thread_SetWait(o, t, WaitLock_New(o, t, o->sysobj.semMgr, name, prio));
 	return 2;
 }
@@ -1825,7 +1837,7 @@ static int Opcode_Sys_SemWait(OpenBGI_t* o, Thread_t* t) // 80 B4: name, prio �
 // give this thread's place in lock `name` back: 0 ok, 0x80000001 unknown lock, 0x80000003 it holds no place
 static int Opcode_Sys_SemRelease(OpenBGI_t* o, Thread_t* t) // 80 B5: name → code
 {
-	const char* name = (const char*)PopPtr(o, t);
+	const char* name = PopLockName(o, t);
 	Thread_Push(t, SemMgr_Release(o->sysobj.semMgr, name, Thread_GetId(t)));
 	return 0;
 }
@@ -1834,8 +1846,36 @@ static int Opcode_Sys_SemRelease(OpenBGI_t* o, Thread_t* t) // 80 B5: name → c
 static int Opcode_Sys_SemQuery(OpenBGI_t* o, Thread_t* t) // 80 B6: name, prio → code
 {
 	uint32_t prio = Thread_Pop(t);
-	const char* name = (const char*)PopPtr(o, t);
+	const char* name = PopLockName(o, t);
 	Thread_Push(t, SemMgr_Query(o->sysobj.semMgr, name, prio));
+	return 0;
+}
+
+/* From 1.647 on the five numbers are locks by handle (locks.h): made
+ * without a name, entered, left and deleted by the handle.  0 ok, 1 no
+ * such handle, 3 left without being entered, 4 deleted while entered. */
+static int Opcode_Sys_LockNew(OpenBGI_t* o, Thread_t* t) // 80 B0 (1.647 on): → handle
+{
+	Thread_Push(t, SemMgr_HandleNew(o->sysobj.semMgr));
+	return 0;
+}
+
+static int Opcode_Sys_LockDelete(OpenBGI_t* o, Thread_t* t) // 80 B1 (1.647 on): handle → code
+{
+	Thread_Push(t, SemMgr_HandleDelete(o->sysobj.semMgr, Thread_Pop(t)));
+	return 0;
+}
+
+// "80 B4" enters if it can at once, "80 B5" waits: the same here, where nothing else can hold the lock
+static int Opcode_Sys_LockEnter(OpenBGI_t* o, Thread_t* t) // 80 B4, 80 B5 (1.647 on): handle → code
+{
+	Thread_Push(t, SemMgr_HandleEnter(o->sysobj.semMgr, Thread_Pop(t)));
+	return 0;
+}
+
+static int Opcode_Sys_LockLeave(OpenBGI_t* o, Thread_t* t) // 80 B6 (1.647 on): handle → code
+{
+	Thread_Push(t, SemMgr_HandleLeave(o->sysobj.semMgr, Thread_Pop(t)));
 	return 0;
 }
 
@@ -2642,6 +2682,11 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0xB4, Opcode_Sys_SemWait, GEN_FIRST, GEN_LAST},
 		{0xB5, Opcode_Sys_SemRelease, GEN_FIRST, GEN_LAST},
 		{0xB6, Opcode_Sys_SemQuery, GEN_FIRST, GEN_LAST},
+		{0xB0, Opcode_Sys_LockNew, GEN_1_653, GEN_LAST},
+		{0xB1, Opcode_Sys_LockDelete, GEN_1_653, GEN_LAST},
+		{0xB4, Opcode_Sys_LockEnter, GEN_1_653, GEN_LAST},
+		{0xB5, Opcode_Sys_LockEnter, GEN_1_653, GEN_LAST},
+		{0xB6, Opcode_Sys_LockLeave, GEN_1_653, GEN_LAST},
 		{0xC0, Opcode_Sys_SdcEncodeAsync, GEN_FIRST, GEN_LAST},
 		{0xC1, Opcode_Sys_SdcDecode, GEN_FIRST, GEN_LAST},
 		{0xC4, Opcode_Sys_DcfsEncodeAsync, GEN_FIRST, GEN_LAST},

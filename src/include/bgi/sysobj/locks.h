@@ -24,6 +24,15 @@ SemMgr_t* SemMgr_New(void);
 void SemMgr_Destroy(SemMgr_t* m);
 // drop every lock (the manager stays usable)
 void SemMgr_Clear(SemMgr_t* m);
+/* The locks by handle of 1.647 on ("80 B0" .. "80 B6"): a lock is made
+ * and gives its handle (1, 2, .. never given twice; `used` handles count
+ * as given already), is entered and left, and deleted.  Results: 0 ok,
+ * 1 no such handle, 3 left without being entered, 4 deleted while entered. */
+void SemMgr_HandleBase(SemMgr_t* m, uint32_t used);
+uint32_t SemMgr_HandleNew(SemMgr_t* m);
+uint32_t SemMgr_HandleDelete(SemMgr_t* m, uint32_t id);
+uint32_t SemMgr_HandleEnter(SemMgr_t* m, uint32_t id);
+uint32_t SemMgr_HandleLeave(SemMgr_t* m, uint32_t id);
 // a lock admitting `max` holders ("80 B0"); 1 when created, 0 when the name exists
 int SemMgr_Create(SemMgr_t* m, const char* name, uint32_t max);
 // delete a lock ("80 B1"): 0 ok, 0x80000001 unknown lock, 0x80000002 the lock is held or awaited
