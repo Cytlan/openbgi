@@ -66,6 +66,8 @@
 #include "bgi/sysobj/events.h"
 #include "host/os.h"
 
+#include "testhost.h"
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -789,6 +791,7 @@ static void TestEnds(void)
 
 int main(void)
 {
+	TestHost_SetEnv("BGI_MSGBOX_STDERR", "1"); // the error box of "ends" goes to stderr instead of a dialog
 	OS_Init();
 	TestClosed();
 	TestOpen();
