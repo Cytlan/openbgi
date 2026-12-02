@@ -354,7 +354,7 @@ static void TestOverlay(void)
 	CHECK(WriteAll("C:\\Save\\New.dat", "fresh"));
 	Counts();
 	CHECK(gChanged > 0); // the host was told to persist the overlay
-	CHECK(OS_FileAttrs("C:\\save\\new.dat") == OS_ATTR_NORMAL);
+	CHECK(OS_FileAttrs("C:\\save\\new.dat") == OS_ATTR_ARCHIVE);
 	CHECK(ReadAll("C:\\SAVE\\NEW.DAT", buf, sizeof buf) == 5 && strcmp(buf, "fresh") == 0);
 	// it is listed next to the server's entries
 	ListNames("C:\\save\\*", names, sizeof names);
@@ -429,7 +429,7 @@ static void TestOverlay(void)
 	a = OS_FileAttrs("C:\\deep\\er\\file.txt");
 	CHECK((a & OS_ATTR_READONLY) != 0);
 	CHECK(OS_FileSetAttrs("C:\\deep\\er\\file.txt", OS_ATTR_NORMAL));
-	CHECK(OS_FileAttrs("C:\\deep\\er\\file.txt") == OS_ATTR_NORMAL);
+	CHECK(OS_FileAttrs("C:\\deep\\er\\file.txt") == OS_ATTR_ARCHIVE);
 	// the current directory
 	CHECK(OS_SetCurrentDir("C:\\deep"));
 	CHECK(ReadAll("er\\file.txt", buf, sizeof buf) == 4);

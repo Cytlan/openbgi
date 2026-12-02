@@ -392,16 +392,25 @@ BINOP(Opcode_Gt, (int32_t)a > (int32_t)b)        // 35: a, b → a > b (signed)
 BINOP(Opcode_Land, (a != 0 && b != 0))           // 38: a, b → a && b
 BINOP(Opcode_Lor, (a != 0 || b != 0))            // 39: a, b → a || b
 
-/* signed division; a zero divisor gives -1 instead of a fault.  INT_MIN /
- * -1 overflows: the original's idiv faults, here the C division's behaviour
- * is undefined (a trap on x86 as well). */
+/* INT_MIN / -1 (and its remainder) overflows: the original's idiv faults,
+ * and the engine reports the fault as a script error.  1 when a, b is that
+ * case and the error was raised. */
+static int DivOverflow(OpenBGI_t* o, Thread_t* t, int32_t a, int32_t b)
+{
+	if(b != -1 || a != INT32_MIN)
+		return 0;
+	ScriptError(o, MSG_SOMETHING_WRONG, t);
+	return 1;
+}
+
+// signed division; a zero divisor gives -1 instead of a fault
 static int Opcode_Div(OpenBGI_t* o, Thread_t* t) // 23: a, b → a / b
 {
 	uint8_t mb = Thread_TopMark(t);
 	int32_t b = (int32_t)Thread_Pop(t);
 	uint8_t ma = Thread_TopMark(t);
 	int32_t a = (int32_t)Thread_Pop(t);
-	Thread_PushMarked(t, b == 0 ? 0xffffffffu : (uint32_t)(a / b), ma | mb);
+	Thread_PushMarked(t, b == 0 ? 0xffffffffu : DivOverflow(o, t, a, b) ? 0u : (uint32_t)(a / b), ma | mb);
 	return 0;
 }
 
@@ -412,18 +421,18 @@ static int Opcode_Mod(OpenBGI_t* o, Thread_t* t) // 24: a, b → a % b
 	int32_t b = (int32_t)Thread_Pop(t);
 	uint8_t ma = Thread_TopMark(t);
 	int32_t a = (int32_t)Thread_Pop(t);
-	Thread_PushMarked(t, b == 0 ? 0xffffffffu : (uint32_t)(a % b), ma | mb);
+	Thread_PushMarked(t, b == 0 ? 0xffffffffu : DivOverflow(o, t, a, b) ? 0u : (uint32_t)(a % b), ma | mb);
 	return 0;
 }
 
-// 1.685: a zero divisor gives 0x80000000 (and INT_MIN / -1, which faults in the original, INT_MIN)
+// 1.685: a zero divisor gives 0x80000000; INT_MIN / -1 is a script error there too
 static int Opcode_Div_685(OpenBGI_t* o, Thread_t* t) // 23: a, b → a / b
 {
 	uint8_t mb = Thread_TopMark(t);
 	int32_t b = (int32_t)Thread_Pop(t);
 	uint8_t ma = Thread_TopMark(t);
 	int32_t a = (int32_t)Thread_Pop(t);
-	Thread_PushMarked(t, b == 0 ? 0x80000000u : b == -1 ? 0u - (uint32_t)a : (uint32_t)(a / b), ma | mb);
+	Thread_PushMarked(t, b == 0 ? 0x80000000u : DivOverflow(o, t, a, b) ? 0u : (uint32_t)(a / b), ma | mb);
 	return 0;
 }
 
@@ -463,8 +472,18 @@ static int Opcode_Muldiv(OpenBGI_t* o, Thread_t* t) // 42: a, b, c → a * b / c
 {
 	int32_t c = (int32_t)Thread_Pop(t), b = (int32_t)Thread_Pop(t), a = (int32_t)Thread_Pop(t);
 	int64_t p = (int64_t)a * (int64_t)b;
-	// the original's 64-bit division by zero raises the CRT's integer-divide exception
-	Thread_Push(t, c == 0 ? 0 : (uint32_t)(int32_t)(p / c));
+	if(c == 0)
+	{ // the original's 64-bit division faults, and the engine reports it; 1.685 gives 0x80000000 instead
+		if(o->engine.profile->gen >= GEN_1_685)
+		{
+			Thread_Push(t, 0x80000000u);
+			return 0;
+		}
+		ScriptError(o, MSG_SOMETHING_WRONG, t);
+		Thread_Push(t, 0);
+		return 0;
+	}
+	Thread_Push(t, (uint32_t)(int32_t)(p / c));
 	return 0;
 }
 
@@ -807,8 +826,13 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			const char* q = p + 1;
 			char type;
 			size_t n;
-			if(*q == ' ' || *q == '0' || *q == '-' || *q == '.')
-			{
+			if(o->engine.profile->gen >= GEN_1_636)
+			{ // 1.636 on: any run of digits, '.', ' ' and '-' ("%5d" is taken)
+				while((*q >= '0' && *q <= '9') || *q == '.' || *q == ' ' || *q == '-')
+					q++;
+			}
+			else if(*q == ' ' || *q == '-' || *q == '.' || (*q == '0' && o->engine.profile->gen >= GEN_1_66))
+			{ // one flag, then digits; "0" is a flag from 1.66 on
 				q++;
 				while(*q >= '0' && *q <= '9')
 					q++;

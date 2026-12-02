@@ -134,7 +134,7 @@ int OS_FileSetTime(OsFile_t* f, uint32_t lo, uint32_t hi)
 	return futimens(fileno(f->f), ts) == 0;
 }
 
-// GetFileAttributes: directory, read-only (no owner write bit), hidden (a '.' name); OS_ATTR_NORMAL when none applies
+// GetFileAttributes: directory, read-only (no owner write bit), hidden (a '.' name); a file has the archive bit, as every file a program wrote has on Windows
 uint32_t OS_FileAttrs(const char* path)
 {
 	char p[PATH_MAX];
@@ -149,7 +149,9 @@ uint32_t OS_FileAttrs(const char* path)
 		a |= OS_ATTR_READONLY;
 	if(OsCommon_FilePart(p)[0] == '.')
 		a |= OS_ATTR_HIDDEN;
-	return a ? a : OS_ATTR_NORMAL;
+	if(!(a & OS_ATTR_DIRECTORY))
+		a |= OS_ATTR_ARCHIVE;
+	return a;
 }
 
 // SetFileAttributes: only the read-only bit has a counterpart (all write bits off, or the owner's back on)
@@ -261,7 +263,7 @@ static void FindName(const char* name, char* out, size_t n)
 		Sjis_FromUtf8(name, out, n);
 }
 
-// the next entry that matches the pattern into `out` (attributes from stat, OS_ATTR_NORMAL when stat fails); 0 at the end
+// the next entry that matches the pattern into `out` (attributes from stat, a plain file's when stat fails); 0 at the end
 static int FindFill(OsFind_t* h, OsFindData_t* out)
 {
 	struct dirent* e;
@@ -272,16 +274,16 @@ static int FindFill(OsFind_t* h, OsFindData_t* out)
 		if(!Sjis_WildcardMatch(h->pattern, e->d_name))
 			continue;
 		snprintf(full, sizeof full, "%s/%s", h->dirPath, e->d_name);
-		out->attrs = OS_ATTR_NORMAL;
+		out->attrs = OS_ATTR_ARCHIVE;
 		if(stat(full, &st) == 0)
 		{
 			out->attrs = 0;
 			if(S_ISDIR(st.st_mode))
 				out->attrs |= OS_ATTR_DIRECTORY;
+			else
+				out->attrs |= OS_ATTR_ARCHIVE;
 			if(!(st.st_mode & S_IWUSR))
 				out->attrs |= OS_ATTR_READONLY;
-			if(!out->attrs)
-				out->attrs = OS_ATTR_NORMAL;
 		}
 		FindName(e->d_name, out->name, sizeof out->name);
 		return 1;

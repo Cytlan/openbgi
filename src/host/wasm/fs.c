@@ -118,7 +118,9 @@ static uint32_t AttrsOfStat(const struct stat* st, const char* name)
 		a |= OS_ATTR_READONLY;
 	if(name[0] == '.')
 		a |= OS_ATTR_HIDDEN;
-	return a ? a : OS_ATTR_NORMAL;
+	if(!(a & OS_ATTR_DIRECTORY))
+		a |= OS_ATTR_ARCHIVE; // (as every file a program wrote has on Windows)
+	return a;
 }
 
 #define FILETIME_EPOCH_DIFF 11644473600ull // seconds from 1601-01-01 (FILETIME) to 1970-01-01 (time_t)

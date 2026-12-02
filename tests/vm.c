@@ -1490,6 +1490,18 @@ static void TestCombined(OpenBGI_t* o)
 	A8(&a, 2);
 	PushLocal(&a, 8, 2);
 	CHECK(Eval(o, &a) == 77);
+	// "42" with a zero divisor gives 0x80000000 in 1.685; INT_MIN / -1 is a script error, not a fault of ours
+	a.len = 0;
+	PushI8(&a, 3);
+	PushI8(&a, 5);
+	PushI8(&a, 0);
+	Op(&a, 0x42);
+	CHECK(Eval(o, &a) == 0x80000000u);
+	a.len = 0;
+	PushI32(&a, 0x80000000u);
+	PushI8(&a, -1);
+	Op(&a, 0x23);
+	CHECK(Raises(o, &a));
 	// "90 9A" gives a value back in 1.685, "80 3A" from 1.529 on (0: no such folder)
 	a.len = 0;
 	PushI8(&a, 0);

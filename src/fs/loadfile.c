@@ -911,7 +911,7 @@ int FindFiles(OpenBGI_t* o, char** out, const char* pattern, int recurse, const 
 			}
 			count++;
 		}
-	} while(Fs_FindNext(h, &fd) && count < max);
+	} while(Fs_FindNext(h, &fd) && (max < 0 || count < max)); // (a negative max: no limit, as "80 24" counts)
 	Fs_FindClose(h);
 	return count;
 }

@@ -122,7 +122,7 @@ hash to the table when it is wrong.
 | Build | Change |
 |---|---|
 | 1.64 | CompressedBG pictures (1.58 has none) |
-| 1.66 | `67`, `FF`; `BGI.hvl` |
+| 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`) |
 | 1.69 | `42`, `74`, `75`; 25-bit pointer layout |
 | 1.69/451 | The `81` family begins (`81 10`, `81 1F`); `80 39`, `80 6E`, `90 F4..F6`, `91 F0..F2`, `B0 03`, `B0 C0` |
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; 26-bit pointer layout |
@@ -135,7 +135,7 @@ hash to the table when it is wrong.
 | 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced |
 | 1.599 | Borrower threads (`81 44`) |
 | 1.616 | `80 EC..EF` dropped; database "BURIKO GDB 3.00" |
-| 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls |
+| 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`) |
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31` |
 | 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`), and every string is judged by its bytes; `.bss` files |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
