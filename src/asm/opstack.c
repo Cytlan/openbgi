@@ -101,7 +101,7 @@ const AsmOpStack_t kAsmOpStack[] = {
 	{0x00, 0x71, GEN_FIRST, GEN_LAST, 1, 1},
 	{0x00, 0x74, GEN_FIRST, GEN_LAST, 1, 0},
 	{0x00, 0x75, GEN_FIRST, GEN_LAST, 3, 1},
-	{0x00, 0x77, GEN_1_678, GEN_LAST, 1, 1},
+	{0x00, 0x77, GEN_1_492, GEN_LAST, 1, 1},
 	{0x00, 0x78, GEN_FIRST, GEN_LAST, 2, 1},
 	{0x00, 0x79, GEN_FIRST, GEN_LAST, 1, 0},
 	{0x00, 0x7a, GEN_FIRST, GEN_LAST, 1, 0},

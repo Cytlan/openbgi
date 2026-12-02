@@ -284,6 +284,8 @@ static void Vm_BootThread(OpenBGI_t* o)
 	char arc[0x104], name[0x104];
 	Vm_RunPatchProgram(o);
 	GetBootProgram(o, arc, name);
+	if(o->engine.profile->gen <= GEN_1_64 && o->vm.threadSerial < 2)
+		o->vm.threadSerial = 2; // up to 1.64 the boot thread has the id 2 ("80 46")
 	o->vm.sched.bootOk = SpawnThread(o, arc, name, 0x1000, o->engine.profile->bootCode, o->engine.profile->bootData, o->vm.rootThread) != 0;
 }
 

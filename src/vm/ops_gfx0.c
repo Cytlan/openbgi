@@ -333,6 +333,10 @@ static int Opcode_Gfx0_BmpCreate(OpenBGI_t* o, Thread_t* t) // 90 11: bmp, w, h,
 	int w = (int)Thread_Pop(t);
 	int bmp = (int)Thread_Pop(t);
 	CheckBitmapNo(o, bmp, t);
+	if(o->engine.profile->gen == GEN_1_29 && (uint32_t)mode > 3u) // 1.29 has the pixel modes 0 .. 3 only
+		GFX_ERROR(o, t, MSG_BAD_PIXEL_MODE_NO, mode);
+	if(o->engine.profile->gen >= GEN_1_640 && (w <= 0 || h <= 0)) // 1.640 on: a bitmap of no size is refused
+		GFX_ERROR(o, t, MSG_BAD_BITMAP_SIZE, w, h);
 	if(!BmpOp_Create(o, bmp, w, h, mode))
 		GFX_ERROR(o, t, MSG_BAD_PIXEL_MODE_NO, mode);
 	return 0;
@@ -372,20 +376,32 @@ static int Opcode_Gfx0_BmpPut(OpenBGI_t* o, Thread_t* t) // 90 14: bmp, w, h, mo
 }
 
 /* copy the bitmap's pixels, packed as "90 14" takes them, into the `size`
- * bytes at `dst`; the second operand is popped but never read.  Errors:
- * 9 no bitmap in the slot, 10 the buffer is too small. */
-static int Opcode_Gfx0_BmpGet(OpenBGI_t* o, Thread_t* t) // 90 15: dst, unused, size, bmp →
+ * bytes at `dst`.  Up to 1.616 the second operand is popped and never
+ * read.  From 1.622 on it is a pointer, and the number of bytes copied
+ * (width x height x the packed pixel size) is written through it; the
+ * original faults on a null pointer there, which is a script error here.
+ * (1.622 itself runs on the profile 1.616 and does not get the count
+ * yet.)  Errors: 9 no bitmap in the slot, 10 the buffer is too small. */
+static int Opcode_Gfx0_BmpGet(OpenBGI_t* o, Thread_t* t) // 90 15: dst, outCount, size, bmp →
 {
+	static const int packed[4] = {2, 3, 4, 1};
 	int bmp = (int)Thread_Pop(t);
 	int size = (int)Thread_Pop(t);
-	void* unused = PopPtr(o, t);
+	void* outCount = PopPtr(o, t);
 	void* dst = PopPtr(o, t);
+	int counted = o->engine.profile->gen >= GEN_1_636;
+	Bmp_t b;
 	CheckBitmapNo(o, bmp, t);
-	switch(BmpOp_Get(o, dst, (int)(intptr_t)unused, size, bmp))
+	switch(BmpOp_Get(o, dst, 0, size, bmp))
 	{
 		case 9: GFX_ERROR(o, t, MSG_BMP_NOT_EXIST, bmp); break;
 		case 10: GFX_ERROR(o, t, MSG_BMP_GET_BAD_SIZE, size); break;
-		default: break;
+		default:
+			if(counted && !outCount)
+				GFX_ERROR(o, t, MSG_SOMETHING_WRONG);
+			if(counted && BmpOp_GetInfo(o, &b, bmp))
+				*(uint32_t*)outCount = (uint32_t)(b.w * b.h * packed[b.mode & 3]);
+			break;
 	}
 	return 0;
 }
@@ -407,6 +423,11 @@ static int Opcode_Gfx0_BmpInfo(OpenBGI_t* o, Thread_t* t) // 90 16: out, bmp →
 		out[3] = b.h;
 		out[4] = b.mode;
 		out[5] = b.bpp;
+		if(b.mode == PM_VECDIST) // six bytes for a pixel in the originals; the manager here keeps no rows for it
+		{
+			out[1] = b.w * 6;
+			out[5] = 6;
+		}
 	}
 	out[0] = 0; // the pixel pointer
 	Thread_Push(t, (uint32_t)ok);

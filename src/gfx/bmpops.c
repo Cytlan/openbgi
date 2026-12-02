@@ -45,8 +45,19 @@ int BmpOp_Create(OpenBGI_t* o, int slot, int w, int h, int mode)
 	return BmpMgr_Create(o->gfx.bmpMgr, slot, w, h, mode);
 }
 
+/* "90 13".  A gray bitmap takes no colour up to 1.610: a fill with one
+ * leaves it as it is.  From 1.614 on it is filled with the colour's low
+ * byte. */
 int BmpOp_Clear(OpenBGI_t* o, int slot, uint32_t colour)
 {
+	Bmp_t b;
+	if(colour != 0 && o->engine.profile->gen >= GEN_1_616 && BmpMgr_GetInfo(o->gfx.bmpMgr, &b, slot) && b.mode == PM_GRAY8)
+	{
+		int y;
+		for(y = 0; y < b.h; y++)
+			memset(b.pixels + (size_t)y * b.pitch, (int)(colour & 0xffu), (size_t)b.w);
+		return 1;
+	}
 	return BmpMgr_Clear(o->gfx.bmpMgr, slot, colour);
 }
 

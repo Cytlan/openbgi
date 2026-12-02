@@ -149,16 +149,16 @@ hash to the table when it is wrong.
 
 | Build | Change |
 |---|---|
-| 1.29 | The oldest build at hand. `6F` takes the letter right behind the `%` (`d x X c s`), or a `.` and two characters for a number (`%.2d`); eight conversions; a format without a conversion writes nothing. `6D` lowers every byte, the second of a two-byte character too. `80 02` takes its limit modulo 0x8000, and a 0 there is a script error |
+| 1.29 | The oldest build at hand. `6F` takes the letter right behind the `%` (`d x X c s`), or a `.` and two characters for a number (`%.2d`); eight conversions; a format without a conversion writes nothing. `6D` lowers every byte, the second of a two-byte character too. `80 02` takes its limit modulo 0x8000, and a 0 there is a script error. `90 11` knows the pixel modes 0 to 3 only |
 | 1.52 | 70 more opcodes (`6E`, `7F`, `92`, the `92` family, 22 of `91`); 12 dropped (`80 38`, `80 98`, `99`, `9C`, `9D`, `80 FE`, `80 FF`, `90 55`, `90 8E`, `90 8F`, `C0 14`, `C0 15`); 18 take or leave something else. `6F` also takes a space (`% 5d`) and formats a text without a conversion; `6D` knows the two-byte characters; `80 02` is 0 for a limit that is not positive |
 | 1.58 | `63`, `80 2D`, `80 2F` and 15 more opcodes; `92 1F` and `A0 13` dropped; 9 take or leave something else. `6F` takes one flag and a width (`%-5d`), and sixteen conversions |
 | 1.64 | CompressedBG pictures (1.58 has none) |
-| 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`) |
+| 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`); `80 70` takes the size number 12 (0 to 11 before); the boot thread has the id 1 (2 before) |
 | 1.69 | `42`, `74`, `75`; 25-bit pointer layout |
 | 1.69/451 | The `81` family begins (`81 10`, `81 1F`); `80 39`, `80 6E`, `90 F4..F6`, `91 F0..F2`, `B0 03`, `B0 C0` |
 | 1.69/461 | 26-bit pointer layout; the edit boxes (`B0 21`, `23`, `28`, `29`), `B0 02`, `80 2B`, `80 E9`, `81 11`, `81 3B`, `81 65`, `90 3A`, `91 1A`, `91 38`, `C0 18`. `B0 03` still gives nothing back |
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; `B0 03` tells whether the picture lies on the screen; `80 05`, `81 3A`, `90 07`, `90 F7`, `91 37`, `91 F4..F6`, `92 37`, `B0 1C`, `B0 C2` |
-| 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)). Both come and go with the release, not with the version: `47` is in 1.69/482, both are in 1.492.1, in one of the two builds of 1.501 and in 1.530.4 (English releases), and in no other build up to 1.535 |
+| 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)). Both come and go with the release, not with the version: `47` is in 1.69/482, both are in 1.492.1, in one of the two builds of 1.501 and in 1.530.4 (English releases), and in no other build up to 1.535. `77` is there from the first build of this profile on (1.69 build 476) |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
 | 1.501 (profile 1.494) | `66`, `80 06`, `80 07`, `80 EA`, `81 0A`, `91 1D`, `91 55`, `A0 23` |
 | 1.521 | `81` gets 11 opcodes (`0B..0F`, `14`, `1E`, `30`, `63`, `64`, `F2`); 23 more in `90`, `91`, `92` and `B0`; `80 3A` gives its result; what the row of 1.529 names, as far as not seen to differ |
@@ -168,10 +168,10 @@ hash to the table when it is wrong.
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
 | 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584); a search through the folders (`80 24`, `80 25`) enters every folder beside the pattern's file part, where the builds before enter the folders the pattern matches (from build 1.584) |
 | 1.599 | Borrower threads (`81 44`); a block of no bytes (`70`, `80 20`) is a script error |
-| 1.610 | `80 9E`, `81 04`, `81 2F`, `81 36`, `81 37`, `81 6D..6F`, `90 CA`, `91 03`, `91 06`, `91 0B`, `92 97`; database "BURIKO GDB 3.00" |
-| 1.616 | `80 EC..EF` dropped; `81 07`, `81 16`, `81 17`, `90 C2`, `90 CC`, `90 CD`; ten more `D0` opcodes |
-| 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing |
-| 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only |
+| 1.610 | `80 9E`, `81 04`, `81 2F`, `81 36`, `81 37`, `81 6D..6F`, `90 CA`, `91 03`, `91 06`, `91 0B`, `92 97`; database "BURIKO GDB 3.00". `80 8B` gives 1 for a set flag (before: the flag's bit in its byte) |
+| 1.616 | `80 EC..EF` dropped; `81 07`, `81 16`, `81 17`, `90 C2`, `90 CC`, `90 CD`; ten more `D0` opcodes. `90 13` fills a gray bitmap with the low byte of the colour (before, a gray bitmap takes no colour) |
+| 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing. `90 15` writes the number of bytes it copied through its second operand, which was dropped before. The original does so from 1.622 on; that build still runs on the profile 1.616 |
+| 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only. `90 11` refuses a bitmap of no width or height |
 | 1.647 | `55`, `80 9F`, `81 48`, `91 00`, `91 09`, `92 99`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |
 | 1.647.2 | `81 00`; `E0 90`, `92`, `94`, `96`; `67` with nothing to look for is a script error; `6D` lower-cases the full-width letters too (this build only) |
 | 1.653 | `E0` family table; every string is judged by its bytes; `.bss` files; `6F` counts a width and a precision in characters, and its `%c` takes a UTF-16 unit; `6C` finds no kinsoku character in a Shift-JIS string; `6B` with its target as the second part is a script error, and so is a search through the folders (`80 24`, `80 25`) for a pattern without a folder part (all from build 1.652); `91 F4..F6` dropped |

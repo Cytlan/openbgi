@@ -1826,7 +1826,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x79, Opcode_DebugMsg, GEN_FIRST, GEN_LAST},
 		{0x7a, Opcode_DebugNum, GEN_FIRST, GEN_LAST},
 		{0x7b, Opcode_DebugDump, GEN_FIRST, GEN_LAST},
-		{0x77, Opcode_DebugCounter, GEN_1_678, GEN_LAST},
+		{0x77, Opcode_DebugCounter, GEN_1_492, GEN_LAST},
 		{0x7d, Opcode_DebugText, GEN_FIRST, GEN_LAST},
 		{0x7e, Opcode_ClipboardSet, GEN_1_69_461, GEN_LAST},
 		{0x7f, Opcode_Nop, GEN_FIRST, GEN_1_662}, // a build-dependent debugging hook before 1.667

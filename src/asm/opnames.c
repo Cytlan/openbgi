@@ -810,7 +810,7 @@ const AsmOpName_t kAsmOpNames[] = {
 	{0x0, 0x71, GEN_FIRST, GEN_LAST, "lfree"},
 	{0x0, 0x74, GEN_FIRST, GEN_LAST, "watch_mode"},
 	{0x0, 0x75, GEN_FIRST, GEN_LAST, "watch_add"},
-	{0x0, 0x77, GEN_1_678, GEN_LAST, "debug_counter"},
+	{0x0, 0x77, GEN_1_492, GEN_LAST, "debug_counter"},
 	{0x0, 0x78, GEN_FIRST, GEN_LAST, "confirm_box"},
 	{0x0, 0x79, GEN_FIRST, GEN_LAST, "debug_msg"},
 	{0x0, 0x7a, GEN_FIRST, GEN_LAST, "debug_num"},

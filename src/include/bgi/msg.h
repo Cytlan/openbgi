@@ -727,6 +727,10 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_BAD_PIXEL_MODE_NO_JA "\226\263\214\370\202\310\203s\203N\203Z\203\213\203\202\201[\203h [ %d ] \202\252\216w\222\350\202\263\202\352\202\304\202\242\202\334\202\267"
 #define MSG_BAD_PIXEL_MODE_NO_EN "An invalid pixel mode [ %d ] is specified"
 #define MSG_BAD_PIXEL_MODE_NO MSG_SELECT(MSG_BAD_PIXEL_MODE_NO_JA, MSG_BAD_PIXEL_MODE_NO_EN)
+// 無効なビットマップサイズ [ %d × %d ] が指定されています
+#define MSG_BAD_BITMAP_SIZE_JA "\226\263\214\370\202\310\203r\203b\203g\203}\203b\203v\203T\203C\203Y [ %d \201~ %d ] \202\252\216w\222\350\202\263\202\352\202\304\202\242\202\334\202\267"
+#define MSG_BAD_BITMAP_SIZE_EN "An invalid bitmap size [ %d x %d ] is specified"
+#define MSG_BAD_BITMAP_SIZE MSG_SELECT(MSG_BAD_BITMAP_SIZE_JA, MSG_BAD_BITMAP_SIZE_EN)
 
 // 指定されたビットマップ [ %d ] は存在しません
 #define MSG_BMP_NOT_EXIST_JA "\216w\222\350\202\263\202\352\202\275\203r\203b\203g\203}\203b\203v [ %d ] \202\315\221\266\215\335\202\265\202\334\202\271\202\361"

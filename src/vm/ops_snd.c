@@ -365,10 +365,12 @@ static int Opcode_Snd_CdStatus(OpenBGI_t* o, Thread_t* t) // A0 86: out → r
 	return 0;
 }
 
-// play a wave file of the base directory once, as the original's PlaySound (Sound_PlayWave); r is 1 when it plays
-static int Opcode_Snd_PlayWave(OpenBGI_t* o, Thread_t* t) // A0 C0: name → r
+// play a wave file of the base directory once, as the original's PlaySound (Sound_PlayWave); r is 1, also for a
+// file that is not there: every original answers so
+static int Opcode_Snd_PlayWave(OpenBGI_t* o, Thread_t* t) // A0 C0: name → 1
 {
-	Thread_Push(t, (uint32_t)Sound_PlayWave(o, (const char*)PopPtr(o, t)));
+	Sound_PlayWave(o, (const char*)PopPtr(o, t));
+	Thread_Push(t, 1);
 	return 0;
 }
 

@@ -1358,11 +1358,11 @@ static int Opcode_Sys_CanFullscreen(OpenBGI_t* o, Thread_t* t) // 80 6F: → f
 // 80 70 .. 80 7F : global memory and save files
 // -------------------------------------------------------------------------
 
-// the global memory is 0x1000 << n bytes, n in 0 .. 12; another n is a script error
+// the global memory is 0x1000 << n bytes, n in 0 .. 12 (0 .. 11 up to 1.64); another n is a script error
 static int Opcode_Sys_SetGmemSize(OpenBGI_t* o, Thread_t* t) // 80 70: n → ok
 {
 	int32_t n = (int32_t)Thread_Pop(t);
-	int ok = SetGlobalMemSize(o, n);
+	int ok = (n == 12 && o->engine.profile->gen <= GEN_1_64) ? 0 : SetGlobalMemSize(o, n);
 	if(!ok)
 		SYS_ERROR(o, t, MSG_BAD_SIZE_NUMBER, n);
 	Thread_Push(t, (uint32_t)ok);
@@ -1607,6 +1607,8 @@ static int Opcode_Sys_GflagGet(OpenBGI_t* o, Thread_t* t) // 80 8B: out, name, i
 		if(code == 2)
 			SYS_ERROR(o, t, MSG_GFLAG_BAD_INDEX, name, idx);
 	}
+	if(code == 0 && *out && o->engine.profile->gen >= GEN_1_610)
+		*out = 1; // 1.610 on: a set flag reads as 1; before, as its bit in the byte that holds it
 	Thread_Push(t, code);
 	return 0;
 }
