@@ -184,7 +184,7 @@ static int FontFaceInstalled(const char* face)
 	return FontFaceExists(face);
 }
 
-// the enumeration of "B0 C4" (1.588 on) / "B0 C5" (1.653 on): every family of the charset appended to the buffer
+// the enumeration of "B0 C4" (1.521 on) / "B0 C5" (1.653 on): every family of the charset appended to the buffer
 typedef struct EnumFacesCtx
 {
 	int count; // families seen

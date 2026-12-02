@@ -592,19 +592,12 @@ static int Opcode_Ext0_FontSetFallback(OpenBGI_t* o, Thread_t* t) // B0 C7 (1.53
 	return 0;
 }
 
-// 1.529 .. 1.573: 1 when a Shift-JIS face of that name is installed (a NULL name counts as installed)
-static int Opcode_Ext0_FontExists(OpenBGI_t* o, Thread_t* t) // B0 C4 (1.529 .. 1.573): face → f
-{
-	const char* face = (const char*)PopPtr(o, t);
-	Thread_Push(t, face ? (uint32_t)Typefaces_Exists(o, face) : 1u);
-	return 0;
-}
-
-/* 1.588 on: the installed Shift-JIS faces (charset 0x80).  With a NULL
+/* 1.521 on: the installed Shift-JIS faces (charset 0x80).  With a NULL
  * buffer the number of bytes their NUL-terminated names take is pushed;
  * otherwise the names are written to the buffer, one after the other, and
- * their count is pushed. */
-static int Opcode_Ext0_FontEnum(OpenBGI_t* o, Thread_t* t) // B0 C4 (1.588 on): buf → n
+ * their count is pushed.  (The builds 1.521 to 1.573 do the same: the
+ * originals answer so.) */
+static int Opcode_Ext0_FontEnum(OpenBGI_t* o, Thread_t* t) // B0 C4 (1.521 on): buf → n
 {
 	char* buf = (char*)PopPtr(o, t);
 	int bytes = 0;
@@ -668,8 +661,7 @@ void Vm_OptableB0Init(OpenBGI_t* o)
 		{0xC1, Opcode_Ext0_FontRegisterEx, GEN_1_521, GEN_LAST},
 		{0xC2, Opcode_Ext0_FontAddFile, GEN_1_69_461, GEN_LAST},
 		{0xC3, Opcode_Ext0_FontAddFileArc, GEN_1_492, GEN_LAST},
-		{0xC4, Opcode_Ext0_FontExists, GEN_1_521, GEN_1_573},
-		{0xC4, Opcode_Ext0_FontEnum, GEN_1_588, GEN_LAST},
+		{0xC4, Opcode_Ext0_FontEnum, GEN_1_521, GEN_LAST},
 		{0xC5, Opcode_Ext0_FontEnumCharset, GEN_1_653, GEN_LAST},
 		{0xC6, Opcode_Ext0_FontExistsEx, GEN_1_535, GEN_LAST},
 		{0xC7, Opcode_Ext0_FontSetFallback, GEN_1_535, GEN_LAST},

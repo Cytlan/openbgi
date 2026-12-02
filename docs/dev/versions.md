@@ -170,7 +170,7 @@ hash to the table when it is wrong.
 | 1.599 | Borrower threads (`81 44`); a block of no bytes (`70`, `80 20`) is a script error |
 | 1.610 | `80 9E`, `81 04`, `81 2F`, `81 36`, `81 37`, `81 6D..6F`, `90 CA`, `91 03`, `91 06`, `91 0B`, `92 97`; database "BURIKO GDB 3.00". `80 8B` gives 1 for a set flag (before: the flag's bit in its byte) |
 | 1.616 | `80 EC..EF` dropped; `81 07`, `81 16`, `81 17`, `90 C2`, `90 CC`, `90 CD`; ten more `D0` opcodes. `90 13` fills a gray bitmap with the low byte of the colour (before, a gray bitmap takes no colour) |
-| 1.622 | 27 more opcodes (`81 D0..D5`, `90 CE`, `92 9B`, `C0 1A`, `C0 1B`, 17 of `D0`), none with a handler here before 1.636. `90 15` writes the number of bytes it copied through its second operand, which was dropped before |
+| 1.622 | 27 more opcodes (`81 D0..D5`, `90 CE`, `92 9B`, `C0 1A`, `C0 1B`, 17 of `D0`). Of these only `C0 1A` and `C0 1B` have a handler here before 1.636. `90 15` writes the number of bytes it copied through its second operand, which was dropped before |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing |
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only. `90 11` refuses a bitmap of no width or height |
 | 1.647 | `55`, `80 9F`, `81 48`, `91 00`, `91 09`, `92 99`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |

@@ -32,7 +32,7 @@ source must be RGB32 or ARGB32.
 
 - From 1.494, "C0 18" gives a pattern an animation of up to 32 frames;
   each particle advances its frame at a rate drawn at birth.
-- From 1.636, "C0 1A" gives a type 1 pattern an alternate image,
+- From 1.622, "C0 1A" gives a type 1 pattern an alternate image,
   cross-faded by a level 0 .. 0x100 ("C0 1B").
 
 **Randomness.** `Rnd(n) = ((rand() << 15) | rand()) % |n + 1|` on the

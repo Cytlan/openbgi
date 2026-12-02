@@ -357,11 +357,11 @@ static int Opcode_Ext1_PtclAnimation(OpenBGI_t* o, Thread_t* t) // C0 18 (1.492 
 	return 0;
 }
 
-/* 1.636 on: "C0 18" for the alternate image of a type 1 pattern - a second
+/* 1.622 on: "C0 18" for the alternate image of a type 1 pattern - a second
  * animation cross-faded into the pattern's picture by `level` (0 .. 0x100:
  * 0 the picture alone, 0x100 the alternate frame alone; prtclctrl._bp
  * fades a new animation in through it); only type 1 has one */
-static int Opcode_Ext1_PtclAltAnimation(OpenBGI_t* o, Thread_t* t) // C0 1A (1.636 on): type, pattern, count, firstBmp, a, b, frames, level →
+static int Opcode_Ext1_PtclAltAnimation(OpenBGI_t* o, Thread_t* t) // C0 1A (1.622 on): type, pattern, count, firstBmp, a, b, frames, level →
 {
 	uint32_t level = Thread_Pop(t);
 	int32_t frames = (int32_t)Thread_Pop(t), b = (int32_t)Thread_Pop(t), a = (int32_t)Thread_Pop(t);
@@ -378,8 +378,8 @@ static int Opcode_Ext1_PtclAltAnimation(OpenBGI_t* o, Thread_t* t) // C0 1A (1.6
 	return 0;
 }
 
-// 1.636 on: the mix level of the alternate image of a type 1 pattern ("C0 1A")
-static int Opcode_Ext1_PtclAltLevel(OpenBGI_t* o, Thread_t* t) // C0 1B (1.636 on): type, pattern, level →
+// 1.622 on: the mix level of the alternate image of a type 1 pattern ("C0 1A")
+static int Opcode_Ext1_PtclAltLevel(OpenBGI_t* o, Thread_t* t) // C0 1B (1.622 on): type, pattern, level →
 {
 	uint32_t level = Thread_Pop(t);
 	int pattern = (int)Thread_Pop(t), type = (int)Thread_Pop(t);
@@ -708,8 +708,8 @@ void Vm_OptableC0Init(OpenBGI_t* o)
 		{0x10, Opcode_Ext1_PtclSetWind, GEN_FIRST, GEN_LAST},
 		{0x20, Opcode_Ext1_PtclGroupA, GEN_FIRST, GEN_LAST},
 		{0x18, Opcode_Ext1_PtclAnimation, GEN_1_69_451, GEN_LAST},
-		{0x1A, Opcode_Ext1_PtclAltAnimation, GEN_1_636, GEN_LAST},
-		{0x1B, Opcode_Ext1_PtclAltLevel, GEN_1_636, GEN_LAST},
+		{0x1A, Opcode_Ext1_PtclAltAnimation, GEN_1_622, GEN_LAST},
+		{0x1B, Opcode_Ext1_PtclAltLevel, GEN_1_622, GEN_LAST},
 		{0x1F, Opcode_Ext1_PtclAnimMode, GEN_1_492, GEN_LAST},
 		{0x24, Opcode_Ext1_PtclBitmapA, GEN_FIRST, GEN_LAST},
 		{0x25, Opcode_Ext1_PtclParamA, GEN_FIRST, GEN_LAST},
