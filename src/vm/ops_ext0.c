@@ -537,11 +537,12 @@ static int Opcode_Ext0_SetWallpaper(OpenBGI_t* o, Thread_t* t) // B0 F0: path, s
 // -------------------------------------------------------------------------
 
 /* 1.69 build 472 on: the text that Ctrl+C in the child window copies to the
- * clipboard.  The handle is popped first, then the text. */
-static int Opcode_Ext0_ChildSetCopyText(OpenBGI_t* o, Thread_t* t) // B0 1C (1.69/472 on): text, h →
+ * clipboard.  The text is popped first, then the handle: the originals
+ * take the top of the stack as the pointer. */
+static int Opcode_Ext0_ChildSetCopyText(OpenBGI_t* o, Thread_t* t) // B0 1C (1.69/472 on): h, text →
 {
-	uint32_t h = Thread_Pop(t);
 	const char* text = (const char*)PopPtr(o, t);
+	uint32_t h = Thread_Pop(t);
 	if(!Child_SetCopyText(o, h, text))
 		ScriptError(o, MSG_BAD_CHILD_HANDLE, t);
 	return 0;
