@@ -550,10 +550,11 @@ static int Opcode_Atan2(OpenBGI_t* o, Thread_t* t) // 43 (1.69/472 on): x, y →
 /* the 64-bit arithmetic of "50" .. "54" (1.69 build 472 on): *dst = *a op *b
  * on three script pointers to 64-bit values stored as two little-endian
  * dwords each.  `op` is 0 add, 1 subtract, 2 multiply, 3 divide, 4
- * remainder; division and remainder are signed.  A zero divisor raises the
- * CRT's divide exception in the original; here the result is 0, as is the
- * remainder by -1, and the quotient by -1 is the plain negation (so INT64_MIN
- * cannot overflow the division). */
+ * remainder; division and remainder are signed.  A zero divisor is a fault
+ * in the original and a script error here; the 64-bit build (1.685) gives
+ * the quotient 0x8000000000000000 instead and faults on the remainder only.
+ * The remainder by -1 is 0 and the quotient by -1 the plain negation (so
+ * INT64_MIN cannot overflow the division). */
 static void Int64Op(OpenBGI_t* o, Thread_t* t, int op)
 {
 	uint32_t* b = (uint32_t*)PopMem(o, t);
@@ -562,12 +563,14 @@ static void Int64Op(OpenBGI_t* o, Thread_t* t, int op)
 	int64_t va = (int64_t)(((uint64_t)a[1] << 32) | a[0]);
 	int64_t vb = (int64_t)(((uint64_t)b[1] << 32) | b[0]);
 	int64_t r;
+	if(vb == 0 && op >= 3 && !(op == 3 && o->engine.profile->gen >= GEN_1_685))
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the original faults on a zero divisor; 1.685 gives the quotient 0x8000000000000000 and faults on the remainder only
 	switch(op)
 	{
 		case 0: r = (int64_t)((uint64_t)va + (uint64_t)vb); break;
 		case 1: r = (int64_t)((uint64_t)va - (uint64_t)vb); break;
 		case 2: r = (int64_t)((uint64_t)va * (uint64_t)vb); break;
-		case 3: r = vb == 0 ? 0 : (vb == -1 ? (int64_t)(0 - (uint64_t)va) : va / vb); break;
+		case 3: r = vb == 0 ? INT64_MIN : (vb == -1 ? (int64_t)(0 - (uint64_t)va) : va / vb); break;
 		default: r = vb == 0 || vb == -1 ? 0 : va % vb; break;
 	}
 	d[0] = (uint32_t)r;
@@ -702,7 +705,7 @@ static int Opcode_Strreplace(OpenBGI_t* o, Thread_t* t) // 67: dst, src, old, ne
 	char* old = (char*)PopMem(o, t);
 	char* src = (char*)PopMem(o, t);
 	char* dst = (char*)PopMem(o, t);
-	if(!*old && o->engine.profile->gen >= GEN_1_653)
+	if(!*old && o->engine.profile->gen >= GEN_1_647_2)
 		ScriptError(o, MSG_SOMETHING_WRONG, t); // 1.647.2 on finds an empty part at every place and never comes back: the original stops on the fault
 	Thread_Push(t, (uint32_t)StrReplace(o, dst, src, old, nw));
 	return 0;
@@ -841,10 +844,34 @@ static int Opcode_Getchar_653(OpenBGI_t* o, Thread_t* t) // 6C (1.653 on): s →
 	return 0;
 }
 
-// lower-case the single-byte letters of a Shift-JIS string in place
+/* lower-case the single-byte letters of a Shift-JIS string in place.
+ * 1.647.2 alone hands a Shift-JIS string to the C library's _mbslwr, which
+ * lower-cases the full-width letters of code page 932 as well (0x8260 ..
+ * 0x8279 become 0x8281 .. 0x829A). */
 static int Opcode_Strlwr(OpenBGI_t* o, Thread_t* t) // 6D: s →
 {
-	SjisStrLwr(o, (char*)PopMem(o, t));
+	char* s = (char*)PopMem(o, t);
+	if(o->engine.profile->gen == GEN_1_647_2 && !o->enc.textUtf8)
+	{
+		uint8_t* p = (uint8_t*)s;
+		while(*p)
+		{
+			if(Sjis_IsLead(*p) && p[1])
+			{
+				if(p[0] == 0x82 && p[1] >= 0x60 && p[1] <= 0x79)
+					p[1] = (uint8_t)(p[1] + 0x21);
+				p += 2;
+			}
+			else
+			{
+				if(*p >= 'A' && *p <= 'Z')
+					*p = (uint8_t)(*p + 0x20);
+				p++;
+			}
+		}
+		return 0;
+	}
+	SjisStrLwr(o, s);
 	return 0;
 }
 
@@ -942,13 +969,23 @@ static char* FmtPadded(char* dst, char* end, const char* s, size_t n, int pad, i
 	return dst;
 }
 
-// %s of 1.652 on: the width and the precision count the characters of s (UTF-16 units), whose encoding is judged from its bytes
-static char* FmtStringWide(char* dst, char* end, const char* spec, const char* s)
+/* %s.  From 1.652 on the width and the precision count the characters of
+ * s (UTF-16 units), whose encoding is judged from its bytes; before, they
+ * count bytes.  The flag 0 pads a string with zeros, as the original's C
+ * library does. */
+static char* FmtString(char* dst, char* end, const char* spec, const char* s, int wide)
 {
 	int left, zero, width, prec, units = 0;
 	uint32_t mode = TextSniff(s);
 	size_t n = 0;
 	FmtFlags(spec, &left, &zero, &width, &prec);
+	if(!wide)
+	{
+		n = strlen(s);
+		if(prec >= 0 && n > (size_t)prec)
+			n = (size_t)prec;
+		return FmtPadded(dst, end, s, n, n < (size_t)width ? width - (int)n : 0, left, zero);
+	}
 	while(s[n])
 	{
 		uint32_t c;
@@ -1067,10 +1104,7 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 					ScriptError(o, MSG_SOMETHING_WRONG, t); // the conversion of the string faults in the original
 				if(!s)
 					s = "(null)"; // what the original's CRT prints for no string
-				if(gen >= GEN_1_653)
-					dst = FmtStringWide(dst, end, spec, s);
-				else
-					k = snprintf(dst, (size_t)(end - dst) + 1, spec, s);
+				dst = FmtString(dst, end, spec, s, gen >= GEN_1_653);
 			}
 			else
 			{

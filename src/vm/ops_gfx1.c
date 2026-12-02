@@ -1373,11 +1373,11 @@ static int Opcode_Gfx1_SetKeyMap(OpenBGI_t* o, Thread_t* t) // 91 BF: no, action
 void Vm_Optable91Init(OpenBGI_t* o)
 {
 	static const OpEntry_t ops[] = {
-		{0x00, Opcode_Gfx1_SetPresentAlways, GEN_1_653, GEN_LAST},
+		{0x00, Opcode_Gfx1_SetPresentAlways, GEN_1_647, GEN_LAST},
 		{0x0A, Opcode_Gfx1_SetPictureSwitch, GEN_1_685, GEN_LAST},
 		{0x06, Opcode_Gfx1_SetGlobalOffset, GEN_1_616, GEN_LAST},
 		{0x55, Opcode_Gfx1_SpriteLinkMask, GEN_1_529, GEN_LAST},
-		{0x09, Opcode_Gfx1_SetSizeLimitSelect, GEN_1_653, GEN_LAST},
+		{0x09, Opcode_Gfx1_SetSizeLimitSelect, GEN_1_647, GEN_LAST},
 		{0x0D, Opcode_Gfx1_SetPropFontAdvance, GEN_1_547, GEN_LAST},
 		{0x0E, Opcode_Gfx1_SetFaceAdjust, GEN_1_529, GEN_LAST},
 		{0x0F, Opcode_Gfx1_FontPreopen, GEN_1_529, GEN_LAST},

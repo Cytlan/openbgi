@@ -292,7 +292,12 @@ int FileDialog_Ask(OpenBGI_t* o, uint32_t* req, char* filter, char* path, const 
 	const char* initialDir, int mode); // 4 bad mode
 int FileDialogN_Ask(OpenBGI_t* o, uint32_t* req, char* path, int count, const char* const* descs, const char* const* pats,
 	const char* title, const char* initialDir, int kind);                                               // 4 bad kind, 7 no filter
-/* "80 24" / "80 25": the files matching `pattern`; their names are packed
+/* "80 24" (`list` 0) and "80 25" of the builds up to 1.573: only the
+ * folders the pattern matches are entered; the count, -1 when the names do
+ * not fit buf; *fault where the original faults.  The rules are at the
+ * function. */
+int FindFilesOld(OpenBGI_t* o, int list, char* buf, uint32_t room, const char* pattern, int recurse, uint32_t max, int* fault);
+/* "80 24" / "80 25" from 1.584 on: the files matching `pattern`; their names are packed
  * into buf (room bytes; NULL counts only), the folders are entered with
  * `recurse`, `max` 0 is no limit.  The count, -1 when the names do not fit
  * or *fault was set (the original faults there); *bytes = the bytes the

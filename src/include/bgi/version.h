@@ -56,6 +56,8 @@ typedef enum EngineGen
 	GEN_1_616,    // kodomo
 	GEN_1_636,    // senmomo (Sen no Hatou, Tsukisome no Kouki, trial)
 	GEN_1_640,    // Tayutama2AS
+	GEN_1_647,    // SubarashikihibiHD: the locks by handle, with the string code of 1.640
+	GEN_1_647_2,  // AmazingGrace (1.647.2.1): "81 00", and its own "67" and "6D"
 	GEN_1_653,    // WakabaironoQuartet
 	GEN_1_654,    // Nekotsuku
 	GEN_1_659,    // madokino

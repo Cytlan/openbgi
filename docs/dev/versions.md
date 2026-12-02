@@ -28,6 +28,8 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | kodomo.exe | KodomoNoAsobi | 2015-11-09 | 1.616.3 | 1.72 | VS2010 (LTCG) |
 | senmomo.exe | SenNoHatouTsukisomeNoKouki (trial) | 2016-09-01 | 1.636.1 | 1.72 | VS2010 (LTCG) |
 | Tayutama2AS.exe | Tayutama2AS | 2017-04-05 | 1.640.10 | 1.72 | VS2010 (LTCG) |
+| (Subarashiki Hibi HD) | SubarashikihibiHD | 2018-04-03 | 1.647 | 1.72 | VS2010 |
+| (Amazing Grace) | AmazingGrace | 2018-11-05 | 1.647.2.1 | 1.72 | VS2010 |
 | WakabaironoQuartet.exe | WakabaironoQuartet | 2019-05-17 | 1.653.3 | 1.72 | VS2017 |
 | Nekotsuku.exe | NekoTsukuSakura | 2019-11-21 | 1.654.3 | 1.72 | VS2017 |
 | yoake.exe | YoakemaeyoriRuriironaWin10 (August) | 2020-06-25 | 1.658.2 | 1.72 | VS2017 |
@@ -42,6 +44,8 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 - "Compat" is the `Compatibility` of the executable's version resource.
 - Profile names (`--engine=`, `--list-engines`) are the version without
   the minor build number: `1.69/444`, `1.69/451`, `1.69/472`, `1.529`.
+- `1.647` is Subarashiki Hibi HD's build; `1.647.2` is build 1.647.2.1
+  of Amazing Grace, which changes two instructions of 1.647.
 - Fortune Arterial (build 438) runs on profile `1.69/444`. The three
   Yoake builds (1.658.2) run on `1.659`.
 - The default profile is `1.69/444`, the build OpenBGI was first
@@ -132,15 +136,17 @@ hash to the table when it is wrong.
 | 1.535 | The `D0` family; dynamic blocks from pools; clock can stop while inactive (`81 68`) |
 | 1.547 | Kept script errors (`81 6A`, `81 6B`); a game's own pad keys (`81 1B`) |
 | 1.573 | `BURIKO ARC20` archives; CompressedBG version 2; `44`, `76`; the clock ignores jumps |
-| 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584) |
+| 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584); a search through the folders (`80 24`, `80 25`) enters every folder beside the pattern's file part, where the builds before enter the folders the pattern matches (from build 1.584) |
 | 1.599 | Borrower threads (`81 44`); a block of no bytes (`70`, `80 20`) is a script error |
 | 1.616 | `80 EC..EF` dropped; database "BURIKO GDB 3.00" |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing |
 | 1.640 | `81 B9`, `90 CF`, `92 1B`, `92 31`; `66` finds whole characters only |
-| 1.653 | `55`; `E0` family table; UTF-8 strings (`81 00`), and every string is judged by its bytes; `.bss` files; `80 B0..B6` are locks by handle (from build 1.647); `6F` counts a width and a precision in characters, and its `%c` takes a UTF-16 unit; `6C` finds no kinsoku character in a Shift-JIS string; `6B` with its target as the second part and `67` with nothing to look for are script errors (from build 1.652; `67` from 1.647.2), and so is a search through the folders (`80 24`, `80 25`) for a pattern without a folder part |
+| 1.647 | `55`, `80 9F`, `81 48`, `91 00`, `91 09`, `92 99`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |
+| 1.647.2 | `81 00`; `E0 90`, `92`, `94`, `96`; `67` with nothing to look for is a script error; `6D` lower-cases the full-width letters too (this build only) |
+| 1.653 | `E0` family table; every string is judged by its bytes; `.bss` files; `6F` counts a width and a precision in characters, and its `%c` takes a UTF-16 unit; `6C` finds no kinsoku character in a Shift-JIS string; `6B` with its target as the second part is a script error, and so is a search through the folders (`80 24`, `80 25`) for a pattern without a folder part (all from build 1.652); `91 F4..F6` dropped |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target; the `%c` of `6F` gives the low byte of its value again, a 0 included (from build 1.665) |
-| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000; a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
+| 1.685 | A 64-bit program. 31 more combined base instructions (`03 0D 0E 13 36 37 3E 3F`, `E2..FB` without `EB F3 F6`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000 (`53`: 0x8000000000000000; in the builds before, `53` and `54` by zero are script errors, and `54` still is); a space in proportional text is as wide as the font makes it; 42 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
 
 Rules that follow:
 

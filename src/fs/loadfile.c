@@ -858,8 +858,112 @@ int FileDialogN_Ask(OpenBGI_t* o, uint32_t* req, char* path, int count, const ch
 	return 0;
 }
 
-/* "80 24" / "80 25": the files matching `pattern`, found the way the
- * original finds them.
+// the names the search of the older builds collects: one slot for each, as many as it comes to
+typedef struct FindNames
+{
+	char** v;
+	uint32_t n, cap;
+} FindNames_t;
+
+static void FindNames_Add(FindNames_t* l, const char* prefix, const char* name)
+{
+	size_t n = strlen(prefix) + strlen(name) + 1;
+	if(l->n == l->cap)
+	{
+		uint32_t cap = l->cap ? l->cap * 2 : 16;
+		char** v = (char**)BGI_Alloc(cap * sizeof(char*));
+		if(l->n)
+			memcpy(v, l->v, l->n * sizeof(char*));
+		BGI_Free(l->v);
+		l->v = v;
+		l->cap = cap;
+	}
+	l->v[l->n] = (char*)BGI_Alloc(n);
+	snprintf(l->v[l->n], n, "%s%s", prefix, name);
+	l->n++;
+}
+
+/* The search of the builds up to 1.573: one pass over the entries that
+ * match the pattern.  A file counts, and its name (after `prefix`) goes to
+ * the list when there is one.  A folder is entered with `recurse`: the
+ * search goes on with the folder's name put before the pattern's file
+ * part, and with the name and a backslash added to the prefix.  So only
+ * the folders the pattern itself matches are entered.  The pass takes its
+ * first entry in any case and ends once `max` files are counted. */
+static uint32_t FindOld(OpenBGI_t* o, FindNames_t* out, const char* pattern, int recurse, const char* prefix, uint32_t max)
+{
+	OpenBGI_FindData_t fd;
+	FsFind_t* h = Fs_FindFirst(o, pattern, &fd);
+	uint32_t count = 0;
+	if(!h)
+		return 0;
+	do
+	{
+		if(fd.attrs & OPENBGI_ATTR_DIRECTORY)
+		{
+			char sub[0x210], subPrefix[0x210];
+			const char* slash = strrchr(pattern, '\\');
+			size_t dirLen = slash ? (size_t)(slash + 1 - pattern) : 0;
+			if(!recurse || strcmp(fd.name, ".") == 0 || strcmp(fd.name, "..") == 0 || dirLen >= sizeof sub)
+				continue;
+			memcpy(sub, pattern, dirLen);
+			if((size_t)snprintf(sub + dirLen, sizeof sub - dirLen, "%s\\%s", fd.name, pattern + dirLen) >= sizeof sub - dirLen)
+				continue; // a path too long to hold
+			if((size_t)snprintf(subPrefix, sizeof subPrefix, "%s%s\\", prefix, fd.name) >= sizeof subPrefix)
+				continue;
+			count += FindOld(o, out, sub, 1, subPrefix, max - count);
+		}
+		else
+		{
+			if(out)
+				FindNames_Add(out, prefix, fd.name);
+			count++;
+		}
+	} while(Fs_FindNext(h, &fd) && count < max);
+	Fs_FindClose(h);
+	return count;
+}
+
+/* "80 24" (`list` 0) and "80 25" of the builds up to 1.573: the count of
+ * FindOld.  "80 25" keeps the names in slots, `max` of them, and packs them
+ * into buf (room bytes) one after the other afterwards: -1 when one does
+ * not fit.  The original writes through a pointer it never set when
+ * something is found and the limit is 0, and through no pointer when a
+ * name fits and there is no buffer: *fault is set, nothing is written. */
+int FindFilesOld(OpenBGI_t* o, int list, char* buf, uint32_t room, const char* pattern, int recurse, uint32_t max, int* fault)
+{
+	FindNames_t names = {NULL, 0, 0};
+	uint32_t found, i;
+	int fits = 1;
+	if(!list)
+		return (int)FindOld(o, NULL, pattern, recurse, "", 0xffffffffu);
+	found = FindOld(o, &names, pattern, recurse, "", max);
+	if(max == 0 && names.n)
+		*fault = 1;
+	for(i = 0; i < names.n; i++)
+	{
+		uint32_t len = (uint32_t)strlen(names.v[i]) + 1;
+		if(fits && !*fault)
+		{
+			if(len > room)
+				fits = 0;
+			else if(!buf)
+				*fault = 1;
+			else
+			{
+				memcpy(buf, names.v[i], len);
+				buf += len;
+				room -= len;
+			}
+		}
+		BGI_Free(names.v[i]);
+	}
+	BGI_Free(names.v);
+	return fits ? (int)found : -1;
+}
+
+/* "80 24" / "80 25" from 1.584 on: the files matching `pattern`, found the
+ * way the original finds them.
  *
  *  1. Every entry that matches the pattern and is no folder counts.  With
  *     `buf`, its name (after `prefix`, when there is one) is stored there

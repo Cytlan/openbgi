@@ -1176,6 +1176,7 @@ static void TestStringsByBuild(OpenBGI_t* o)
 	Thread_t* t = gT;
 	const char* r;
 	Asm_t a;
+	int i;
 	printf("strings by build\n");
 	// the kinsoku set ends with the opening quotation marks, as the original's does
 	CHECK(IsKinsokuChar(o, 0x8165) && IsKinsokuChar(o, 0x8167) && !IsKinsokuChar(o, 0x8166) && !IsKinsokuChar(o, 0x8168));
@@ -1190,6 +1191,8 @@ static void TestStringsByBuild(OpenBGI_t* o)
 	CHECK(r && strlen(r) == 1 && r[2] == 'b');
 	r = Format(o, "%-3s|%.2s|", "ss", "\x93\xfa\x96\x7b", NULL); // two two-byte characters: four bytes, so no padding, and the precision takes one of them
 	CHECK(r && strcmp(r, "\x93\xfa\x96\x7b|\x93\xfa|") == 0);
+	r = Format(o, "%05s|%-5s|", "ss", "ab", NULL); // a string is padded with zeros too
+	CHECK(r && strcmp(r, "000ab|ab   |") == 0);
 	CHECK(!Concat(o, "ab", 0, -1, 0) && strcmp((char*)t->data + 0x80, "cdcd") == 0);  // strcat(buf, "cd", buf)
 	CHECK(!Concat(o, "ab", 0, 0, -1) && strcmp((char*)t->data + 0x80, "abcd") == 0);  // strcat(buf, buf, "cd")
 	CHECK(!Concat(o, "abcd", 1, 0, -1) && strcmp((char*)t->data + 0x80, "aaaaacd") == 0); // the target one byte into the first part: its first byte over and over
@@ -1206,6 +1209,47 @@ static void TestStringsByBuild(OpenBGI_t* o)
 	r = Format(o, "%c|", "c", "", big);
 	CHECK(r && strcmp(r, "B|") == 0);
 	CHECK(Format(o, "%u", "d", "", zero) == NULL && Format(o, "%ld", "d", "", zero) == NULL);
+
+	/* 1.647 has two more text functions (and the locks by handle, which the
+	 * probe checks), and the string code of 1.640.  1.647.2 adds its own "67" and a "6D" that
+	 * lower-cases the full-width letters too. */
+	CHECK(Engine_SelectProfile(o, "1.647"));
+	Vm_TablesInit(o);
+	CHECK(Text_SetFunction(o, 0x80000005u, 0) == 0 && Text_SetFunction(o, 0x80000006u, 0) == 0x80000007u);
+	r = Format(o, "a%cb|%c|", "cc", "", v17 + 9); // 0, then 1
+	CHECK(r && strcmp(r, "ab|\x01|") == 0);
+	r = Format(o, "%3s|", "s", "\x93\xfa", NULL); // bytes: two of them, one of padding
+	CHECK(r && strcmp(r, " \x93\xfa|") == 0);
+	CHECK(!Concat(o, "ab", 0, -1, 0) && strcmp((char*)t->data + 0x80, "cdcd") == 0);
+	CHECK(CharIs(o, "\x81\x41", 0x8141, 1, 1));
+	for(i = 0; i < 2; i++)
+	{ // "67" with nothing to look for, "6D" on full-width letters: 1.647, then 1.647.2
+		strcpy((char*)t->data + 0xc0, "abc");
+		t->data[0xb0] = 0;
+		a.len = 0;
+		PushI32(&a, 0x100);
+		Op(&a, 0x11);
+		Op(&a, 0x04);
+		A16(&a, 0x80);
+		Op(&a, 0x04);
+		A16(&a, 0x40);
+		Op(&a, 0x04);
+		A16(&a, 0x50);
+		Op(&a, 0x04);
+		A16(&a, 0x40);
+		Op(&a, 0x67);
+		CHECK(Raises(o, &a) == i);
+		strcpy((char*)t->data + 0xc0, "\x82\x60" "Bc\x83\x41");
+		a.len = 0;
+		PushI32(&a, 0x100);
+		Op(&a, 0x11);
+		Op(&a, 0x04);
+		A16(&a, 0x40);
+		Op(&a, 0x6d);
+		CHECK(!Raises(o, &a) && strcmp((char*)t->data + 0xc0, i ? "\x82\x81" "bc\x83\x41" : "\x82\x60" "bc\x83\x41") == 0);
+		CHECK(Engine_SelectProfile(o, "1.647.2"));
+		Vm_TablesInit(o);
+	}
 
 	CHECK(Engine_SelectProfile(o, "1.653"));
 	Vm_TablesInit(o);
@@ -1672,6 +1716,24 @@ static void TestCombined(OpenBGI_t* o)
 	PushI8(&a, -1);
 	Op(&a, 0x23);
 	CHECK(Raises(o, &a));
+	// "53" by zero gives 0x8000000000000000 in 1.685 (a fault before); "54" by zero is a fault there too
+	memset(gT->data + 0x80, 0, 0x20);
+	gT->data[0x80] = 5;
+	for(cc = 0x53; cc <= 0x54; cc++)
+	{
+		a.len = 0;
+		PushI32(&a, 0x100);
+		Op(&a, 0x11);
+		Op(&a, 0x04);
+		A16(&a, 0x70); // dst = data[0x90]
+		Op(&a, 0x04);
+		A16(&a, 0x80); // 5
+		Op(&a, 0x04);
+		A16(&a, 0x78); // 0
+		Op(&a, cc);
+		CHECK(Raises(o, &a) == (cc == 0x54));
+	}
+	CHECK(gT->data[0x90] == 0 && gT->data[0x97] == 0x80);
 	// "43" takes x first: straight up is a quarter turn
 	a.len = 0;
 	PushI8(&a, 0);
@@ -2323,6 +2385,42 @@ static void TestFiles(OpenBGI_t* o)
 		CHECK(Call(o, 0x81, 0x2a, more, 4) == 0 && (memcpy(&status, d + 0x210, 4), status == -2));
 		CHECK(Call(o, 0x81, 0x29, close, 1) == 0);
 		CHECK(Call(o, 0x81, 0x29, close, 1) == 0xffffffffu);
+	}
+	{ /* "80 24" / "80 25" up to 1.573: a folder is entered when the pattern
+	   * matches it, and no other.  A limit of 0 with something to store is
+	   * where the original faults. */
+		uint32_t pat = DataPtr(o, 0x580), names = DataPtr(o, 0x600), dir = DataPtr(o, 0x680);
+		static const char* const dirs[3] = {"bin\\test_vm_d", "bin\\test_vm_d\\in.tmp", "bin\\test_vm_d\\other"};
+		static const char* const files[3] = {"bin/test_vm_d/x.tmp", "bin/test_vm_d/in.tmp/y.tmp", "bin/test_vm_d/other/z.tmp"};
+		const uint32_t flat[] = {pat, 0}, deep[] = {pat, 1}, list[] = {names, 0x80, pat, 1, 8}, small[] = {names, 8, pat, 1, 8};
+		Asm_t a;
+		int i;
+		for(i = 0; i < 3; i++)
+		{
+			strcpy((char*)d + 0x680, dirs[i]);
+			Call(o, 0x80, 0x28, &dir, 1);
+		}
+		for(i = 0; i < 3; i++)
+			Spit(files[i], "1");
+		strcpy((char*)d + 0x580, "bin\\test_vm_d\\*.tmp");
+		CHECK(Call(o, 0x80, 0x24, flat, 2) == 1 && Call(o, 0x80, 0x24, deep, 2) == 2); // x.tmp and in.tmp\y.tmp, not other\z.tmp
+		CHECK(Call(o, 0x80, 0x25, list, 5) == 2 && Call(o, 0x80, 0x25, small, 5) == 0xffffffffu);
+		a.len = 0;
+		PushI32(&a, names);
+		PushI32(&a, 0x80);
+		PushI32(&a, pat);
+		PushI8(&a, 1);
+		PushI8(&a, 0);
+		A8(&a, 0x80);
+		A8(&a, 0x25);
+		CHECK(Raises(o, &a));
+		for(i = 0; i < 3; i++)
+			remove(files[i]);
+		for(i = 2; i >= 0; i--)
+		{
+			strcpy((char*)d + 0x680, dirs[i]);
+			Call(o, 0x80, 0x29, &dir, 1);
+		}
 	}
 	FileAcc_CloseAll(o);
 	remove(A);

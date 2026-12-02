@@ -384,9 +384,11 @@ static int Opcode_Sys_Gfree(OpenBGI_t* o, Thread_t* t) // 80 21: p → ok
 	return 0;
 }
 
-/* the number of files matching `pattern`, the folders beside them entered
- * when `recurse` is set (FindFiles has the rules, and where the original
- * faults: a script error here) */
+/* the number of files matching `pattern`, with folders entered when
+ * `recurse` is set: up to 1.573 the folders the pattern matches, from
+ * 1.584 on every folder beside the pattern's file part (FindFilesOld and
+ * FindFiles have the rules, and where the original faults: a script error
+ * here) */
 static int Opcode_Sys_CountFiles(OpenBGI_t* o, Thread_t* t) // 80 24: pattern, recurse → n
 {
 	uint32_t recurse = Thread_Pop(t), bytes;
@@ -394,7 +396,10 @@ static int Opcode_Sys_CountFiles(OpenBGI_t* o, Thread_t* t) // 80 24: pattern, r
 	int fault = 0, n;
 	if(!pattern)
 		SYS_ERROR(o, t, MSG_BAD_POINTER, 0u);
-	n = FindFiles(o, NULL, 0, &bytes, pattern, (int)recurse, NULL, 0x7fffffffu, &fault);
+	if(o->engine.profile->gen <= GEN_1_573)
+		n = FindFilesOld(o, 0, NULL, 0, pattern, (int)recurse, 0, &fault);
+	else
+		n = FindFiles(o, NULL, 0, &bytes, pattern, (int)recurse, NULL, 0x7fffffffu, &fault);
 	if(fault)
 		ScriptError(o, MSG_SOMETHING_WRONG, t);
 	Thread_Push(t, (uint32_t)n);
@@ -405,9 +410,13 @@ static int Opcode_Sys_CountFiles(OpenBGI_t* o, Thread_t* t) // 80 24: pattern, r
  * The names of the files matching `pattern` (the folders beside them
  * entered when `recurse` is set, their names in front), packed into `buf`
  * (bufSize bytes) as consecutive NUL-terminated strings, `max` of them at
- * most (0: no limit).  Pushes the number of names, or -1 when the buffer
- * was too small for them.  Without a buffer (0) nothing is stored and the
- * answer is the number of bytes the names take.
+ * most.  Pushes the number of names, or -1 when the buffer was too small
+ * for them.
+ *
+ * From 1.584 on a limit of 0 is no limit, and without a buffer (0) nothing
+ * is stored and the answer is the number of bytes the names take.  Up to
+ * 1.573 the original faults in both cases as soon as there is a name to
+ * store.
  */
 static int Opcode_Sys_ListFiles(OpenBGI_t* o, Thread_t* t) // 80 25: buf, bufSize, pattern, recurse, max → n
 {
@@ -419,6 +428,14 @@ static int Opcode_Sys_ListFiles(OpenBGI_t* o, Thread_t* t) // 80 25: buf, bufSiz
 	int fault = 0, n;
 	if(!pattern)
 		SYS_ERROR(o, t, MSG_BAD_POINTER, 0u);
+	if(o->engine.profile->gen <= GEN_1_573)
+	{
+		n = FindFilesOld(o, 1, buf, bufSize, pattern, (int)recurse, max, &fault);
+		if(fault)
+			ScriptError(o, MSG_SOMETHING_WRONG, t);
+		Thread_Push(t, (uint32_t)n);
+		return 0;
+	}
 	n = FindFiles(o, buf, bufSize, &bytes, pattern, (int)recurse, NULL, max, &fault);
 	if(fault)
 		ScriptError(o, MSG_SOMETHING_WRONG, t);
@@ -2670,11 +2687,11 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0xB4, Opcode_Sys_SemWait, GEN_FIRST, GEN_LAST},
 		{0xB5, Opcode_Sys_SemRelease, GEN_FIRST, GEN_LAST},
 		{0xB6, Opcode_Sys_SemQuery, GEN_FIRST, GEN_LAST},
-		{0xB0, Opcode_Sys_LockNew, GEN_1_653, GEN_LAST},
-		{0xB1, Opcode_Sys_LockDelete, GEN_1_653, GEN_LAST},
-		{0xB4, Opcode_Sys_LockEnter, GEN_1_653, GEN_LAST},
-		{0xB5, Opcode_Sys_LockEnter, GEN_1_653, GEN_LAST},
-		{0xB6, Opcode_Sys_LockLeave, GEN_1_653, GEN_LAST},
+		{0xB0, Opcode_Sys_LockNew, GEN_1_647, GEN_LAST},
+		{0xB1, Opcode_Sys_LockDelete, GEN_1_647, GEN_LAST},
+		{0xB4, Opcode_Sys_LockEnter, GEN_1_647, GEN_LAST},
+		{0xB5, Opcode_Sys_LockEnter, GEN_1_647, GEN_LAST},
+		{0xB6, Opcode_Sys_LockLeave, GEN_1_647, GEN_LAST},
 		{0xC0, Opcode_Sys_SdcEncodeAsync, GEN_FIRST, GEN_LAST},
 		{0xC1, Opcode_Sys_SdcDecode, GEN_FIRST, GEN_LAST},
 		{0xC4, Opcode_Sys_DcfsEncodeAsync, GEN_FIRST, GEN_LAST},

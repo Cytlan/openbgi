@@ -67,6 +67,8 @@ static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	{"1.616", GEN_1_616, 172, LAYOUT_D, BOOT_B},
 	{"1.636", GEN_1_636, 172, LAYOUT_D, BOOT_C},
 	{"1.640", GEN_1_640, 172, LAYOUT_D, BOOT_C},
+	{"1.647", GEN_1_647, 172, LAYOUT_D, BOOT_C},
+	{"1.647.2", GEN_1_647_2, 172, LAYOUT_D, BOOT_C},
 	{"1.653", GEN_1_653, 172, LAYOUT_D, BOOT_C},
 	{"1.654", GEN_1_654, 172, LAYOUT_D, BOOT_C},
 	{"1.659", GEN_1_659, 172, LAYOUT_D, BOOT_C},
@@ -216,6 +218,8 @@ static const struct
 	{"KodomoNoAsobi", "1.616", "6139b78eeb682f01", NULL},
 	{"SenNoHatouTsukisomeNoKouki", "1.636", "65984daa7839388a", NULL},
 	{"Tayutama2AS", "1.640", "3dbb76da6baa9730", NULL},
+	{"SubarashikihibiHD", "1.647", NULL, NULL},
+	{"AmazingGrace", "1.647.2", NULL, NULL},
 	{"WakabaironoQuartet", "1.653", "356c723797b811b1", NULL},
 	{"NekoTsukuSakura", "1.654", "5a7697688ca95d06", NULL},
 	// Yoake mae yori Ruri iro na (August), 1.658.2: the Windows 10 release, its PS2 and

@@ -187,8 +187,8 @@ int32_t Text_GetIndent(OpenBGI_t* o)
 /* "91 9A": store the parameter of text function `func` (0, or 0x80000000 +
  * n) in o->text.textFunc.  Each build accepts the numbers it had: none
  * before 1.573, function 0 only before 1.616, up to 0x80000001 in 1.616,
- * up to 0x80000002 in 1.636, up to 0x80000003 before 1.653, up to
- * 0x80000008 before 1.659, up to 0x80000009 before 1.669, up to 0x8000000A
+ * up to 0x80000002 in 1.636, up to 0x80000003 before 1.647, up to
+ * 0x80000005 before 1.652, up to 0x80000008 before 1.659, up to 0x80000009 before 1.669, up to 0x8000000A
  * from then on.  0 ok, 0x80000007 unknown number, 0x80000008 bad
  * parameter.  Function 0x80000001 refuses a negative parameter; 0x80000005
  * takes only 0 and 1 and silently ignores the rest. */
@@ -204,8 +204,10 @@ uint32_t Text_SetFunction(OpenBGI_t* o, uint32_t func, int32_t param)
 		count = 3;
 	else if(gen < GEN_1_640)
 		count = 4;
-	else if(gen < GEN_1_653)
+	else if(gen < GEN_1_647)
 		count = 5;
+	else if(gen < GEN_1_653)
+		count = 7;
 	else if(gen < GEN_1_659)
 		count = 10;
 	else if(gen < GEN_1_669)

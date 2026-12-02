@@ -774,7 +774,7 @@ static int Opcode_Sys81_FileSeek(OpenBGI_t* o, Thread_t* t) // 81 2B (1.573 on):
 void Vm_Optable81Init(OpenBGI_t* o)
 {
 	static const OpEntry_t ops[] = {
-		{0x00, Opcode_Sys81_SetTextEncoding, GEN_1_653, GEN_LAST},
+		{0x00, Opcode_Sys81_SetTextEncoding, GEN_1_647_2, GEN_LAST},
 		{0x10, Opcode_Sys81_KeyRepeatNew, GEN_1_69_451, GEN_LAST},
 		{0x11, Opcode_Sys81_KeyboardState, GEN_1_69_472, GEN_LAST},
 		{0x1F, Opcode_Sys81_SetTweenKeyMask, GEN_1_69_451, GEN_LAST},

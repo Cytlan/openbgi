@@ -715,7 +715,7 @@ void Vm_Optable92Init(OpenBGI_t* o)
 		{0x98, Opcode_Gfx2_TextSetCharImage, GEN_1_588, GEN_LAST},
 		{0x9D, Opcode_Gfx2_SetLinkFont, GEN_1_529, GEN_LAST},
 		{0x9E, Opcode_Gfx2_TakeLinks, GEN_1_529, GEN_LAST},
-		{0x99, Opcode_Gfx2_TextAbcWidths, GEN_1_653, GEN_LAST},
+		{0x99, Opcode_Gfx2_TextAbcWidths, GEN_1_647, GEN_LAST},
 		{0x9B, Opcode_Gfx2_TextLayoutParam, GEN_1_636, GEN_LAST},
 		{0x9F, Opcode_Gfx2_SetLinkColour, GEN_1_529, GEN_LAST},
 		{0xF0, Opcode_Gfx2_MoviePlayArc, GEN_1_494, GEN_LAST},
