@@ -678,13 +678,43 @@ static int Opcode_Memcmp(OpenBGI_t* o, Thread_t* t) // 63: a, b, n → eq
 	return 0;
 }
 
-/* 1.573 on: the length of the vector (x, y, z), truncated.  The original
- * works in the x87; a length that does not fit gives 0x80000000 there. */
+/* 1.573 on: the length of the vector (x, y, z), truncated.  The builds
+ * differ where the numbers are large:
+ *   up to 1.651   the operands and the length are single-precision floats
+ *                 (a length of 0x7fffffff comes out as 0x80000000);
+ *   1.573         the length is converted through 64 bits, and its low 32
+ *                 bits are pushed; the later builds push 0x80000000 for a
+ *                 length that does not fit;
+ *   1.652 on      double precision throughout.
+ * Up to 1.651 each square is exact and then rounded to single precision,
+ * and the second sum and the root are single precision.  The first sum
+ * is double precision in 1.573 and single precision after it. */
 static int Opcode_VecLen(OpenBGI_t* o, Thread_t* t) // 44: x, y, z → length
 {
 	int32_t z = (int32_t)Thread_Pop(t), y = (int32_t)Thread_Pop(t), x = (int32_t)Thread_Pop(t);
-	double r = sqrt((double)x * (double)x + (double)y * (double)y + (double)z * (double)z);
-	Thread_Push(t, r >= 2147483648.0 ? 0x80000000u : (uint32_t)(int32_t)r);
+	int gen = (int)o->engine.profile->gen;
+	double r;
+	if(gen >= GEN_1_653)
+		r = sqrt((double)x * (double)x + (double)y * (double)y + (double)z * (double)z);
+	else
+	{
+		// volatile: each step is rounded to single precision, whatever the compiler keeps in its registers
+		volatile float xx = (float)((double)x * (double)x), yy = (float)((double)y * (double)y), zz = (float)((double)z * (double)z);
+		volatile float sum;
+		if(gen < GEN_1_588)
+			sum = (float)((double)xx + (double)yy + (double)zz); // x² + y² is not rounded before z² is added
+		else
+		{
+			sum = xx + yy;
+			sum = sum + zz;
+		}
+		volatile float root = (float)sqrt((double)sum);
+		r = (double)root;
+	}
+	if(gen < GEN_1_588)
+		Thread_Push(t, (uint32_t)(int64_t)r);
+	else
+		Thread_Push(t, r >= 2147483648.0 ? 0x80000000u : (uint32_t)(int32_t)r);
 	return 0;
 }
 
@@ -724,14 +754,15 @@ static int Opcode_ArrayFind(OpenBGI_t* o, Thread_t* t) // 65: array, size, count
 	int32_t count = (int32_t)Thread_Pop(t), size = (int32_t)Thread_Pop(t);
 	const uint8_t* array = (const uint8_t*)PopPtr(o, t);
 	int32_t found = -1;
-	if(count > 0 && size > 0)
+	if(count > 0 && size == 0)
+		found = 0; // elements of no bytes are equal: the first one
+	else if(count > 0 && size > 0)
 	{
 		if(!key || !array)
 			NullPointer(o, t);
-		else
-			for(int32_t i = 0; i < count && found < 0; i++)
-				if(memcmp(array + (size_t)i * (size_t)size, key, (size_t)size) == 0)
-					found = i;
+		for(int32_t i = 0; i < count && found < 0; i++)
+			if(memcmp(array + (size_t)i * (size_t)size, key, (size_t)size) == 0)
+				found = i;
 	}
 	Thread_Push(t, (uint32_t)found);
 	return 0;

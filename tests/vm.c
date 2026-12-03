@@ -2306,6 +2306,12 @@ static void TestCombined(OpenBGI_t* o)
 	PushI32(&a, 0x20000);
 	Op(&a, 0x56);
 	CHECK(Eval(o, &a) == 0xfffd0000u);
+	a.len = 0; // double precision from 1.652 on: the largest number keeps its length
+	PushI32(&a, 0x7fffffff);
+	PushI32(&a, 0);
+	PushI32(&a, 0);
+	Op(&a, 0x44);
+	CHECK(Eval(o, &a) == 0x7fffffff);
 	CHECK(o->vm.optablemain[0x64] != NULL && o->vm.optablemain[0x65] != NULL);
 	{ // its dynamic blocks are those of every build since 1.535: tags from 0x10, 26 bits of offset
 		uint32_t args[1], blk;
