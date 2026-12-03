@@ -678,6 +678,65 @@ static int Opcode_Memcmp(OpenBGI_t* o, Thread_t* t) // 63: a, b, n → eq
 	return 0;
 }
 
+/* 1.573 on: the length of the vector (x, y, z), truncated.  The original
+ * works in the x87; a length that does not fit gives 0x80000000 there. */
+static int Opcode_VecLen(OpenBGI_t* o, Thread_t* t) // 44: x, y, z → length
+{
+	int32_t z = (int32_t)Thread_Pop(t), y = (int32_t)Thread_Pop(t), x = (int32_t)Thread_Pop(t);
+	double r = sqrt((double)x * (double)x + (double)y * (double)y + (double)z * (double)z);
+	Thread_Push(t, r >= 2147483648.0 ? 0x80000000u : (uint32_t)(int32_t)r);
+	return 0;
+}
+
+// 1.640 on: the product of two 16.16 numbers, through a 64-bit product
+static int Opcode_Fixmul(OpenBGI_t* o, Thread_t* t) // 56: a, b → a * b >> 16
+{
+	int32_t b = (int32_t)Thread_Pop(t), a = (int32_t)Thread_Pop(t);
+	Thread_Push(t, (uint32_t)(((int64_t)a * (int64_t)b) >> 16));
+	return 0;
+}
+
+// 1.588 on: `count` copies of the element of `size` bytes at `src`, one after the other from `dst`
+static int Opcode_ArrayFill(OpenBGI_t* o, Thread_t* t) // 64: dst, size, count, src →
+{
+	const uint8_t* src = (const uint8_t*)PopPtr(o, t);
+	int32_t count = (int32_t)Thread_Pop(t), size = (int32_t)Thread_Pop(t);
+	uint8_t* dst = (uint8_t*)PopPtr(o, t);
+	if(count <= 0 || size <= 0)
+		return 0;
+	if(!src || !dst)
+	{
+		NullPointer(o, t);
+		return 0;
+	}
+	for(int32_t i = 0; i < count; i++)
+		memmove(dst + (size_t)i * (size_t)size, src, (size_t)size);
+	if(o->vm.follow.live)
+		for(int32_t i = 0; i < count; i++)
+			Follow_Copied(o, dst + (size_t)i * (size_t)size, src, (uint32_t)size);
+	return 0;
+}
+
+// 1.588 on: the index of the first of `count` elements of `size` bytes at `array` equal to the one at `key`, or -1
+static int Opcode_ArrayFind(OpenBGI_t* o, Thread_t* t) // 65: array, size, count, key → index
+{
+	const uint8_t* key = (const uint8_t*)PopPtr(o, t);
+	int32_t count = (int32_t)Thread_Pop(t), size = (int32_t)Thread_Pop(t);
+	const uint8_t* array = (const uint8_t*)PopPtr(o, t);
+	int32_t found = -1;
+	if(count > 0 && size > 0)
+	{
+		if(!key || !array)
+			NullPointer(o, t);
+		else
+			for(int32_t i = 0; i < count && found < 0; i++)
+				if(memcmp(array + (size_t)i * (size_t)size, key, (size_t)size) == 0)
+					found = i;
+	}
+	Thread_Push(t, (uint32_t)found);
+	return 0;
+}
+
 /* 1.529 on: the byte offset of the first occurrence of `pat` in `s`, or -1
  * when there is none.  A plain byte search (the CRT strstr), unlike the
  * Shift-JIS-aware search of "67". */
@@ -1795,6 +1854,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x40, Opcode_Select, GEN_FIRST, GEN_LAST},
 		{0x42, Opcode_Muldiv, GEN_FIRST, GEN_LAST},
 		{0x43, Opcode_Atan2, GEN_1_69_461, GEN_LAST},
+		{0x44, Opcode_VecLen, GEN_FIRST, GEN_LAST},
 		{0x47, Opcode_MuldivStore, GEN_1_69_476, GEN_1_529}, // in some builds of 1.69/480 .. 1.530 (1.662 on has another instruction under the number)
 		{0x48, Opcode_Sin, GEN_FIRST, GEN_LAST},
 		{0x49, Opcode_Cos, GEN_FIRST, GEN_LAST},
@@ -1803,10 +1863,13 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x52, Opcode_Mul64, GEN_1_69_461, GEN_LAST},
 		{0x53, Opcode_Div64, GEN_1_69_461, GEN_LAST},
 		{0x54, Opcode_Mod64, GEN_1_69_461, GEN_LAST},
+		{0x56, Opcode_Fixmul, GEN_FIRST, GEN_LAST},
 		{0x60, Opcode_Memcpy, GEN_FIRST, GEN_LAST},
 		{0x61, Opcode_Memclr, GEN_FIRST, GEN_LAST},
 		{0x62, Opcode_Memset, GEN_FIRST, GEN_LAST},
 		{0x63, Opcode_Memcmp, GEN_FIRST, GEN_LAST},
+		{0x64, Opcode_ArrayFill, GEN_FIRST, GEN_LAST},
+		{0x65, Opcode_ArrayFind, GEN_FIRST, GEN_LAST},
 		{0x66, Opcode_Strstr, GEN_1_494, GEN_LAST},
 		{0x67, Opcode_Strreplace, GEN_FIRST, GEN_LAST},
 		{0x68, Opcode_Strlen, GEN_FIRST, GEN_LAST},

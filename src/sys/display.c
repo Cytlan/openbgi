@@ -76,12 +76,15 @@ int Display_SizeCount(OpenBGI_t* o)
 	return gen >= GEN_1_678 ? 16 : gen >= GEN_1_69_476 ? 8 : 4;
 }
 
-// "81 60" (1.492 on): redefine a size entry; 0 ok, 1 bad index, 2 bad size.
+/* "81 60" (1.492 on): redefine a size entry; 0 ok, 1 bad index, 2 bad size.
+ * From 1.658 on the originals take the indexes up to 15, where the modes
+ * (Display_SizeCount) still end at 7 here until 1.678.  They refuse a
+ * width or a height of 0 and take any other, a negative one too. */
 int Display_SetSizeEntry(OpenBGI_t* o, int idx, int w, int h)
 {
-	if((unsigned)idx >= (unsigned)Display_SizeCount(o))
+	if((unsigned)idx >= (unsigned)(o->engine.profile->gen >= GEN_1_659 ? DISPLAY_SIZES : Display_SizeCount(o)))
 		return 1;
-	if(w <= 0 || h <= 0)
+	if(w == 0 || h == 0)
 		return 2;
 	o->display.screenWidths[idx] = w;
 	o->display.screenHeights[idx] = h;

@@ -214,6 +214,7 @@ that have no handler.
 | 1.29 | 37 opcodes have no handler. 31 of them take or leave something else than in 1.58 (`80 1A 1B 1C 38 62 98 99 9C 9D F7 FC FE`, `90 19 1A 1B 1C 1D 1E 43 48 55 56 66 8B 8C 9A`, `91 98`, `A0 12 14 15`, `C0 10`): the handlers of the later form are not used for them (`Engine_OtherFormUpTo`). No later build has the other 6 (`80 FF`, `90 8E`, `90 8F`, `A0 13`, `C0 14`, `C0 15`) |
 | 1.52 | 11 opcodes have no handler. 10 take or leave something else than in 1.58 (`80 62`, `80 F7`, `91 98`, `92 1C 1D 1E 1F`, `A0 12 14 15`); `A0 13` is in no later build |
 | `81 B0`, `81 B7` (1.573 on) | Missing; used by `recoveryrip._bp` of one game |
+| `5D`, `80 26`, `81 2C`, `81 2D`, `81 39`, `81 B8`, `81 E0`, `91 0A`, `91 69`, `91 BB`, `92 94`, `92 95`, `92 F6`, `C0 06` | Missing; system programs of some games from 1.573 on hold them |
 | `90 5D` (1.588 on) | The 3-D sprite: rotations are ignored |
 | `B0 8C` (1.610 on) | The list-selection dialog answers "cancelled" |
 | `81 6C` (1.669) | The renderer's output size is stored only |
@@ -221,7 +222,7 @@ that have no handler.
 | `80 EC..EE` (1.636 on) | Plug-in DLLs: answered as "no such plug-in" |
 | `77` (1.678 on) | The debugging window's counters read 0. No handler in the older generations |
 | `91 0A` (1.678 on) | A switch of the picture routines: answered, nothing changes. No handler in the older generations |
-| 1.678, 1.685 | 206 and 217 opcodes have no handler. The programs of Subarashiki Hibi 15th (1.685) use none of them |
+| 1.678, 1.685 | 202 and 213 opcodes have no handler. The programs of Subarashiki Hibi 15th (1.685) use none of them |
 | `91 99` with 0 (1.667 on) | The original then places a glyph by the font's own widths. Here the glyphs get no gap |
 | UTF-8 strings without `81 00` (1.653 on) | The original reads a UTF-8 string as UTF-8 in either mode. Here only after `81 00` or `obgi.text_encoding(1)` |
 

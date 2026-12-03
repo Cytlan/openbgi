@@ -2284,7 +2284,29 @@ static void TestCombined(OpenBGI_t* o)
 	CHECK(Run(o, &a) == -1); // "03" is no instruction of 1.667
 	CHECK(o->vm.optablemain[0xee] == NULL && o->vm.optablemain[0x13] == NULL && o->vm.optablemain[OBGI_BYTE] != NULL);
 	Display_InitSizeTable(o);
-	CHECK(Display_SizeCount(o) == 8 && Display_SetSizeEntry(o, 8, 1280, 960) == 1);
+	CHECK(Display_SizeCount(o) == 8 && Display_SetSizeEntry(o, 16, 1280, 960) == 1); // eight modes; "81 60" takes the indexes up to 15 from 1.658 on
+	CHECK(Display_SetSizeEntry(o, 15, 1280, 960) == 0 && Display_SetSizeEntry(o, 15, 0, 960) == 2 && Display_SetSizeEntry(o, 15, 1280, -1) == 0);
+	CHECK(Display_SetSizeEntry(o, 15, -1, 960) == 0 && Display_SetSizeEntry(o, 15, 1280, 0) == 2); // only a width or a height of 0 is refused
+	Display_InitSizeTable(o);
+	// "44" the length of a vector, "56" the product of two 16.16 numbers
+	a.len = 0;
+	PushI32(&a, 3);
+	PushI32(&a, 0xfffffffcu);
+	PushI32(&a, 12);
+	Op(&a, 0x44);
+	CHECK(Eval(o, &a) == 13);
+	a.len = 0;
+	PushI32(&a, 0x7fffffff);
+	PushI32(&a, 0x7fffffff);
+	PushI32(&a, 0x7fffffff);
+	Op(&a, 0x44);
+	CHECK(Eval(o, &a) == 0x80000000u);
+	a.len = 0;
+	PushI32(&a, 0xfffe8000u);
+	PushI32(&a, 0x20000);
+	Op(&a, 0x56);
+	CHECK(Eval(o, &a) == 0xfffd0000u);
+	CHECK(o->vm.optablemain[0x64] != NULL && o->vm.optablemain[0x65] != NULL);
 	{ // its dynamic blocks are those of every build since 1.535: tags from 0x10, 26 bits of offset
 		uint32_t args[1], blk;
 		args[0] = 0x1000;

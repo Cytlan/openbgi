@@ -600,7 +600,8 @@ static int Opcode_Gfx2_TextSetCharImage(OpenBGI_t* o, Thread_t* t)
 	}
 }
 
-/* 92 1A (1.492 on): dst, src, src2, x, y, ratio →
+/* 92 1A (1.69/480 on): dst, x, y, src, src2, ratio →  (the place before
+ * the sources: the originals say so)
  * dst becomes a gray bitmap of the back buffer's size holding, at (x, y),
  * the alpha of src (a 32-bit bitmap), blended with the alpha of src2 by
  * ratio / 256 when src2 is given (-1: none), and 0 everywhere else
@@ -608,8 +609,8 @@ static int Opcode_Gfx2_TextSetCharImage(OpenBGI_t* o, Thread_t* t)
  * missing source, sources of different pixel modes. */
 static int Opcode_Gfx2_AlphaToScreenGray(OpenBGI_t* o, Thread_t* t)
 {
-	int ratio = (int)Thread_Pop(t), y = (int)Thread_Pop(t), x = (int)Thread_Pop(t);
-	int src2 = (int)Thread_Pop(t), src = (int)Thread_Pop(t), dst = (int)Thread_Pop(t);
+	int ratio = (int)Thread_Pop(t), src2 = (int)Thread_Pop(t), src = (int)Thread_Pop(t);
+	int y = (int)Thread_Pop(t), x = (int)Thread_Pop(t), dst = (int)Thread_Pop(t);
 	switch(BmpOp_AlphaToScreenGray(o, dst, src, src2, x, y, ratio))
 	{
 		case 0x80000009u: GFX_ERROR(o, t, MSG_GEN_DST_INVALID, dst); break;
@@ -719,7 +720,7 @@ void Vm_Optable92Init(OpenBGI_t* o)
 		{0x98, Opcode_Gfx2_TextSetCharImage, GEN_1_588, GEN_LAST},
 		{0x9D, Opcode_Gfx2_SetLinkFont, GEN_1_521, GEN_LAST},
 		{0x9E, Opcode_Gfx2_TakeLinks, GEN_1_521, GEN_LAST},
-		{0x99, Opcode_Gfx2_TextAbcWidths, GEN_1_647, GEN_LAST},
+		{0x99, Opcode_Gfx2_TextAbcWidths, GEN_1_644, GEN_LAST},
 		{0x9B, Opcode_Gfx2_TextLayoutParam, GEN_1_636, GEN_LAST},
 		{0x9F, Opcode_Gfx2_SetLinkColour, GEN_1_521, GEN_LAST},
 		{0xF0, Opcode_Gfx2_MoviePlayArc, GEN_1_494, GEN_LAST},
