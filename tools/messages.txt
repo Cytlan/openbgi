@@ -32,6 +32,7 @@ MSG_STACK_FULL	スタック領域が不足しています	Insufficient stack are
 MSG_FMT_INCOMPLETE	型フィールド文字が不完全な記述で終了しています	A type field character ends in an incomplete description
 MSG_FMT_BAD_TYPE	使用が許可されていない型フィールド文字 [ %c ] が検出されました	A disallowed type field character [ %c ] was detected
 MSG_FMT_TOO_MANY	書式付き文字列内に型フィールド文字は16個までしか記述できません	At most 16 type field characters may appear in a format string
+MSG_FMT_TOO_MANY_8	書式付き文字列内に型フィールド文字は8個までしか記述できません	At most 8 type field characters may appear in a format string
 MSG_ALLOC_TOO_BIG	無効なサイズ [ %d ] のメモリ領域を確保しようとしました\nメモリサイズは最大で [ %d ] までしか確保できません	Attempted to allocate a memory area of invalid size [ %d ]\nAt most [ %d ] bytes of memory can be allocated
 MSG_LALLOC_FAILED	ローカルメモリの確保に失敗しました	Local memory allocation failed
 MSG_NOT_LOCAL_PTR	指定されたポインタ [ $%X ] はローカルメモリのポインタではありません	The specified pointer [ $%X ] is not a local memory pointer
@@ -51,7 +52,10 @@ MSG_UNDEF_SYS7F	未定義のシステム制御命令 $7F%02X を検出しまし�
 MSG_UNDEF_SYS81	未定義のシステム制御命令 $81%02X を検出しました	Undefined system control instruction $81%02X encountered
 MSG_UNDEF_EVAL	未定義の評価命令 $D0%02X を検出しました	Undefined evaluation instruction $D0%02X encountered
 MSG_UNDEF_EXTE0	未定義の拡張命令 $E0%02X を検出しました	Undefined extended instruction $E0%02X encountered
-MSG_UNDEF_OBGI	未定義の OpenBGI 拡張命令 $EF%02X を検出しました	Undefined OpenBGI extension instruction $EF%02X encountered
+MSG_UNDEF_OBGI	未定義の OpenBGI 拡張命令 $C8%02X を検出しました	Undefined OpenBGI extension instruction $C8%02X encountered
+MSG_OBGI_BAD_FILE	%s はプログラムファイルではありません	%s is not a program file
+MSG_OBGI_WAITS	obgi._bp では待機やメッセージボックスを使用できません	obgi._bp can neither wait nor show a box: it runs before the game starts
+MSG_OBGI_ENDLESS	obgi._bp が終了しません	obgi._bp does not come to an end
 MSG_THREAD_CODE_FULL	生成されたスレッドのコード領域のサイズが不足しているので、プログラム [ %s : %s ] を読み込むことができません	The code area of the created thread is too small, so the program [ %s : %s ] cannot be loaded
 MSG_CHILD_CODE_FULL	指定されたサイズ [ %d ] のコード領域を親スレッドに確保することができません	A code area of the specified size [ %d ] cannot be reserved in the parent thread
 MSG_CHILD_DATA_FULL	指定されたサイズ [ %d ] のスタック領域を親スレッドに確保することができません	A stack area of the specified size [ %d ] cannot be reserved in the parent thread
@@ -156,10 +160,12 @@ MSG_BMP_COMPRESSED	指定されたBMPファイル [ %s : %s ] は圧縮されて
 MSG_BMP_BAD_SIZE	指定されたBMPファイル [ %s : %s ] は無効なサイズのデータです	The specified BMP file [ %s : %s ] has an invalid size
 MSG_BMP_OUT_OF_MEMORY	指定されたBG/BMPファイル [ %s : %s ] はメモリ不足のため読み込めません	The specified BG/BMP file [ %s : %s ] cannot be loaded for lack of memory
 MSG_BAD_PIXEL_MODE_NO	無効なピクセルモード [ %d ] が指定されています	An invalid pixel mode [ %d ] is specified
+MSG_BAD_BITMAP_SIZE	無効なビットマップサイズ [ %d × %d ] が指定されています	An invalid bitmap size [ %d x %d ] is specified
 MSG_BMP_NOT_EXIST	指定されたビットマップ [ %d ] は存在しません	The specified bitmap [ %d ] does not exist
 MSG_BMP_GET_BAD_SIZE	指定されたイメージの格納先のサイズ [ %d ] ではイメージを取得できません	The image cannot be fetched into a destination of the specified size [ %d ]
 MSG_BMP_DST_NOT_EXIST	指定された出力先ビットマップ [ %d ] は存在しません	The specified destination bitmap [ %d ] does not exist
 MSG_BMP_SRC_NOT_EXIST	指定された出力元ビットマップ [ %d ] は存在しません	The specified source bitmap [ %d ] does not exist
+MSG_BMP_POS_OUTSIDE	指定された出力座標 [ %d , %d ] では出力先ビットマップ [ %d ] の範囲外になります	The specified output coordinates [ %d , %d ] fall outside destination bitmap [ %d ]
 MSG_BMP_MODE_MISMATCH	出力先ビットマップ [ %d ] と出力元ビットマップ [ %d ] のピクセルモードには互換性がありません	The pixel modes of destination bitmap [ %d ] and source bitmap [ %d ] are incompatible
 MSG_GRAY_NOT_EXIST	指定された参照元グレイスケール [ %d ] は存在しません	The specified reference grayscale [ %d ] does not exist
 MSG_BMP_NOT_GRAY	指定されたビットマップ [ %d ] はグレイスケールではありません	The specified bitmap [ %d ] is not a grayscale
