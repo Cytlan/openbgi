@@ -89,6 +89,18 @@ static void AlphaCopy16(Bmp_t* dst, const Bmp_t* src)
 	}
 }
 
+/* Whether a pixel with alpha 0xfe or 0xff is copied as it is into an RGB32
+ * target (Blit_SetOpaqueCopy).  The builds 1.66 to 1.69/486 blend every
+ * pixel with the weight (a >> 1) / 128, which is 127 / 128 at most: white
+ * comes out as fd fd fd.  The builds before and after them copy such a
+ * pixel.  One engine draws at a time, so the choice is the program's. */
+static int gOpaqueCopy;
+
+void Blit_SetOpaqueCopy(int on)
+{
+	gOpaqueCopy = on;
+}
+
 /* RGB32 <- ARGB32: d += (s - d) * (a >> 1) >> 7 for pixels with
  * alpha >= 2 (lanes B G R; the top byte keeps d's value) */
 static void AlphaCopy32_To1(Bmp_t* dst, const Bmp_t* src)
@@ -96,7 +108,18 @@ static void AlphaCopy32_To1(Bmp_t* dst, const Bmp_t* src)
 	const BlitRows_t* rows = BlitRows_Current();
 	int y;
 	for(y = 0; y < src->h; y++)
-		rows->alphaCopy((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w);
+	{
+		uint32_t* d = (uint32_t*)ROW(dst, y);
+		const uint32_t* s = (const uint32_t*)ROW(src, y);
+		rows->alphaCopy(d, s, src->w);
+		if(gOpaqueCopy)
+		{
+			int x;
+			for(x = 0; x < src->w; x++)
+				if(s[x] >= 0xfe000000u)
+					d[x] = (d[x] & 0xff000000u) | (s[x] & 0x00ffffffu);
+		}
+	}
 }
 
 // ARGB32 <- ARGB32: "over" with the destination alpha (the rows' overAlpha)
@@ -219,6 +242,11 @@ static void Blend32_2to2(Bmp_t* dst, const Bmp_t* src, int level)
 {
 	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level <= 0x100);
 	int y;
+	if(gBlitArithmetic >= BLIT_ARITH_614 && level >= 0 && level <= 0x100)
+	{
+		Later_OverAlphaLevel(dst, src, 0x100 - level);
+		return;
+	}
 	for(y = 0; y < src->h; y++)
 		rows->overAlphaLevel((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, 0x100 - level);
 }
@@ -596,7 +624,9 @@ void Blit_Dim(Bmp_t* dst, const Bmp_t* src, int level)
 				Dim32(dst, src, level);
 			break;
 		case PM_ARGB32:
-			if(dst->mode == PM_RGB32)
+			if(dst->mode == PM_RGB32 && gBlitArithmetic >= BLIT_ARITH_636 && level <= 0x100)
+				Later_DimAlpha(dst, src, 0x100 - level);
+			else if(dst->mode == PM_RGB32)
 				Dim32_2to1(dst, src, level);
 			else if(dst->mode == PM_ARGB32)
 				Dim32_2to2(dst, src, level);
@@ -652,6 +682,8 @@ void Blit_Tint(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 	{
 		if(colour == 0)
 			Dim32(dst, src, level);
+		else if(gBlitArithmetic >= BLIT_ARITH_636 && level >= 0 && level <= 0x100)
+			Later_Tint(dst, src, colour, level);
 		else
 			Tint32(dst, src, colour, level);
 	}

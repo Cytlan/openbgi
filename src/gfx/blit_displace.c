@@ -74,6 +74,56 @@ static void Displace_Int2(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const
 	}
 }
 
+static int gDisplaceWhole;
+
+/* The displacement without a level by build (Blit_SetDisplace).  Up to
+ * 1.622 the vector is halved first, so a place has a fraction of 3 bits.
+ * From 1.636 on the vector is taken as it is: a fraction of 4 bits. */
+void Blit_SetDisplace(int whole)
+{
+	gDisplaceWhole = whole;
+}
+
+/* Displace_Sample (blit_sample.h) for a vector in 12.4: the 2 x 2
+ * neighbourhood read the same way, mixed with 4-bit fractions */
+static uint32_t Displace_Sample4(const Bmp_t* src, int rowOff, int x, uint32_t v, int rowBytes, int totalBytes)
+{
+	int dx = (int16_t)(v & 0xffff), dy = (int16_t)(v >> 16);
+	int fx = dx & 15, fy = dy & 15;
+	int colOff = (x + (dx >> 4)) * 4;
+	int r0 = rowOff + (dy >> 4) * src->pitch;
+	uint32_t p00 = 0, p01 = 0, p10 = 0, p11 = 0;
+	int i, out = 0;
+	if((unsigned)r0 < (unsigned)totalBytes)
+	{
+		if((unsigned)colOff < (unsigned)rowBytes)
+			p00 = *(const uint32_t*)(const void*)(src->pixels + r0 + colOff);
+		if((unsigned)(colOff + 4) < (unsigned)rowBytes)
+			p01 = *(const uint32_t*)(const void*)(src->pixels + r0 + colOff + 4);
+	}
+	if(fy)
+	{
+		int r1 = r0 + src->pitch;
+		if((unsigned)r1 < (unsigned)totalBytes)
+		{
+			if((unsigned)colOff < (unsigned)rowBytes)
+				p10 = *(const uint32_t*)(const void*)(src->pixels + r1 + colOff);
+			if((unsigned)(colOff + 4) < (unsigned)rowBytes)
+				p11 = *(const uint32_t*)(const void*)(src->pixels + r1 + colOff + 4);
+		}
+	}
+	for(i = 0; i < 32; i += 8)
+	{
+		int a = (int)((p00 >> i) & 0xff), b = (int)((p01 >> i) & 0xff);
+		int c = (int)((p10 >> i) & 0xff), e = (int)((p11 >> i) & 0xff);
+		int h0 = (((a - b) * (16 - fx)) >> 4) + b;
+		int h1 = (((c - e) * (16 - fx)) >> 4) + e;
+		int v8 = (((h0 - h1) * (16 - fy)) >> 4) + h1;
+		out |= (v8 < 0 ? 0 : v8 > 255 ? 255 : v8) << i;
+	}
+	return (uint32_t)out;
+}
+
 /* The three smooth displacements, a row at a time (BlitRows_t.displace;
  * the sample is Displace_Sample of blit_sample.h): kind 0 takes the
  * vector halved (12.4 -> 13.3), kind 1 scales it by the level, kind 2
@@ -82,6 +132,19 @@ static void Displace_Smooth(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, con
 {
 	const BlitRows_t* rows = ROWS_FOR(level >= 0 && level < 0x100);
 	int y;
+	if(kind == 0 && gDisplaceWhole)
+	{
+		const int rowBytes = src->w * 4, totalBytes = src->h * src->pitch;
+		int x;
+		for(y = 0; y < src->h; y++)
+		{
+			const uint32_t* v = (const uint32_t*)ROW(vec1, y);
+			uint32_t* d = (uint32_t*)ROW(dst, y);
+			for(x = 0; x < src->w; x++)
+				d[x] = Displace_Sample4(src, y * src->pitch, x, v[x], rowBytes, totalBytes);
+		}
+		return;
+	}
 	for(y = 0; y < src->h; y++)
 		rows->displace((uint32_t*)ROW(dst, y), src->w, src, 0, y, (const uint32_t*)ROW(vec1, y), vec2 ? (const uint32_t*)ROW(vec2, y) : NULL, kind, level);
 }
@@ -157,6 +220,19 @@ static inline uint64_t BlurLanes(uint32_t p, int shift, uint64_t keep)
  * A row in two steps: the window's sums for every pixel - the four lanes
  * in one 64-bit word, none of which outgrows its 16 bits - and then the
  * averages from the sums (BlitRows_t.blurFinish). */
+static int gBlurLater;
+
+/* The blur's arithmetic by build (Blit_SetBlur).  Up to 1.622: the bytes
+ * are shifted down by 0 to 2 bits as the window grows, and the average
+ * is sum * (0x10003 / n) >> 16, shifted back up.  From 1.636 on: the
+ * bytes are always shifted down by one bit, and the average is sum * q
+ * >> 15 with q = 65536 / n rounded up.  A window over one colour then
+ * gives that colour. */
+void Blit_SetBlur(int later)
+{
+	gBlurLater = later;
+}
+
 static void BoxBlur(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 {
 	const BlitRows_t* rows = BlitRows_Current();
@@ -174,6 +250,11 @@ static void BoxBlur(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 	half = n >> 1;
 	shift = n < 0x40 ? 0 : (n < 0x80 ? 1 : 2);
 	q = (0x10003 / n) & 0xffff;
+	if(gBlurLater)
+	{
+		shift = 1;
+		q = (0x10000 + n - 1) / n;
+	}
 	keep = (uint64_t)(0xff >> shift) * 0x0001000100010001ull;
 	sums = (uint64_t*)BGI_Alloc((size_t)w * 8);
 	for(y = 0; y < src->h; y++)
@@ -201,24 +282,108 @@ static void BoxBlur(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 			if(clamp ? 1 : idx < w)
 				sum += BlurLanes(s[idx >= w ? w - 1 : idx], shift, keep);
 		}
+		if(gBlurLater)
+		{
+			uint32_t* d = (uint32_t*)ROW(dst, y);
+			int c;
+			for(x = 0; x < w; x++)
+			{
+				uint32_t out = 0;
+				for(c = 0; c < 4; c++)
+				{
+					uint32_t v = ((uint32_t)(uint16_t)(sums[x] >> (c * 16)) * (uint32_t)q) >> 15;
+					out |= (v > 255 ? 255u : v) << (c * 8);
+				}
+				d[x] = out;
+			}
+			continue;
+		}
 		rows->blurFinish((uint32_t*)ROW(dst, y), sums, w, q, shift); // (after the whole row is read: dst may be src)
 	}
 	BGI_Free(sums);
 }
 
-/* The blur of src into dst, a picture of the same mode and size: type 0
- * pads with black, 1 repeats the edge; `level` is the half width.  0 ok,
- * 0xe unknown type, 3 level above 0x100, 0xf mode / size mismatch.  Only
- * 32-bit pictures are drawn; other matching modes return 0 untouched. */
+static int gBlurTypes = 2;
+
+// the number of blur types by build (Blit_SetBlurTypes): 2 up to 1.659.2, 6 from 1.659.8 on
+void Blit_SetBlurTypes(int count)
+{
+	gBlurTypes = count;
+}
+
+/* The blur down the columns, of the builds from 1.659.8 on: the window
+ * and the arithmetic of the later builds' blur along the rows (the bytes
+ * shifted down by one bit, sum * q >> 15). */
+static void BoxBlurDown(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
+{
+	int n, half, q, w = src->w, h = src->h, x, y, i, c;
+	uint32_t* col;
+	if(level <= 0)
+	{
+		Blit_Copy(dst, src);
+		return;
+	}
+	if(level >= 0x100)
+		level = 0xff;
+	n = 2 * level + 1;
+	half = n >> 1;
+	q = (0x10000 + n - 1) / n;
+	col = (uint32_t*)BGI_Alloc((size_t)h * 4);
+	for(x = 0; x < w; x++)
+	{
+		for(y = 0; y < h; y++) // (the column is read whole first: dst may be src)
+			col[y] = ((const uint32_t*)ROW(src, y))[x];
+		for(y = 0; y < h; y++)
+		{
+			uint32_t sum[4] = {0, 0, 0, 0}, out = 0;
+			for(i = y - half; i <= y + half; i++)
+			{
+				int idx = i;
+				if(clamp)
+					idx = idx < 0 ? 0 : (idx >= h ? h - 1 : idx);
+				else if(idx < 0 || idx >= h)
+					continue;
+				for(c = 0; c < 4; c++)
+					sum[c] += ((col[idx] >> (c * 8)) & 0xff) >> 1;
+			}
+			for(c = 0; c < 4; c++)
+			{
+				uint32_t v = (sum[c] * (uint32_t)q) >> 15;
+				out |= (v > 255 ? 255u : v) << (c * 8);
+			}
+			((uint32_t*)ROW(dst, y))[x] = out;
+		}
+	}
+	BGI_Free(col);
+}
+
+/* The blur of src into dst, a picture of the same mode and size; `level`
+ * is the half width.  The types 0 and 1 run along the rows; from 1.659.8
+ * on 2 and 3 run down the columns and 4 and 5 do both.  An even type pads
+ * with black, an odd one repeats the edge.  0 ok, 0xe unknown type,
+ * 3 level above 0x100, 0xf mode / size mismatch.  Only 32-bit pictures
+ * are drawn; other matching modes return 0 untouched. */
 int Blit_Gradient(Bmp_t* dst, const Bmp_t* src, int type, int level)
 {
-	if(type != 0 && type != 1)
+	if(type < 0 || type >= gBlurTypes)
 		return 0xe;
 	if((unsigned)level > 0x100u)
 		return 3;
 	if(dst->mode != src->mode || dst->w != src->w || dst->h != src->h)
 		return 0xf;
 	if(src->mode == PM_RGB32 || src->mode == PM_ARGB32)
-		BoxBlur(dst, src, level, type);
+	{
+		if(type < 2)
+			BoxBlur(dst, src, level, type);
+		else if(type < 4)
+			BoxBlurDown(dst, src, level, type & 1);
+		else
+		{
+			// along the rows first, then down the columns of that
+
+			BoxBlur(dst, src, level, type & 1);
+			BoxBlurDown(dst, dst, level, type & 1);
+		}
+	}
 	return 0;
 }

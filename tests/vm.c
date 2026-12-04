@@ -66,6 +66,7 @@
  * from the original, which every script would notice.
  */
 #include "bgi/vm.h"
+#include "bgi/asm.h"
 #include "bgi/core.h"
 #include "bgi/host.h"
 #include "bgi/sys.h"
@@ -1036,6 +1037,49 @@ static int PriorityAccepted(OpenBGI_t* o, uint32_t prio)
 	return 0;
 }
 
+/* the mode CheckEffectMode gives for `mode`, -1 when it raises the script error */
+static int EffectModeGiven(OpenBGI_t* o, uint32_t mode)
+{
+	BgiTryFrame_t f;
+	if(BGI_TRY(o, f))
+	{
+		int given = (int)CheckEffectMode(o, mode, gT);
+		BGI_END_TRY(o, f);
+		return given;
+	}
+	CHECK(f.value == BGI_SCRIPT_ERROR_VALUE);
+	return -1;
+}
+
+/* The effect modes of the first builds: fewer of them, and in the two
+ * oldest the dim and the multiply under other numbers. */
+static void TestEffectModes(OpenBGI_t* o)
+{
+	const char* was = o->engine.profile->name;
+	printf("effect modes\n");
+	CHECK(Engine_SelectProfile(o, "1.29"));
+	CHECK(EffectModeGiven(o, 2) == 2 && EffectModeGiven(o, 3) == 5 && EffectModeGiven(o, 4) == -1);
+	CHECK(Engine_SelectProfile(o, "1.52"));
+	CHECK(EffectModeGiven(o, 3) == 4 && EffectModeGiven(o, 4) == 5 && EffectModeGiven(o, 5) == -1);
+	CHECK(Engine_SelectProfile(o, "1.64"));
+	CHECK(EffectModeGiven(o, 3) == 3 && EffectModeGiven(o, 5) == 5 && EffectModeGiven(o, 6) == -1 && EffectModeGiven(o, 0x40) == 0x40);
+	CHECK(Engine_SelectProfile(o, "1.66"));
+	CHECK(EffectModeGiven(o, 7) == 7 && EffectModeGiven(o, 8) == -1);
+	CHECK(Engine_SelectProfile(o, "1.69/438"));
+	CHECK(EffectModeGiven(o, 7) == 7 && EffectModeGiven(o, 8) == -1);
+	// 1.69/438: the set of 1.69/444 without eight opcodes, and with the "80 4C" of 1.69/444; 1.614: 1.616 without "90 C2"
+	CHECK(!OpSet_Has(OPFAM_MAIN, 0x74, GEN_1_69_438) && OpSet_Has(OPFAM_MAIN, 0x74, GEN_1_69_444) && OpSet_Has(OPFAM_MAIN, 0x42, GEN_1_69_438) && !OpSet_Has(OPFAM_91, 0xb8, GEN_1_69_438));
+	CHECK(strcmp(Asm_OpName(0x80, 0x4c, GEN_1_69_438), "thread_notify") == 0 && strcmp(Asm_OpName(0x80, 0x4c, GEN_1_66), "thread_notify_old") == 0);
+	// 1.651: the instructions of 1.653 ("6C" in its later form, "81 20") without "D0 71"
+	CHECK(OpSet_Has(OPFAM_81, 0x20, GEN_1_651) && !OpSet_Has(OPFAM_81, 0x20, GEN_1_647_2) && strcmp(Asm_OpName(0x81, 0x20, GEN_1_651), "convert_text") == 0);
+	CHECK(OpSet_Has(OPFAM_81, 0x34, GEN_1_659_8) && !OpSet_Has(OPFAM_81, 0x34, GEN_1_659) && OpSet_Has(OPFAM_81, 0x34, GEN_1_662)); // 1.660 adds "81 34"
+	CHECK(!OpSet_Has(OPFAM_D0, 0x71, GEN_1_651) && OpSet_Has(OPFAM_D0, 0x71, GEN_1_653));
+	CHECK(!OpSet_Has(OPFAM_90, 0xc2, GEN_1_614) && OpSet_Has(OPFAM_90, 0xc2, GEN_1_616) && !OpSet_Has(OPFAM_80, 0xec, GEN_1_614) && OpSet_Has(OPFAM_81, 0x07, GEN_1_614));
+	CHECK(Engine_SelectProfile(o, "1.69/444"));
+	CHECK(EffectModeGiven(o, 9) == 9 && EffectModeGiven(o, 10) == -1 && EffectModeGiven(o, 0xff) == 0xff);
+	CHECK(Engine_SelectProfile(o, was));
+}
+
 /* ThrowScriptError(text) in a try frame; 1 when it threw the script error */
 static int Throws(OpenBGI_t* o, const char* text)
 {
@@ -1059,6 +1103,7 @@ static void TestLaterBuilds(OpenBGI_t* o)
 {
 	char buf[32];
 	printf("later builds\n");
+	TestEffectModes(o);
 	CHECK(PriorityAccepted(o, 0xfff));
 	CHECK(!PriorityAccepted(o, 0x1000));
 	CHECK(Engine_SelectProfile(o, "1.636"));
@@ -2844,6 +2889,8 @@ static void TestProgramFile(OpenBGI_t* o)
 		OpSet_Has(OPFAM_80, 0x3a, GEN_1_521));
 	// 1.69/461 (between 451 and 472): the edit boxes of 472, not its 64-bit arithmetic; 1.610 keeps "80 EC..EF", which 1.616 drops
 	CHECK(OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_461) && !OpSet_Has(OPFAM_B0, 0x21, GEN_1_69_451) && !OpSet_Has(OPFAM_MAIN, 0x50, GEN_1_69_461));
+	// 1.69/484: the set of 1.492 without nine opcodes
+	CHECK(!OpSet_Has(OPFAM_81, 0x60, GEN_1_69_484) && OpSet_Has(OPFAM_81, 0x3f, GEN_1_69_484) && !OpSet_Has(OPFAM_C0, 0x29, GEN_1_69_484) && OpSet_Has(OPFAM_C0, 0x29, GEN_1_492));
 	// the four profiles split off: 1.69/476 between 472 and 1.492, 1.501 with the set of 1.494, 1.644 with four of 1.647's, 1.656 with three more than 1.654
 	CHECK(OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_69_476) && !OpSet_Has(OPFAM_MAIN, 0x47, GEN_1_69_472) && !OpSet_Has(OPFAM_81, 0x60, GEN_1_69_476) &&
 		OpSet_Has(OPFAM_81, 0x60, GEN_1_492) && !OpSet_Has(OPFAM_92, 0x37, GEN_1_69_476));

@@ -81,16 +81,27 @@ void ErrBitmapNotRegistered(OpenBGI_t* o, int32_t no, Thread_t* t) // always rai
 }
 
 /* the effect modes the blitters know: 0..9, 0x20..0x27, 0x40,
- * 0x41, 0x80, 0xC0, 0xC1, 0xF0 and 0xFF; anything else is an error */
-void CheckEffectMode(OpenBGI_t* o, uint32_t mode, Thread_t* t)
+ * 0x41, 0x80, 0xC0, 0xC1, 0xF0 and 0xFF; anything else is an error.
+ * The first builds have fewer of the modes 0..9: 1.29 has 0..3, 1.52
+ * 0..4, 1.58 to 1.64 0..5, and 1.66 to 1.69/438 0..7.  The two oldest
+ * also number them otherwise: 3 is the dim in 1.29; 3 is the multiply
+ * and 4 the dim in 1.52 (neither has the subtraction).  The value is
+ * the mode as the blitters number it. */
+uint32_t CheckEffectMode(OpenBGI_t* o, uint32_t mode, Thread_t* t)
 {
-	int ok;
-	if(mode <= 9 || (mode >= 0x20 && mode <= 0x27) || mode == 0x40 || mode == 0x41)
+	int gen = (int)o->engine.profile->gen, ok;
+	uint32_t last = gen >= GEN_1_69_444 ? 9 : gen >= GEN_1_66 ? 7 : gen >= GEN_1_58 ? 5 : gen >= GEN_1_52 ? 4 : 3;
+	if(mode <= last || (mode >= 0x20 && mode <= 0x27) || mode == 0x40 || mode == 0x41)
 		ok = 1;
 	else
 		ok = mode == 0x80 || mode == 0xc0 || mode == 0xc1 || mode == 0xf0 || mode == 0xff;
 	if(!ok)
 		CHECK_ERROR(o, t, MSG_BAD_EFFECT_MODE, (int)mode);
+	if(gen == GEN_1_29 && mode == 3)
+		return 5;
+	if(gen == GEN_1_52 && (mode == 3 || mode == 4))
+		return mode + 1;
+	return mode;
 }
 
 void CheckAlpha(OpenBGI_t* o, uint32_t level, Thread_t* t) // 0.. 256: an effect level, the `level` of Bmp_Blit

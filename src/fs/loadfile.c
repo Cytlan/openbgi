@@ -1039,7 +1039,7 @@ int FindFiles(OpenBGI_t* o, char* buf, uint32_t room, uint32_t* bytes, const cha
 				int n;
 				if(!(fd.attrs & OPENBGI_ATTR_DIRECTORY) || strcmp(fd.name, ".") == 0 || strcmp(fd.name, "..") == 0)
 					continue;
-				if(!tail && o->engine.profile->gen >= GEN_1_653)
+				if(!tail && o->engine.profile->gen >= GEN_1_651)
 				{
 					*fault = 1;
 					over = 1;

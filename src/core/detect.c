@@ -465,7 +465,7 @@ static const ArgRule_t kArgRules[] = {
 	{0x90, 0x38, 2, 0x7fff0000, 0x7fff0000, GEN_1_69_476}, // redraw every frame
 	{0x90, 0x38, 2, 0x7fffffff, 0x7fffffff, GEN_1_69_476}, // the script values
 	{0x90, 0x38, 2, 0xc0, 0xc1, GEN_1_573},             // pass "90 31" / "91 31" on to the children
-	{0x90, 0x38, 2, 0xc4, 0xc4, GEN_1_616},             // follow the "91 06" offset
+	{0x90, 0x38, 2, 0xc4, 0xc4, GEN_1_614},             // follow the "91 06" offset
 	{0x90, 0x38, 2, 0x8101, 0x8101, GEN_1_636},         // the sort mode
 	{0x90, 0x38, 2, 0xc5, 0xc5, GEN_1_640},             // a switch (stored; its use was not found)
 	{0x90, 0x38, 2, 0xffff, 0xffff, GEN_1_640},         // the flag bits
@@ -473,14 +473,14 @@ static const ArgRule_t kArgRules[] = {
 	{0x91, 0x38, 0, 3, 3, GEN_1_69_476},                   // the priority
 	{0x91, 0x38, 0, 0x7fffffff, 0x7fffffff, GEN_1_69_476}, // a script value
 	{0x91, 0x38, 0, 0xffffffff, 0xffffffff, GEN_1_535}, // the filter's stored value
-	{0x91, 0x38, 0, 0xfffffffe, 0xfffffffe, GEN_1_616}, // the class order
+	{0x91, 0x38, 0, 0xfffffffe, 0xfffffffe, GEN_1_614}, // the class order
 	// "91 9A" set a text function: func, param - each build knows the functions it had
 	{0x91, 0x9a, 1, 0, 0, GEN_1_573},
-	{0x91, 0x9a, 1, 0x80000000, 0x80000001, GEN_1_616},
+	{0x91, 0x9a, 1, 0x80000000, 0x80000001, GEN_1_614},
 	{0x91, 0x9a, 1, 0x80000002, 0x80000002, GEN_1_636},
 	{0x91, 0x9a, 1, 0x80000003, 0x80000003, GEN_1_640},
 	{0x91, 0x9a, 1, 0x80000004, 0x80000005, GEN_1_647},
-	{0x91, 0x9a, 1, 0x80000006, 0x80000008, GEN_1_653},
+	{0x91, 0x9a, 1, 0x80000006, 0x80000008, GEN_1_651},
 	{0x91, 0x9a, 1, 0x80000009, 0x80000009, GEN_1_659},
 	{0x91, 0x9a, 1, 0x8000000a, 0x8000000a, GEN_1_669},
 	// "C0 1F" the control mode of the particle animations

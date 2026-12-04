@@ -67,14 +67,29 @@ static void TestDefaults(OpenBGI_t* o)
 		CHECK(ProfileNamed(o, OpenBGI_ProfileName(n)) != NULL && (int)ProfileNamed(o, OpenBGI_ProfileName(n))->gen == n);
 	CHECK(n == GEN_COUNT && OpenBGI_ProfileName(-1) == NULL && strcmp(OpenBGI_ProfileName(0), "1.29") == 0 && strcmp(OpenBGI_ProfileName(2), "1.58") == 0);
 	CHECK(ProfileNamed(o, "1.69/444") != NULL && ProfileNamed(o, "1.69/444")->gen == GEN_1_69_444);
+	CHECK(ProfileNamed(o, "1.69/438") != NULL && ProfileNamed(o, "1.69/438")->gen == GEN_1_69_438 && ProfileNamed(o, "1.69/438")->tagShift == ProfileNamed(o, "1.69/444")->tagShift);
+	CHECK(ProfileNamed(o, "1.659.8") != NULL && ProfileNamed(o, "1.659.8")->gen == GEN_1_659_8 && ProfileNamed(o, "1.659.8")->tagShift == ProfileNamed(o, "1.659")->tagShift);
+	CHECK(ProfileNamed(o, "1.651") != NULL && ProfileNamed(o, "1.651")->gen == GEN_1_651 && ProfileNamed(o, "1.651")->tagShift == ProfileNamed(o, "1.653")->tagShift);
+	CHECK(ProfileNamed(o, "1.614") != NULL && ProfileNamed(o, "1.614")->gen == GEN_1_614 && ProfileNamed(o, "1.614")->tagShift == ProfileNamed(o, "1.616")->tagShift);
 	CHECK(ProfileNamed(o, "1.669") != NULL && ProfileNamed(o, "1.669")->tagShift == 26 && ProfileNamed(o, "1.669")->bootCode == 0x800000);
 	CHECK(Engine_SelectProfile(o, "1.553") && o->engine.profile->gen == GEN_1_553 && o->engine.profile->compat == 169);
 	CHECK(!Engine_SelectProfile(o, "9.99"));
 	n = gDefaultGames = Engine_GameCount(o);
 	CHECK(n >= 23);
+	{
+		// seven games found by their product names
+		static const char* const want[7][2] = {{"SugarStyle", "1.651"}, {"KiraKira", "1.69/438"}, {"KiraKiraFD", "1.69/451"}, {"KiraKiraENG", "1.69/472"}, {"Sakuranouta", "1.614"}, {"DEARDROPSENG", "1.529"}, {"GreenGreen", "1.588"}};
+		int i, k, found = 0;
+		for(i = 0; i < n; i++)
+			for(k = 0; k < 7; k++)
+				if(Engine_GameAt(o, i, &g) && strcmp(g.product, want[k][0]) == 0 && strcmp(g.profile, want[k][1]) == 0)
+					found++;
+		CHECK(found == 7);
+	}
 	CHECK(ProfileNamed(o, "1.69/451") != NULL && ProfileNamed(o, "1.69/451")->gen == GEN_1_69_451 && ProfileNamed(o, "1.69/451")->tagShift == 25);
 	CHECK(ProfileNamed(o, "1.622") != NULL && ProfileNamed(o, "1.622")->gen == GEN_1_622 && ProfileNamed(o, "1.622")->bootCode == 0x80000);
 	// the profiles split off for one changed instruction each: every one has the layout of the profile it left
+	CHECK(ProfileNamed(o, "1.69/484") != NULL && ProfileNamed(o, "1.69/484")->gen == GEN_1_69_484 && ProfileNamed(o, "1.69/484")->tagShift == ProfileNamed(o, "1.492")->tagShift);
 	CHECK(ProfileNamed(o, "1.69/476") != NULL && ProfileNamed(o, "1.69/476")->gen == GEN_1_69_476 && ProfileNamed(o, "1.69/476")->tagShift == ProfileNamed(o, "1.492")->tagShift);
 	CHECK(ProfileNamed(o, "1.501") != NULL && ProfileNamed(o, "1.501")->gen == GEN_1_501 && ProfileNamed(o, "1.501")->tagShift == ProfileNamed(o, "1.494")->tagShift);
 	CHECK(ProfileNamed(o, "1.644") != NULL && ProfileNamed(o, "1.644")->gen == GEN_1_644 && ProfileNamed(o, "1.644")->bootCode == ProfileNamed(o, "1.640")->bootCode);

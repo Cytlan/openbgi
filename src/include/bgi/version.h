@@ -43,11 +43,13 @@ typedef enum EngineGen
 	GEN_1_58,     // NurseryRhymeTrial, 2005-08
 	GEN_1_64,     // NurseryRhyme
 	GEN_1_66,     // Itsusora
+	GEN_1_69_438, // KiraKira, FortuneArterial (builds 436.2 and 438.1): 1.69/444 without "74", "75" and six more opcodes, and without the effect modes 8 and 9
 	GEN_1_69_444, // Tayutama (trial) - the reference build
 	GEN_1_69_451, // Tayutama (the retail game)
 	GEN_1_69_461, // DCENG (build 461.10): build 472 without 18 of its opcodes, and with "B0 03" as in build 451
 	GEN_1_69_472, // TayutamaHD
 	GEN_1_69_476, // H2ORTAAACSE, ShuffleENG, HigurashiNoNakuKoroNiENG (builds 476.5 to 482): 1.492 with the global flags' errors of the builds before
+	GEN_1_69_484, // DEARDROPS, EdelweissEidenFantasiaENG (builds 484.3 and 486): 1.492 without nine opcodes, and with the alpha copy of the 1.66 and 1.69 builds
 	GEN_1_492,    // KiraKiraCurtainCall
 	GEN_1_494,    // PrismRhythm
 	GEN_1_501,    // EdelweissENG (1.501.2.1): 1.494 with eight more opcodes; "91 1D" has the modes 0 to 2 only
@@ -60,6 +62,7 @@ typedef enum EngineGen
 	GEN_1_588,    // sekachu
 	GEN_1_599,    // unmei
 	GEN_1_610,    // PureConnect (1.610.1): 1.616 with "80 EC..EF" still there, and without 16 of its opcodes
+	GEN_1_614,    // Sakuranouta (1.614.1): 1.616 without "90 C2", and with the monochrome tint of the builds before it
 	GEN_1_616,    // kodomo
 	GEN_1_622,    // FriendToLoverHD (1.622): 1.616 with 27 more opcodes, and "90 15" writes its byte count
 	GEN_1_636,    // senmomo (Sen no Hatou, Tsukisome no Kouki, trial)
@@ -67,10 +70,12 @@ typedef enum EngineGen
 	GEN_1_644,    // MakingLovers (1.644.1): 1.640 where "91 99" takes 0 and "91 F2" says there is no texture
 	GEN_1_647,    // SubarashikihibiHD: the locks by handle, with the string code of 1.640
 	GEN_1_647_2,  // AmazingGrace (1.647.2.1): "81 00", and its own "67" and "6D"
+	GEN_1_651,    // SugarStyle (1.651.9): 1.653 without "D0 71" and "D0 7B", with the arithmetic of the builds before it: conversions to whole numbers round, "44" sums in single precision
 	GEN_1_653,    // WakabaironoQuartet
 	GEN_1_654,    // Nekotsuku
 	GEN_1_656,    // HaremKingdom (1.656.3): 1.654 where "81 20" gives the length of the text
 	GEN_1_659,    // madokino
+	GEN_1_659_8,  // AmairoChocolate2 (1.659.8), HajiLove (1.660): 1.659 with the gradient types 2 to 5 in "90 1B"
 	GEN_1_662,    // yumahorome
 	GEN_1_667,    // arcana
 	GEN_1_669,    // haruyome

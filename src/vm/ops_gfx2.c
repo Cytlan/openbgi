@@ -251,7 +251,7 @@ static int Gfx2_WindowDraw(OpenBGI_t* o, Thread_t* t, int toText)
 	int y = (int)Thread_Pop(t), x = (int)Thread_Pop(t);
 	uint32_t h = Thread_Pop(t);
 	CheckBitmapNo(o, bmp, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckAlpha(o, level, t);
 	switch(toText ? GfxCall_WindowDrawToText(o, h, x, y, bmp, effect, level)
 				  : GfxCall_WindowDrawToFrame(o, h, x, y, bmp, effect, level))

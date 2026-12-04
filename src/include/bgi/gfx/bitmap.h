@@ -100,6 +100,17 @@ int Bmp_BlitEffect(Bmp_t* dst, const Bmp_t* src, int effect, int level);
 
 // ---- effect routines (the "Blit_*" family, equal-sized views) -------------
 void Blit_Copy(Bmp_t* dst, const Bmp_t* src);                             // 0x80: raw copy, converting RGB32 <-> ARGB32
+#define BLIT_ARITH_FIRST 0 // the builds up to 1.610
+#define BLIT_ARITH_614   1 // 1.614
+#define BLIT_ARITH_616   2 // 1.616 to 1.622
+#define BLIT_ARITH_636   3 // 1.636 on
+void Blit_SetArithmetic(int step); // which builds' blends the blitters give (src/gfx/blit_later.c)
+void Blit_SetDisplace(int whole); // the displacement without a level takes the vector whole (the builds from 1.636 on) or halved (src/gfx/blit_displace.c)
+void Blit_SetBlur(int later); // the arithmetic of the blur ("gradient"): that of the builds from 1.636 on, or the earlier one (src/gfx/blit_displace.c)
+void Blit_SetBlurTypes(int count); // the number of blur types: 2 up to 1.659.2 (along the rows), 6 from 1.659.8 on (down the columns, both ways)
+void Blit_SetTurn(int later); // the middle the turned copy turns about: that of the builds from 1.636 on, or the earlier one (src/gfx/blit_rotate.c)
+void Blit_SetScale(int round, int bits); // how the scaled copy counts: places rounded or cut, a fraction of 7 or of 4 bits (src/gfx/blit_rotate.c)
+void Blit_SetOpaqueCopy(int on);                                          // whether Blit_AlphaCopy copies a pixel of alpha 0xfe or 0xff as it is into an RGB32 target (not in 1.66 to 1.69/486)
 void Blit_AlphaCopy(Bmp_t* dst, const Bmp_t* src);                        // 0x00: copy honouring the colour key (RGB16) or the alpha
 void Blit_Blend(Bmp_t* dst, const Bmp_t* src, int level);                 // 0x01 / 0x20: alpha blend at transparency `level`
 void Blit_Over(Bmp_t* dst, const Bmp_t* src, int level);                  // 0xF0: blend ignoring the colour key / alpha

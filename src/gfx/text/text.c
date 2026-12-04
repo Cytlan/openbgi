@@ -206,7 +206,7 @@ uint32_t Text_SetFunction(OpenBGI_t* o, uint32_t func, int32_t param)
 		count = 4;
 	else if(gen < GEN_1_647)
 		count = 5;
-	else if(gen < GEN_1_653)
+	else if(gen < GEN_1_651)
 		count = 7;
 	else if(gen < GEN_1_659)
 		count = 10;

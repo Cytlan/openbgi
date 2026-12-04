@@ -207,12 +207,41 @@ static int16_t Sat16(int32_t v)
 														: v);
 }
 
+// a place as the builds 1.521 to 1.573 make it a whole number: through 64 bits, of which the low 32 are kept
+static int32_t Ftol64Low(double d)
+{
+	if(!(d > -9223372036854775808.0 && d < 9223372036854775808.0))
+		return 0; // the low half of the 64-bit "integer indefinite"
+	return (int32_t)(uint32_t)(uint64_t)(int64_t)d;
+}
+
 /* "91 13": a polar remapping around (cx, cy).  angle16 is a 16.16 degree
  * angle whose sine and cosine shape the field: with k' = h / cos(angle)
  * (INT_MAX when the cosine is zero)
- *   u = 16 (w - 1) (1 - (180 - atan2(dy, dx) in degrees) / 360) - 16 dx - 16 cx
- *   v = 16 (k + k') dist / (dist sin(angle) + k)       - 16 dy - 16 cy
- * both saturated to 16 bits; zero when the cosine is zero. */
+ *   u = 16 (w - 1) (1 - (180 - atan2(dy, dx) in degrees) / 360)
+ *   v = 16 (k + k') dist / (dist sin(angle) + k)
+ * is the place, in sixteenths of a pixel, that the pixel with the offsets
+ * (dx, dy) = (y - cy, x - cx) is taken from: the original has x and y
+ * exchanged there.  The vector is that place less the pixel's own,
+ * saturated to 16 bits; zero when the cosine is zero or below.
+ * The builds 1.521 to 1.573 (Vec_SetCut) do not saturate: they make the
+ * place a 64-bit whole number and keep the low 16 bits of the vector.
+ * The builds 1.521 to 1.651 hold the angle in single precision
+ * (Vec_SetSingle): a quarter turn is then a little more than a right
+ * angle, its cosine below zero, and three quarters give a cosine above. */
+static int gVecSingle;
+static int gVecCut; // the builds 1.521 to 1.573 keep the low 16 bits of a vector that does not fit
+
+void Vec_SetCut(int on)
+{
+	gVecCut = on;
+}
+
+void Vec_SetSingle(int on)
+{
+	gVecSingle = on;
+}
+
 int Vec_Polar(Bmp_t* b, int cx, int cy, int32_t angle16, int k)
 {
 	double rad, s, c, kk;
@@ -220,17 +249,20 @@ int Vec_Polar(Bmp_t* b, int cx, int cy, int32_t angle16, int k)
 
 	VEC_CHECK(b);
 	rad = (double)angle16 * 2.663161090079238e-07; // 16.16 degrees to radians
+	if(gVecSingle)
+		rad = (double)(float)rad;
 	s = sin(rad);
 	c = cos(rad);
 	kk = c == 0.0 ? 2147483647.0 : (double)(uint32_t)b->h / c;
 	for(y = 0; y < b->h; y++)
 	{
 		int16_t* p = VecRow(b, y);
-		int dy = y - cy;
 		for(x = 0; x < b->w; x++)
 		{
-			int dx = x - cx;
-			if(c == 0.0)
+			/* (u, v) is the place a pixel is taken from.  The original works it out from the pixel's
+			 * offsets with x and y exchanged: the place for (x, y) is the formula's for (y, x) */
+			int dx = y - cy, dy = x - cx;
+			if(c <= 0.0)
 			{
 				p[2 * x] = 0;
 				p[2 * x + 1] = 0;
@@ -239,11 +271,15 @@ int Vec_Polar(Bmp_t* b, int cx, int cy, int32_t angle16, int k)
 			{
 				double dist = sqrt((double)(int32_t)(dy * dy + dx * dx));
 				double kd = (double)k;
-				int32_t q = BGI_Ftol(((kd + kk) * dist) * 16.0 / (dist * s + kd));
+				double qd = ((kd + kk) * dist) * 16.0 / (dist * s + kd);
+				int32_t q = gVecCut ? Ftol64Low(qd) : BGI_Ftol(qd);
 				double deg = atan2((double)dy, (double)dx) * 57.29577951308232;
 				int32_t u = BGI_Ftol((double)(16 * (b->w - 1)) * (1.0 - (180.0 - deg) * 0.002777777777777778));
-				p[2 * x] = Sat16(u - 16 * dx - 16 * cx);
-				p[2 * x + 1] = Sat16(q - 16 * dy - 16 * cy);
+				// the differences wrap in 32 bits, as the original's do
+				u = (int32_t)((uint32_t)u - (uint32_t)(16 * x));
+				q = (int32_t)((uint32_t)q - (uint32_t)(16 * y));
+				p[2 * x] = gVecCut ? (int16_t)(uint16_t)(uint32_t)u : Sat16(u);
+				p[2 * x + 1] = gVecCut ? (int16_t)(uint16_t)(uint32_t)q : Sat16(q);
 			}
 		}
 	}

@@ -85,7 +85,7 @@ static int Opcode_Ext1_PtclSetDraw(OpenBGI_t* o, Thread_t* t) // C0 05: handle, 
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, (uint32_t)prio, t);
 	CheckAlpha(o, (uint32_t)level, t);
-	CheckEffectMode(o, (uint32_t)effect, t);
+	effect = (int)CheckEffectMode(o, (uint32_t)effect, t);
 	if(!Gfx_ParticleSetDraw(o, o->gfx.gfx, h, x, y, effect, level, prio))
 		ScriptError(o, MSG_BAD_PTCL_HANDLE, t);
 	return 0;
@@ -542,7 +542,7 @@ static int Opcode_Ext1_RainSetDraw(OpenBGI_t* o, Thread_t* t) // C0 45: handle, 
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, (uint32_t)prio, t);
 	CheckAlpha(o, (uint32_t)level, t);
-	CheckEffectMode(o, (uint32_t)effect, t);
+	effect = (int)CheckEffectMode(o, (uint32_t)effect, t);
 	if(Gfx_RainSetDraw(o, o->gfx.gfx, h, x, y, effect, level, prio) == NO_OBJECT)
 		ScriptError(o, MSG_BAD_RAIN_HANDLE, t);
 	return 0;

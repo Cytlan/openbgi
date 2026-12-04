@@ -251,7 +251,7 @@ static int Opcode_Ext0_ChildDrawBitmap(OpenBGI_t* o, Thread_t* t) // B0 19: hand
 	int x = (int)Thread_Pop(t);
 	uint32_t handle = Thread_Pop(t);
 	CheckBitmapNo(o, bmp, t);
-	CheckEffectMode(o, (uint32_t)effect, t);
+	effect = (int)CheckEffectMode(o, (uint32_t)effect, t);
 	CheckAlpha(o, (uint32_t)level, t);
 	switch(Child_DrawBitmap(o, handle, x, y, bmp, effect, level))
 	{
@@ -663,7 +663,7 @@ void Vm_OptableB0Init(OpenBGI_t* o)
 		{0xC2, Opcode_Ext0_FontAddFile, GEN_1_69_461, GEN_LAST},
 		{0xC3, Opcode_Ext0_FontAddFileArc, GEN_1_69_476, GEN_LAST},
 		{0xC4, Opcode_Ext0_FontEnum, GEN_1_521, GEN_LAST},
-		{0xC5, Opcode_Ext0_FontEnumCharset, GEN_1_653, GEN_LAST},
+		{0xC5, Opcode_Ext0_FontEnumCharset, GEN_1_651, GEN_LAST},
 		{0xC6, Opcode_Ext0_FontExistsEx, GEN_1_535, GEN_LAST},
 		{0xC7, Opcode_Ext0_FontSetFallback, GEN_1_535, GEN_LAST},
 		{0x20, Opcode_Ext0_EditSetup, GEN_FIRST, GEN_LAST},

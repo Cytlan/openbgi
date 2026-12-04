@@ -21,6 +21,17 @@ static inline uint8_t Sat8(int v)
 										 : v);
 }
 
+// which builds' arithmetic the blitters use (Blit_SetArithmetic), and the loops of the later builds (blit_later.c)
+extern int gBlitArithmetic;
+void Later_Tint(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level);
+void Later_OverAlphaLevel(Bmp_t* dst, const Bmp_t* src, int inv);
+void Later_OverlayFull(Bmp_t* dst, const Bmp_t* src, int bySource);
+void Later_OverlayLevel(Bmp_t* dst, const Bmp_t* src, int level, int bySource);
+void Later_OverlayAlpha(Bmp_t* dst, const Bmp_t* src, int level, int bySource);
+void Later_ScreenAlpha(Bmp_t* dst, const Bmp_t* src, int level);
+void Later_DimAlpha(Bmp_t* dst, const Bmp_t* src, int inv);
+void Later_LumaTint(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level);
+
 // the first byte of row y of a bitmap
 #define ROW(b, y) ((b)->pixels + (size_t)(y) * (size_t)(b)->pitch)
 

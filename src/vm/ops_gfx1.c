@@ -806,7 +806,7 @@ static int Opcode_Gfx1_BglSetPos(OpenBGI_t* o, Thread_t* t) // 91 43: layer, x, 
 static int Opcode_Gfx1_BglSetEffect(OpenBGI_t* o, Thread_t* t) // 91 44: layer, effect →
 {
 	int effect = (int)Thread_Pop(t), layer = (int)Thread_Pop(t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	Gfx1_LayerResult(o, t, GfxCall_BglSetEffect(o, layer, effect), layer);
 	return 0;
 }
@@ -1348,7 +1348,10 @@ static int Opcode_Gfx1_KnobDragHandle(OpenBGI_t* o, Thread_t* t) // 91 DB (1.588
 // a sprite panel proc on window h (SubObj_Create kind 1; an unknown handle still creates one, on no window); its id
 static int Opcode_Gfx1_SprPanelCreate(OpenBGI_t* o, Thread_t* t) // 91 B8: h → id
 {
-	Thread_Push(t, SubObj_Create(o, Thread_Pop(t), 1));
+	uint32_t id = SubObj_Create(o, Thread_Pop(t), 1);
+	if(id == 0xffffffffu)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // no such window: the originals stop on a fault
+	Thread_Push(t, id);
 	return 0;
 }
 

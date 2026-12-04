@@ -432,7 +432,7 @@ void CheckFontNo(OpenBGI_t* o, int32_t no, Thread_t* t);           // a number F
 void CheckBitmapNo(OpenBGI_t* o, int32_t no, Thread_t* t);          // 0.. BMP_NO_LIMIT - 1
 void CheckPriority(OpenBGI_t* o, uint32_t prio, Thread_t* t);       // 0.. 4095; 0 .. 65535 from 1.529 on
 void ErrBitmapNotRegistered(OpenBGI_t* o, int32_t no, Thread_t* t); // always raises
-void CheckEffectMode(OpenBGI_t* o, uint32_t mode, Thread_t* t);     // one of the blitters' effect modes (checks.c lists them)
+uint32_t CheckEffectMode(OpenBGI_t* o, uint32_t mode, Thread_t* t); // one of the blitters' effect modes (checks.c lists them); gives the mode as the blitters number it
 void CheckAlpha(OpenBGI_t* o, uint32_t level, Thread_t* t);         // 0.. 256
 void CheckMixRatio(OpenBGI_t* o, uint32_t ratio, Thread_t* t);      // 0.. 256
 void CheckTransparency(OpenBGI_t* o, uint32_t level, Thread_t* t);  // 0.. 256

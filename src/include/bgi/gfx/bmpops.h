@@ -186,6 +186,8 @@ int BmpOp_VecRandom(OpenBGI_t* o, int slot, int amplitude);
 int Vec_FromHeight(Bmp_t* vec, const Bmp_t* height, int32_t scale);
 int Vec_Ripple(Bmp_t* b, int cx, int cy, int period, int phase, int amplitude);
 int BmpOp_VecRipple(OpenBGI_t* o, int slot, int cx, int cy, int period, int phase, int amplitude);
+void Vec_SetCut(int on);    // "91 13" keeps the low 16 bits of a vector that does not fit (the builds 1.521 to 1.573); the others hold it to the ends
+void Vec_SetSingle(int on); // "91 13" holds its angle in single precision (the builds 1.521 to 1.651)
 int Vec_Polar(Bmp_t* b, int cx, int cy, int32_t angle16, int k);
 int BmpOp_VecPolar(OpenBGI_t* o, int slot, int cx, int cy, int32_t angle16, int k);
 int Vec_BendAngle(Bmp_t* b, int cx, int cy, int32_t angle16, int radius);

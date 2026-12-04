@@ -25,6 +25,7 @@
 #include "bgi/gfx/window.h"
 #include "bgi/display.h"
 #include "bgi/core.h"
+#include "bgi/msg.h"
 
 void Panel_SetGfxPtr(OpenBGI_t* o, struct Gfx* g)
 {
@@ -287,11 +288,14 @@ static ObjProc_t* SubObj_FindPanel(OpenBGI_t* o, uint32_t id)
 
 /* "90 B8" (kind 0, a button panel) / "91 B8" (kind 1, a sprite panel): a
  * panel on window `h`, registered; returns its id, or 0 for another kind.
- * An unknown handle still creates one, on a NULL window. */
+ * 0xffffffff for a handle that is no window: the originals make the panel
+ * on no window and stop on the fault; the caller reports that. */
 uint32_t SubObj_Create(OpenBGI_t* o, uint32_t h, int kind)
 {
 	Window_t* win = (Window_t*)Gfx_FindWindow(o->gfx.gfx, h);
 	ObjProc_t* p;
+	if(!win && (kind == 0 || kind == 1))
+		return 0xffffffffu;
 	switch(kind)
 	{
 		case 0: p = (ObjProc_t*)ButtonPanel_New(o, win); break;
@@ -355,6 +359,8 @@ int Panel_Start(OpenBGI_t* o, uint32_t id, const void* desc, struct Thread* t)
 		return 1;
 	if(ButtonPanel_IsSprite((ButtonPanel_t*)p))
 		return 4;
+	if(!desc)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the originals read the table and stop on the fault
 	r = Panel_CopyDesc(o, &copy, (const PanelDescScript_t*)desc, t);
 	if(r)
 		return r;
@@ -378,6 +384,8 @@ int SprPanel_Start(OpenBGI_t* o, uint32_t id, const void* desc, struct Thread* t
 		return 1;
 	if(!ButtonPanel_IsSprite((ButtonPanel_t*)p))
 		return 4;
+	if(!desc)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the originals read the table and stop on the fault
 	r = SpritePanel_CopyDesc(o, &copy, (const SpriteDescScript_t*)desc, t);
 	if(r)
 		return r;
@@ -437,6 +445,8 @@ int Panel_Draw(OpenBGI_t* o, uint32_t h, const void* desc, struct Thread* t)
 	int r;
 	if(!win)
 		return 1;
+	if(!desc)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the originals read the table and stop on the fault
 	r = Panel_CopyDesc(o, &copy, (const PanelDescScript_t*)desc, t);
 	if(r)
 		return r;
@@ -458,6 +468,8 @@ int SprPanel_Draw(OpenBGI_t* o, uint32_t h, const void* desc, struct Thread* t)
 	int r;
 	if(!win)
 		return 1;
+	if(!desc)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // the originals read the table and stop on the fault
 	r = SpritePanel_CopyDesc(o, &copy, (const SpriteDescScript_t*)desc, t);
 	if(r)
 		return r;

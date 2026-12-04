@@ -51,7 +51,7 @@
 static void Fresh(OpenBGI_t* o, const char* profile)
 {
 	CHECK(Engine_SelectProfile(o, profile));
-	o->mem.sysAreaSize = o->engine.profile->gen >= GEN_1_616 ? 0x100000 : 0x40000;
+	o->mem.sysAreaSize = o->engine.profile->gen >= GEN_1_610 ? 0x100000 : 0x40000;
 	SysArea_Shutdown(o);
 	SysArea_Init(o);
 	memset(o->mem.globalMem, 0, o->mem.globalMemSize);

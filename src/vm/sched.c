@@ -42,6 +42,7 @@
 #include "bgi/input.h"
 #include "bgi/display.h"
 #include "bgi/gfx.h"
+#include "bgi/gfx/bitmap.h" // Blit_SetOpaqueCopy
 #include "bgi/gfx/bmpops.h" // FontNames_ClearReplaced
 #include "bgi/panel.h"
 #include "bgi/sysobj.h"
@@ -590,6 +591,15 @@ int Vm_Frame(OpenBGI_t* o, OpenBGI_Frame_t* fr)
 
 	fr->presented = 0;
 	fr->idleMs = 0;
+	Blit_SetArithmetic(o->engine.profile->gen >= GEN_1_636 ? BLIT_ARITH_636 : o->engine.profile->gen >= GEN_1_616 ? BLIT_ARITH_616 : o->engine.profile->gen >= GEN_1_614 ? BLIT_ARITH_614 : BLIT_ARITH_FIRST);
+	Blit_SetBlurTypes(o->engine.profile->gen >= GEN_1_659_8 ? 6 : 2);
+	Vec_SetCut(o->engine.profile->gen >= GEN_1_521 && o->engine.profile->gen <= GEN_1_573);
+	Vec_SetSingle(o->engine.profile->gen >= GEN_1_521 && o->engine.profile->gen <= GEN_1_651);
+	Blit_SetDisplace(o->engine.profile->gen >= GEN_1_636);
+	Blit_SetBlur(o->engine.profile->gen >= GEN_1_636);
+	Blit_SetTurn(o->engine.profile->gen >= GEN_1_636);
+	Blit_SetScale(o->engine.profile->gen >= GEN_1_521 && o->engine.profile->gen <= GEN_1_651, o->engine.profile->gen >= GEN_1_636 ? 4 : 7);
+	Blit_SetOpaqueCopy(o->engine.profile->gen < GEN_1_66 || o->engine.profile->gen >= GEN_1_492); // this engine draws now: its builds' alpha copy
 	if(!o->vm.rootThread || o->vm.runEnded)
 		return 0; // not started, stopped, or over
 	if(!o->vm.sched.running && o->vm.holder)

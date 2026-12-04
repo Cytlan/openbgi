@@ -84,6 +84,11 @@ void Blit_FilterKind2(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level)
 	int y, i;
 	if(src->mode < PM_RGB32 || src->mode > PM_ARGB32 || dst->mode != src->mode)
 		return;
+	if(gBlitArithmetic >= BLIT_ARITH_616 && level >= 0 && level <= 0x100)
+	{
+		Later_LumaTint(dst, src, colour, level);
+		return;
+	}
 	for(i = 0; i < 0x80; i++)
 	{
 		int v = (i + 1) * level, c; // (the original's running sum starts at `level`: entry i is (i + 1) * level)

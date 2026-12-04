@@ -144,6 +144,8 @@ void Blit_Fx06(Bmp_t* dst, const Bmp_t* src, int level)
 		return;
 	if(src->mode == PM_RGB32)
 		Screen32_Plain(dst, src, level);
+	else if(src->mode == PM_ARGB32 && gBlitArithmetic >= BLIT_ARITH_636 && level > 0)
+		Later_ScreenAlpha(dst, src, level);
 	else if(src->mode == PM_ARGB32)
 		Screen32_Alpha(dst, src, level);
 }
@@ -177,7 +179,8 @@ static void Erase32_To1(Bmp_t* dst, const Bmp_t* src, int level)
 
 /* ARGB32 <- ARGB32: only the destination alpha is
  * reduced, by the (level-scaled) source alpha: d.a = (d.a * v) >> 8 with
- * v = 0x100 - ((a * level) >> 8), or 0x100 - a at full level */
+ * v = 0x100 - ((a * level) >> 8), or 0x100 - a at full level; the builds
+ * from 1.636 on keep the whole product: d.a * (0x10000 - a * level) >> 16 */
 static void Erase32_To2(Bmp_t* dst, const Bmp_t* src, int level)
 {
 	int y, x;
@@ -190,6 +193,11 @@ static void Erase32_To2(Bmp_t* dst, const Bmp_t* src, int level)
 			int a = s[3], v;
 			if(!a)
 				continue;
+			if(gBlitArithmetic >= BLIT_ARITH_636)
+			{
+				d[3] = (uint8_t)((d[3] * (0x10000 - a * (level > 0x100 ? 0x100 : level))) >> 16);
+				continue;
+			}
 			v = level < 0x100 ? 0x100 - ((a * level) >> 8) : 0x100 - a;
 			d[3] = (uint8_t)((d[3] * v) >> 8);
 		}
@@ -252,13 +260,23 @@ static void Overlay(Bmp_t* dst, const Bmp_t* src, int level, int bySource)
 	if(src->mode == PM_RGB32)
 	{
 		if((uint32_t)level >= 0x100u)
-			Overlay32_Full(dst, src, bySource);
+		{
+			if(gBlitArithmetic >= BLIT_ARITH_636)
+				Later_OverlayFull(dst, src, bySource);
+			else
+				Overlay32_Full(dst, src, bySource);
+		}
+		else if(gBlitArithmetic >= BLIT_ARITH_614)
+			Later_OverlayLevel(dst, src, level, bySource);
 		else
 			Overlay32_Level(dst, src, level, bySource);
 	}
 	else if(src->mode == PM_ARGB32)
 	{
-		Overlay32_Alpha(dst, src, level, bySource);
+		if(gBlitArithmetic >= BLIT_ARITH_636 && level > 0)
+			Later_OverlayAlpha(dst, src, level, bySource);
+		else
+			Overlay32_Alpha(dst, src, level, bySource);
 	}
 }
 

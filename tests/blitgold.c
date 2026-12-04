@@ -26,6 +26,7 @@
  * displacement, the blur, the mosaic, the vertical scale and the skew.
  */
 #include "bgi/gfx/bitmap.h"
+#include "bgi/gfx/bmpops.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -617,11 +618,227 @@ static int RunsAvx2(void)
 #endif
 }
 
+/* the alpha copy into an RGB32 target with and without Blit_SetOpaqueCopy:
+ * a pixel of alpha fe or ff is copied as it is with it, blended at 127 / 128
+ * without; the others are blended either way */
+static void OpaqueCopy(void)
+{
+	uint32_t sp[4] = {0xffffffffu, 0xfe3060c0u, 0xfdffffffu, 0x01ffffffu}, dp[4];
+	Bmp_t src = {(uint8_t*)sp, 16, 4, 1, PM_ARGB32, 4}, dst = {(uint8_t*)dp, 16, 4, 1, PM_RGB32, 4};
+	memset(dp, 0, sizeof dp);
+	Blit_AlphaCopy(&dst, &src);
+	CHECK(dp[0] == 0x00fdfdfdu && dp[1] == 0x002f5fbeu && dp[2] == 0x00fbfbfbu && dp[3] == 0);
+	Blit_SetOpaqueCopy(1);
+	memset(dp, 0, sizeof dp);
+	Blit_AlphaCopy(&dst, &src);
+	CHECK(dp[0] == 0x00ffffffu && dp[1] == 0x003060c0u && dp[2] == 0x00fbfbfbu && dp[3] == 0);
+	Blit_SetOpaqueCopy(0);
+}
+
+/* the blends of the later builds (Blit_SetArithmetic): the single pixels
+ * the builds from 1.614 and from 1.636 on gave, c0a060 over 102030 */
+static uint32_t One(int effect, int level, int srcMode, uint32_t s, uint32_t d)
+{
+	Bmp_t src = {(uint8_t*)&s, 4, 1, 1, srcMode, 4}, dst = {(uint8_t*)&d, 4, 1, 1, PM_RGB32, 4};
+	Bmp_BlitEffect(&dst, &src, effect, level);
+	return d & 0xffffffu;
+}
+
+// one pixel with alpha blended onto another with alpha at a level (effect 1)
+static uint32_t Over(int level, uint32_t s, uint32_t d)
+{
+	Bmp_t src = {(uint8_t*)&s, 4, 1, 1, PM_ARGB32, 4}, dst = {(uint8_t*)&d, 4, 1, 1, PM_ARGB32, 4};
+	Bmp_BlitEffect(&dst, &src, 1, level);
+	return d;
+}
+
+// "91 13" at three quarters of a turn in single precision: the places are far outside the map
+static void PolarFar(void)
+{
+	int16_t v[32];
+	Bmp_t m = {(uint8_t*)v, 16, 4, 4, PM_VECTOR, 4};
+	Vec_SetSingle(1);
+	CHECK(Vec_Polar(&m, 2, 2, 270 << 16, 2) == 0 && v[2 * 5 + 1] == 0x7fff && v[2 * 10 + 1] == 0 - 16 * 2); // held to the end; the centre stays
+	Vec_SetCut(1); // 1.521 to 1.573: the low 16 bits
+	CHECK(Vec_Polar(&m, 2, 2, 270 << 16, 2) == 0 && v[2 * 5 + 1] != -0x8000 && v[2 * 5 + 1] != 0x7fff && v[2 * 10 + 1] == 0 - 16 * 2);
+	Vec_SetCut(0);
+	Vec_SetSingle(0);
+	CHECK(Vec_Polar(&m, 2, 2, 270 << 16, 2) == 0 && v[2 * 5 + 1] == 0 && v[2 * 5] == 0); // in double precision the cosine is below zero: the empty map
+}
+
+// "90 1B", the types of 1.659.8: one bright pixel at (1, 1) of a 4 x 4 picture
+static uint32_t BlurDot(int type, int level, int x, int y)
+{
+	uint32_t s[16], d[16];
+	Bmp_t src = {(uint8_t*)s, 16, 4, 4, PM_ARGB32, 4}, dst = {(uint8_t*)d, 16, 4, 4, PM_ARGB32, 4};
+	memset(s, 0, sizeof s);
+	memset(d, 0, sizeof d);
+	s[5] = 0xffffffffu;
+	if(Blit_Gradient(&dst, &src, type, level) != 0)
+		return 0xdeadu;
+	return d[4 * y + x];
+}
+
+static void BlurDown(void)
+{
+	Blit_SetBlur(1);
+	CHECK(BlurDot(2, 2, 1, 0) == 0xdeadu && BlurDot(5, 2, 1, 0) == 0xdeadu); // up to 1.659.2: two types
+	Blit_SetBlurTypes(6);
+	CHECK(BlurDot(2, 2, 1, 0) == 0x32323232u && BlurDot(2, 2, 1, 3) == 0x32323232u && BlurDot(2, 2, 0, 1) == 0 && BlurDot(2, 64, 1, 2) == 0x01010101u); // down the column
+	CHECK(BlurDot(3, 2, 1, 0) == 0x32323232u && BlurDot(3, 1, 1, 3) == 0 && BlurDot(3, 1, 1, 0) == 0x54545454u);
+	CHECK(BlurDot(0, 1, 0, 1) == 0x54545454u && BlurDot(0, 1, 1, 0) == 0); // along the row, as before
+	CHECK(BlurDot(4, 1, 0, 0) == BlurDot(4, 1, 2, 2) && BlurDot(4, 1, 0, 0) != 0 && BlurDot(4, 1, 3, 1) == 0 && BlurDot(6, 1, 0, 0) == 0xdeadu && BlurDot(-1, 1, 0, 0) == 0xdeadu);
+	Blit_SetBlurTypes(2);
+	Blit_SetBlur(0);
+}
+
+static void LaterBlends(void)
+{
+	uint32_t px = 0xffc0a060u, d2 = 0xff102030u, a2 = 0x80c0a060u;
+	Bmp_t one = {(uint8_t*)&px, 4, 1, 1, PM_RGB32, 4}, to2 = {(uint8_t*)&d2, 4, 1, 1, PM_ARGB32, 4}, from2 = {(uint8_t*)&a2, 4, 1, 1, PM_ARGB32, 4};
+	// the first builds: hard light at an odd level loses the green byte
+	CHECK(One(9, 255, PM_RGB32, 0xc0a060u, 0x102030u) == 0x860024u);
+	// effect 1 between two pictures with alpha, at the level 255: the first builds leave the destination, 1.614 on take one step from it
+	CHECK(Over(255, 0x80c0a060u, 0xff102030u) == 0xff102030u && Over(64, 0x80c0a060u, 0xff102030u) == 0xff514f41u);
+	Blit_SetArithmetic(BLIT_ARITH_614); // the hard light of 1.616, the monochrome tint of the builds before
+	CHECK(Over(255, 0x80c0a060u, 0xff102030u) == 0xff0f1f2fu && Over(255, 0xffc0a060u, 0xff102030u) == 0xff102030u && Over(255, 0x80c0a060u, 0x80102030u) == 0x800f1f2fu);
+	CHECK(Over(64, 0x80c0a060u, 0xff102030u) == 0xff514f41u && Over(1, 0x01c0a060u, 0x80102030u) == 0x80102030u && Over(128, 0x80ffffffu, 0x80000000u) == 0xa0656565u);
+	CHECK(One(9, 255, PM_RGB32, 0xc0a060u, 0x102030u) == 0x865624u);
+	Blit_FilterKind2(&one, &one, 0x406080u, 64);
+	CHECK(px == 0x9a865cu);
+	px = 0xffc0a060u;
+	Blit_SetArithmetic(BLIT_ARITH_616);
+	CHECK(One(9, 255, PM_RGB32, 0xc0a060u, 0x102030u) == 0x865624u);
+	CHECK(One(9, 64, PM_RGB32, 0xc0a060u, 0x102030u) == 0x2d2d2du);
+	Blit_FilterKind2(&one, &one, 0x406080u, 64);
+	CHECK(px == 0x9a875cu);
+	Blit_SetArithmetic(BLIT_ARITH_636);
+	CHECK(One(9, 64, PM_RGB32, 0xc0a060u, 0x102030u) == 0x2e2e2du && One(9, 255, PM_RGB32, 0xc0a060u, 0x102030u) == 0x885824u);
+	CHECK(One(9, 256, PM_RGB32, 0xc0a060u, 0x102030u) == 0x895924u && One(8, 128, PM_RGB32, 0u, 0xffffffu) == 0xffffffu);
+	CHECK(One(9, 64, PM_ARGB32, 0xffc0a060u, 0x102030u) == 0x2e2e2du && One(9, 255, PM_ARGB32, 0x80c0a060u, 0x102030u) == 0x4c3c2au);
+	CHECK(One(8, 64, PM_ARGB32, 0xffc0a060u, 0x102030u) == 0x11212du && One(8, 255, PM_ARGB32, 0x01c0a060u, 0x102030u) == 0x10202fu);
+	CHECK(One(9, 129, PM_ARGB32, 0x40306090u, 0xe0c0a0u) == 0xceb9a1u && One(8, 256, PM_RGB32, 0x808080u, 0x808080u) == 0x818181u);
+	CHECK(One(6, 255, PM_ARGB32, 0x81c0a060u, 0x102030u) == 0x6a6657u && One(5, 129, PM_ARGB32, 0x40306090u, 0xe0c0a0u) == 0xad9b89u);
+	CHECK(One(6, 64, PM_ARGB32, 0xffc0a060u, 0x102030u) == 0x3d4343u && One(6, 255, PM_ARGB32, 0xffc0a060u, 0x102030u) == 0xc3ab7eu);
+	CHECK(One(6, 255, PM_ARGB32, 0x80c0a060u, 0x102030u) == 0x6a6657u && One(6, 64, PM_RGB32, 0xc0a060u, 0x102030u) == 0x3d4344u);
+	CHECK(One(5, 64, PM_ARGB32, 0xffc0a060u, 0x102030u) == 0x907848u && One(5, 255, PM_ARGB32, 0x80c0a060u, 0x102030u) == 0x081018u);
+	px = 0xc0a060u;
+	Blit_Tint(&one, &one, 0x406080u, 255);
+	CHECK(px == 0x40607fu);
+	px = 0xc0a060u;
+	Blit_Tint(&one, &one, 0x406080u, 1);
+	CHECK(px == 0xbf9f60u);
+	Blit_Fx07(&to2, &from2, 255);
+	CHECK(d2 == 0x7f102030u);
+	d2 = 0xff102030u;
+	a2 = 0x01c0a060u;
+	Blit_Fx07(&to2, &from2, 127);
+	CHECK(d2 == 0xfe102030u);
+	a2 = 0x80c0a060u;
+	Blit_SetArithmetic(BLIT_ARITH_FIRST);
+	d2 = 0xff102030u;
+	Blit_Fx07(&to2, &from2, 255);
+	CHECK(d2 == 0x80102030u);
+}
+
+/* the scaled copy by build (Blit_SetScale): a 2 x 2 part of a picture
+ * stretched to 4 x 4, the pixels the builds gave */
+static uint32_t Stretched(int round, int bits, int x, int y)
+{
+	static const char text[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	uint32_t from[16], to[16];
+	Bmp_t src = {(uint8_t*)from, 16, 4, 4, PM_ARGB32, 4}, dst = {(uint8_t*)to, 16, 4, 4, PM_ARGB32, 4};
+	memcpy(from, text, 64);
+	memset(to, 0, sizeof(to));
+	Blit_SetScale(round, bits);
+	CHECK(Blit_Scale2(&dst, &src, 0, 0, 2 << 16, 2 << 16, 131080, 131080, 1) == 0);
+	Blit_SetScale(0, 7);
+	return to[y * 4 + x];
+}
+
+static void ScaleByBuild(void)
+{
+	// up to 1.501
+	CHECK(Stretched(0, 7, 2, 0) == 0x47464544u && Stretched(0, 7, 0, 2) == 0x53525150u && Stretched(0, 7, 3, 3) == 0x65646160u);
+	// 1.521 to 1.622: the places rounded
+	CHECK(Stretched(1, 7, 2, 0) == 0x48474645u && Stretched(1, 7, 0, 2) == 0x54535251u && Stretched(1, 7, 2, 3) == 0x6261605fu);
+	// 1.636 to 1.651: rounded, a fraction of 4 bits
+	CHECK(Stretched(1, 4, 2, 0) == 0x48474645u && Stretched(1, 4, 2, 2) == 0x58575655u && Stretched(1, 4, 0, 3) == 0x5d5c5b5au && Stretched(1, 4, 3, 3) == 0x6463605fu);
+	// 1.652 on: cut, a fraction of 4 bits
+	CHECK(Stretched(0, 4, 0, 2) == 0x53525150u && Stretched(0, 4, 3, 2) == 0x5a595655u && Stretched(0, 4, 2, 3) == 0x605f5e5du);
+}
+
+/* the turned copy by build (Blit_SetTurn): a 4 x 4 picture turned by a
+ * half turn at its own size */
+static void TurnByBuild(void)
+{
+	static const char text[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	uint32_t from[16], to[16];
+	Bmp_t src = {(uint8_t*)from, 16, 4, 4, PM_ARGB32, 4}, dst = {(uint8_t*)to, 16, 4, 4, PM_ARGB32, 4};
+	memcpy(from, text, 64);
+	// up to 1.622: the picture upside down, in place
+	CHECK(Blit_RotateCentred(&dst, &src, 0x10000, 0xb40000, 0) == 0);
+	CHECK(to[0] == from[15] && to[5] == from[10] && to[15] == from[0]);
+	// 1.636 on: one pixel further right and down
+	Blit_SetTurn(1);
+	CHECK(Blit_RotateCentred(&dst, &src, 0x10000, 0xb40000, 0) == 0);
+	CHECK(to[0] == 0 && to[3] == 0 && to[4] == 0 && to[5] == from[15] && to[15] == from[5]);
+	CHECK(Blit_RotateCentred(&dst, &src, 0x10000, 0, 0) == 0 && memcmp(to, from, 64) == 0);
+	Blit_SetTurn(0);
+}
+
+/* the blur by build (Blit_SetBlur): a row of 16 pixels, one colour and
+ * one bright pixel, at the levels 1 and 64 */
+static void BlurByBuild(void)
+{
+	uint32_t from[16], to[16];
+	Bmp_t src = {(uint8_t*)from, 64, 16, 1, PM_ARGB32, 4}, dst = {(uint8_t*)to, 64, 16, 1, PM_ARGB32, 4};
+	int i, later;
+	for(later = 0; later < 2; later++)
+	{
+		Blit_SetBlur(later);
+		for(i = 0; i < 16; i++)
+			from[i] = 0x80808080u;
+		CHECK(Blit_Gradient(&dst, &src, 0, 1) == 0 && to[0] == 0x55555555u && to[7] == 0x80808080u);
+		CHECK(Blit_Gradient(&dst, &src, 0, 3) == 0 && to[0] == 0x49494949u && to[7] == (later ? 0x80808080u : 0x7f7f7f7fu));
+		CHECK(Blit_Gradient(&dst, &src, 0, 64) == 0 && to[7] == (later ? 0x0f0f0f0fu : 0x0c0c0c0cu));
+		CHECK(Blit_Gradient(&dst, &src, 1, 64) == 0 && to[7] == (later ? 0x80808080u : 0x7c7c7c7cu));
+		memset(from, 0, sizeof(from));
+		from[8] = 0xffffffffu;
+		CHECK(Blit_Gradient(&dst, &src, 0, 1) == 0 && to[6] == 0 && to[7] == (later ? 0x54545454u : 0x55555555u) && to[9] == to[7] && to[10] == 0);
+		CHECK(Blit_Gradient(&dst, &src, 0, 2) == 0 && to[6] == 0x32323232u && to[5] == 0);
+	}
+	Blit_SetBlur(0);
+}
+
+/* the displacement without a level by build (Blit_SetDisplace): a vector
+ * of three sixteenths to the right */
+static void DisplaceByBuild(void)
+{
+	uint32_t from[4] = {0x00000000u, 0x40404040u, 0x80808080u, 0xc0c0c0c0u}, to[4], vec[4] = {3, 3, 3, 3};
+	Bmp_t src = {(uint8_t*)from, 16, 4, 1, PM_ARGB32, 4}, dst = {(uint8_t*)to, 16, 4, 1, PM_ARGB32, 4}, map = {(uint8_t*)vec, 16, 4, 1, PM_VECTOR, 4};
+	CHECK(Blit_Displace(&dst, &src, &map, NULL, 0x100, 1) == 0 && to[0] == 0x08080808u && to[1] == 0x48484848u); // halved: an eighth
+	Blit_SetDisplace(1);
+	CHECK(Blit_Displace(&dst, &src, &map, NULL, 0x100, 1) == 0 && to[0] == 0x0c0c0c0cu && to[1] == 0x4c4c4c4cu); // three sixteenths
+	Blit_SetDisplace(0);
+}
+
 int main(int argc, char** argv)
 {
 	char with[64] = "";
 	int kind;
 	gPrint = argc > 1 && strcmp(argv[1], "print") == 0;
+	if(!gPrint)
+	{
+		OpaqueCopy();
+		LaterBlends();
+		PolarFar();
+		BlurDown();
+		ScaleByBuild();
+		TurnByBuild();
+		BlurByBuild();
+		DisplaceByBuild();
+	}
 	if(gPrint)
 		printf("// This file is part of OpenBGI (https://openbgi.net).\n// SPDX-License-Identifier: GPL-2.0-only\n//\n"
 			   "// what the blitters draw, as a hash for each case: written by `test_blitgold print` (tests/blitgold.c)\n");

@@ -21,6 +21,40 @@
 // _ftol: truncation toward zero
 #define FtoL(d)      BGI_Ftol(d)
 
+/* How the scaled copy counts, by build (Blit_SetScale):
+ *
+ *   up to 1.501      places and steps are cut to whole numbers; a place
+ *                    has a fraction of 7 bits
+ *   1.521 to 1.622   they are rounded to the nearest
+ *   1.636 to 1.651   rounded; the fraction has 4 bits
+ *   1.652 on         cut; the fraction has 4 bits
+ *
+ * A fraction of 4 bits is the 7-bit one with its low three bits clear,
+ * so the sums stay the same. */
+static int gScaleRound, gScaleFraction = 0xfe00, gTurnCentre;
+
+void Blit_SetScale(int round, int bits)
+{
+	gScaleRound = round;
+	gScaleFraction = bits == 4 ? 0xf000 : 0xfe00;
+}
+
+/* The turned copy by build (Blit_SetTurn).  Up to 1.622 the middle of
+ * the destination is the middle of its outer pixels' centres, (w - 1) /
+ * 2.  From 1.636 on it is w / 2, and the source point lies half a pixel
+ * further: a picture turned by a half turn at its own size moves one
+ * pixel right and down.  The builds that round the scaled copy's places
+ * round these too. */
+void Blit_SetTurn(int later)
+{
+	gTurnCentre = later;
+}
+
+static int32_t ScaleFtoL(double d)
+{
+	return gScaleRound ? FtoL(rint(d)) : FtoL(d);
+}
+
 /* bilinear fetch for the 16.16 sampling positions of the rotate / scale
  * blitters.  The integer parts are packed with signed saturation to 16
  * bits and compared unsigned, so negative positions fall outside (0);
@@ -108,8 +142,18 @@ int Blit_Rotate(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int32
 	if(src->mode != PM_RGB32 && src->mode != PM_ARGB32)
 		return 0;
 
-	hw = -((double)(dst->w - 1) * 0.5);
-	hh = (double)(dst->h - 1) * 0.5;
+	if(gTurnCentre)
+	{
+		hw = -((double)dst->w * 0.5);
+		hh = (double)dst->h * 0.5;
+		cx = (int32_t)((uint32_t)cx + 0x8000u);
+		cy = (int32_t)((uint32_t)cy + 0x8000u);
+	}
+	else
+	{
+		hw = -((double)(dst->w - 1) * 0.5);
+		hh = (double)(dst->h - 1) * 0.5;
+	}
 	zd = (double)zoom;
 	zi = 65536.0 / zd;
 	theta = -((double)angle * DEG16_TO_RAD);
@@ -117,15 +161,18 @@ int Blit_Rotate(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int32
 	s = sin(theta);
 	CY = (double)cy * zd * INV_2_32;
 	Y0 = CY - (s * hw + c * hh);
-	startY = FtoL(Y0 * zi * 65536.0);
+	startY = ScaleFtoL(Y0 * zi * 65536.0);
 	CX = (double)cx * zd * INV_2_32;
 	X0 = (c * hw - s * hh) + CX;
-	startX = FtoL(X0 * zi * 65536.0);
-	colY = FtoL((s * zi) * -65536.0);
-	colX = FtoL((c * zi) * 65536.0);
+	startX = ScaleFtoL(X0 * zi * 65536.0);
+	colY = ScaleFtoL((s * zi) * -65536.0);
+	colX = ScaleFtoL((c * zi) * 65536.0);
 	// the step from one destination row to the next: the start corner above, one row further down
-	rowY = FtoL(sin(theta + HALF_PI) * zi * 65536.0);
-	rowX = FtoL(cos(theta + HALF_PI) * zi * -65536.0);
+	/* (the builds 1.521 to 1.622 round the others and cut this one: with all six rounded two pixels
+	 * of a 4 x 4 picture turned by 45 degrees come from the neighbour, where a place falls on the
+	 * line between two source pixels) */
+	rowY = gScaleRound && !gTurnCentre ? FtoL(sin(theta + HALF_PI) * zi * 65536.0) : ScaleFtoL(sin(theta + HALF_PI) * zi * 65536.0);
+	rowX = ScaleFtoL(cos(theta + HALF_PI) * zi * -65536.0);
 
 	if(!smooth && src->w < 0x8000 && src->h < 0x8000)
 	{
@@ -157,6 +204,29 @@ int Blit_RotateCentred(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle
 	return Blit_Rotate(dst, src, zoom, angle, src->w << 15, src->h << 15, smooth);
 }
 
+/* Plain_ScaleRow (blit_rows.c) with a fraction of 4 bits: n samples of
+ * a row of w pixels, 0 outside, all four bytes mixed */
+static void ScaleRow4(uint32_t* out, int n, const uint32_t* row, int w, uint32_t x, uint32_t dx)
+{
+	int k, i;
+	for(k = 0; k < n; k++, x += dx)
+	{
+		unsigned ux = x >> 16;
+		int wa = 128 - (int)((x & 0xf000) >> 9), v = 0;
+		uint32_t pa, pb;
+		if(ux > 0x7fff)
+			ux = 0x7fff;
+		pa = ux < (unsigned)w ? row[ux] : 0;
+		pb = ux + 1 < (unsigned)w ? row[ux + 1] : 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int a = (int)((pa >> i) & 0xff), b = (int)((pb >> i) & 0xff);
+			v |= ((((a - b) * wa) >> 7) + b) << i;
+		}
+		out[k] = (uint32_t)v;
+	}
+}
+
 /* The smooth scaled copy.  Every sample is two source rows sampled at
  * the same places along x and then mixed, and the places are the same
  * for every destination row.  So a source row is sampled once and kept
@@ -179,7 +249,7 @@ static void Scale_Smooth(Bmp_t* dst, const Bmp_t* src, int32_t startX, int32_t s
 		for(y = 0; y < dst->h; y++, py += (uint32_t)stepY)
 		{
 			uint32_t* d = (uint32_t*)ROW(dst, y) + x0;
-			int iy = (int)(py >> 16), fy = (int)((py & 0xfe00) >> 9), want[2], a, b, k;
+			int iy = (int)(py >> 16), fy = (int)((py & (uint32_t)gScaleFraction) >> 9), want[2], a, b, k;
 			if(iy > 0x7fff)
 				iy = 0x7fff;
 			want[0] = iy < src->h ? iy : -1;
@@ -195,6 +265,8 @@ static void Scale_Smooth(Bmp_t* dst, const Bmp_t* src, int32_t startX, int32_t s
 					continue;
 				if(want[k] < 0)
 					memset(kept[slot], 0, (size_t)n * 4);
+				else if(gScaleFraction == 0xf000)
+					ScaleRow4(kept[slot], n, (const uint32_t*)ROW(src, want[k]), src->w, px, (uint32_t)stepX);
 				else
 					rows->scaleRow(kept[slot], n, (const uint32_t*)ROW(src, want[k]), src->w, px, (uint32_t)stepX);
 				row[slot] = want[k];
@@ -239,13 +311,13 @@ int Blit_ScaleTo(Bmp_t* dst, const Bmp_t* src, int32_t ox, int32_t oy, int32_t f
 	hxd = (double)hx * INV_65536;
 	hyd = (double)hy * INV_65536;
 	if((uint32_t)sx < 0x10000u)
-		xcorr = FtoL((ix * 0.5 - 0.5) * 65536.0);
+		xcorr = ScaleFtoL((ix * 0.5 - 0.5) * 65536.0);
 	if((uint32_t)sy < 0x10000u)
-		ycorr = FtoL((iy * 0.5 - 0.5) * 65536.0);
-	startY = ycorr - FtoL((hyd - cys) * -65536.0) + oy;
-	startX = xcorr - FtoL((hxd - cxs) * -65536.0) + ox;
-	stepX = FtoL(ix * 65536.0);
-	stepY = FtoL(iy * 65536.0);
+		ycorr = ScaleFtoL((iy * 0.5 - 0.5) * 65536.0);
+	startY = ycorr - ScaleFtoL((hyd - cys) * -65536.0) + oy;
+	startX = xcorr - ScaleFtoL((hxd - cxs) * -65536.0) + ox;
+	stepX = ScaleFtoL(ix * 65536.0);
+	stepY = ScaleFtoL(iy * 65536.0);
 
 	if(smooth)
 	{

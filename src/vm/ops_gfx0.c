@@ -444,13 +444,17 @@ static int Opcode_Gfx0_BmpBlit(OpenBGI_t* o, Thread_t* t) // 90 18: dst, x, y, s
 	int dst = (int)Thread_Pop(t);
 	CheckBitmapNo(o, dst, t);
 	CheckBitmapNo(o, src, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckAlpha(o, level, t);
 	switch(BmpOp_Blit(o, dst, x, y, src, (int)effect, (int)level))
 	{
 		case 1: GFX_ERROR(o, t, MSG_BMP_DST_NOT_EXIST, dst); break;
 		case 2: GFX_ERROR(o, t, MSG_BMP_SRC_NOT_EXIST, src); break;
-		case 3: GFX_ERROR(o, t, MSG_BMP_MODE_MISMATCH, dst, src); break;
+		case 3:
+			// from 1.640 on two modes that do not go together draw nothing, and it is no error
+			if(o->engine.profile->gen < GEN_1_640)
+				GFX_ERROR(o, t, MSG_BMP_MODE_MISMATCH, dst, src);
+			break;
 		default: break;
 	}
 	return 0;
@@ -1383,7 +1387,7 @@ static int Opcode_Gfx0_SpriteSet(OpenBGI_t* o, Thread_t* t) // 90 56: h, x, y, b
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, prio, t);
 	CheckAlpha(o, level, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckBitmapNo(o, bmp, t);
 	switch(GfxCall_SpriteSet(o, h, x, y, bmp, (int)effect, (int)level, (int)prio))
 	{
@@ -1460,7 +1464,7 @@ static int Opcode_Gfx0_SpriteSetTransform(OpenBGI_t* o, Thread_t* t) // 90 59: h
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, prio, t);
 	CheckAlpha(o, level, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	switch(GfxCall_SpriteSetTransform(o, h, x, y, bmp, ox, oy, angle, sx, sy, smooth, (int)effect, (int)level, (int)prio))
 	{
 		case 1: GFX_ERROR(o, t, MSG_BAD_BITMAP, bmp); break;
@@ -1490,7 +1494,7 @@ static int Opcode_Gfx0_SpriteSetScale_158(OpenBGI_t* o, Thread_t* t) // 90 5A (1
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, prio, t);
 	CheckAlpha(o, level, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	if(clamp)
 	{
 		sx = sx > 0x10000 ? 0x10000 : sx;
@@ -1549,7 +1553,7 @@ static int Opcode_Gfx0_SpriteSetWipe(OpenBGI_t* o, Thread_t* t) // 90 5A: h, x, 
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, prio, t);
 	CheckAlpha(o, level, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckAlpha(o, progress, t);
 	switch(GfxCall_SpriteSetWipe(o, h, x, y, bmp, gray, wipeMode, (int)progress, (int)effect, (int)level, (int)prio))
 	{
@@ -1627,7 +1631,7 @@ static int Opcode_Gfx0_SpriteSetProjected(OpenBGI_t* o, Thread_t* t) // 90 5C: h
 	uint32_t h = Thread_Pop(t);
 	CheckBitmapNo(o, bmp1, t);
 	CheckMixRatio(o, mixRatio, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckAlpha(o, level, t);
 	CheckPriority(o, prio, t);
 	switch(GfxCall_SpriteSetProjected(o, h, fx, fy, fz, bmp1, bmp2, (int)mixRatio, levelRoute, ox, oy, angle, projDist,
@@ -1676,7 +1680,7 @@ static int Opcode_Gfx0_SpriteSetProjected3D(OpenBGI_t* o, Thread_t* t) // 90 5D:
 	(void)rotZ;
 	CheckBitmapNo(o, bmp1, t);
 	CheckMixRatio(o, mixRatio, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckAlpha(o, level, t);
 	CheckPriority(o, prio, t);
 	switch(GfxCall_SpriteSetProjected(o, h, fx, fy, fz, bmp1, bmp2, (int)mixRatio, levelRoute, ox, oy, angle, projDist,
@@ -1812,7 +1816,7 @@ static int Opcode_Gfx0_MapSet(OpenBGI_t* o, Thread_t* t) // 90 75: h, x, y, bmp,
 	uint32_t h = Thread_Pop(t);
 	CheckPriority(o, prio, t);
 	CheckAlpha(o, level, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	CheckBitmapNo(o, bmp, t);
 	switch(GfxCall_MapSet(o, h, x, y, bmp, (int)effect, (int)level, (int)prio))
 	{
@@ -1963,7 +1967,7 @@ static int Opcode_Gfx0_WindowSet(OpenBGI_t* o, Thread_t* t) // 90 85: h, x, y, e
 	CheckPriority(o, prio, t);
 	CheckAlpha(o, level2, t);
 	CheckAlpha(o, level, t);
-	CheckEffectMode(o, effect, t);
+	effect = CheckEffectMode(o, effect, t);
 	if(!GfxCall_WindowSet(o, h, x, y, (int)effect, (int)level, (int)level2, (int)prio))
 		ScriptError(o, MSG_BAD_WINDOW_HANDLE, t);
 	return 0;
@@ -2514,7 +2518,10 @@ static int Opcode_Gfx0_SprPanelDraw(OpenBGI_t* o, Thread_t* t) // 90 B7: h, desc
  * handle still creates one, on no window) */
 static int Opcode_Gfx0_SubObjCreate(OpenBGI_t* o, Thread_t* t) // 90 B8: h → id
 {
-	Thread_Push(t, SubObj_Create(o, Thread_Pop(t), 0));
+	uint32_t id = SubObj_Create(o, Thread_Pop(t), 0);
+	if(id == 0xffffffffu)
+		ScriptError(o, MSG_SOMETHING_WRONG, t); // no such window: the originals stop on a fault
+	Thread_Push(t, id);
 	return 0;
 }
 

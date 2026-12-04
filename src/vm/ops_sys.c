@@ -1559,7 +1559,7 @@ static int Opcode_Sys_GflagSet(OpenBGI_t* o, Thread_t* t) // 80 89: name, idx, v
 	const char* name = (const char*)PopPtr(o, t);
 	uint32_t code = GflagCode(GFlag_SetBit(o, name, idx, val));
 	// 1.492 on: the codes are only returned, no error is raised
-	if(o->engine.profile->gen < GEN_1_492)
+	if(o->engine.profile->gen < GEN_1_69_484)
 	{
 		if(code == 1)
 			SYS_ERROR(o, t, MSG_GFLAG_GROUP_UNKNOWN, name);
@@ -1578,7 +1578,7 @@ static int Opcode_Sys_GflagSetN(OpenBGI_t* o, Thread_t* t) // 80 8A: name, idx, 
 	uint32_t count = Thread_Pop(t), val = Thread_Pop(t), idx = Thread_Pop(t);
 	const char* name = (const char*)PopPtr(o, t);
 	uint32_t code = GflagCode(GFlag_SetBits(o, name, idx, val, count));
-	if(o->engine.profile->gen < GEN_1_492) // (see "80 89")
+	if(o->engine.profile->gen < GEN_1_69_484) // (see "80 89")
 	{
 		if(code == 1)
 			SYS_ERROR(o, t, MSG_GFLAG_GROUP_UNKNOWN, name);
@@ -1600,7 +1600,7 @@ static int Opcode_Sys_GflagGet(OpenBGI_t* o, Thread_t* t) // 80 8B: out, name, i
 	const char* name = (const char*)PopPtr(o, t);
 	uint32_t* out = (uint32_t*)PopPtr(o, t);
 	uint32_t code = GflagCode(GFlag_GetBit(o, out, name, idx));
-	if(o->engine.profile->gen < GEN_1_492) // (see "80 89")
+	if(o->engine.profile->gen < GEN_1_69_484) // (see "80 89")
 	{
 		if(code == 1)
 			SYS_ERROR(o, t, MSG_GFLAG_GROUP_UNKNOWN, name);
@@ -2621,7 +2621,7 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x4A, Opcode_Sys_ThreadPostN, GEN_FIRST, GEN_LAST},
 		{0x4B, Opcode_Sys_ThreadRecvN, GEN_FIRST, GEN_LAST},
 		{0x4C, Opcode_Sys_ThreadNotify_Old, GEN_FIRST, GEN_1_66},
-		{0x4C, Opcode_Sys_ThreadNotify, GEN_1_69_444, GEN_LAST},
+		{0x4C, Opcode_Sys_ThreadNotify, GEN_1_69_438, GEN_LAST},
 		{0x06, Opcode_Sys_ProfileEnable, GEN_1_494, GEN_LAST},
 		{0x07, Opcode_Sys_ProfileQuery, GEN_1_494, GEN_LAST},
 		{0x52, Opcode_Sys_SetIdleSleep, GEN_1_535, GEN_LAST},

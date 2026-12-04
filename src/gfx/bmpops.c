@@ -51,7 +51,7 @@ int BmpOp_Create(OpenBGI_t* o, int slot, int w, int h, int mode)
 int BmpOp_Clear(OpenBGI_t* o, int slot, uint32_t colour)
 {
 	Bmp_t b;
-	if(colour != 0 && o->engine.profile->gen >= GEN_1_616 && BmpMgr_GetInfo(o->gfx.bmpMgr, &b, slot) && b.mode == PM_GRAY8)
+	if(colour != 0 && o->engine.profile->gen >= GEN_1_614 && BmpMgr_GetInfo(o->gfx.bmpMgr, &b, slot) && b.mode == PM_GRAY8)
 	{
 		int y;
 		for(y = 0; y < b.h; y++)
@@ -415,6 +415,7 @@ uint32_t BmpOp_HalfSize(OpenBGI_t* o, int dst, int src)
 {
 	Bmp_t s, d;
 	int32_t outW, outH, x, y, c, oddW, oddH;
+	int plain = o->engine.profile->gen >= GEN_1_599 && o->engine.profile->gen <= GEN_1_622; // these builds take the mean of the four, rounded down
 	if(!BmpMgr_GetInfo(o->gfx.bmpMgr, &s, src))
 		return 0x8000000au;
 	if((uint32_t)s.w < 2 || (uint32_t)s.h < 2)
@@ -437,7 +438,7 @@ uint32_t BmpOp_HalfSize(OpenBGI_t* o, int dst, int src)
 		uint8_t* out = d.pixels + (ptrdiff_t)y * d.pitch;
 		for(x = 0; x < outW; x++, r0 += 8, r1 += 8, out += 4)
 			for(c = 0; c < 4; c++)
-				out[c] = Avg2(Avg2(r0[4 + c], r1[4 + c]), Avg2(r0[c], r1[c]));
+				out[c] = plain ? (uint8_t)((r0[c] + r0[4 + c] + r1[c] + r1[4 + c]) >> 2) : Avg2(Avg2(r0[4 + c], r1[4 + c]), Avg2(r0[c], r1[c]));
 		if(oddW)
 			for(c = 0; c < 4; c++)
 				out[c] = Avg2(r0[c], r1[c]);

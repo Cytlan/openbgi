@@ -74,7 +74,11 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
   runs on the profile of the build it extends.
 - `1.647` is Subarashiki Hibi HD's build; `1.647.2` is build 1.647.2.1
   of Amazing Grace, which changes two instructions of 1.647.
-- Fortune Arterial (build 438) runs on profile `1.69/444`. The three
+- KiraKira (build 436.2) and Fortune Arterial (build 438.1) run on
+  profile `1.69/438`; Sakura no Uta (1.614.1) on `1.614`. The games
+  table knows them by their product names (`KiraKira`, `FortuneArterial`,
+  `Sakuranouta`), and `KiraKiraFD`, `KiraKiraENG`, `DEARDROPSENG` and
+  `GreenGreen` too. The three
   Yoake builds (1.658.2) run on `1.659`.
 - The default profile is `1.69/444`, the build OpenBGI was first
   verified against.
@@ -159,10 +163,12 @@ hash to the table when it is wrong.
 | 1.64 | CompressedBG pictures (1.58 has none) |
 | 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`); `80 70` takes the size number 12 (0 to 11 before); the boot thread has the id 1 (2 before) |
 | 1.69 | `42`, `74`, `75`; 25-bit pointer layout |
+| 1.69/438 | Builds 436.2 and 438.1: 1.69/444 without `74`, `75`, `90 53`, `90 7A`, `90 91`, `90 B7`, `91 B8`, `91 BA`, and with the effect modes 0 to 7 only. Build 436.2 has no `80 ED..EF` either |
 | 1.69/451 | The `81` family begins (`81 10`, `81 1F`); `80 39`, `80 6E`, `90 F4..F6`, `91 F0..F2`, `B0 03`, `B0 C0` |
 | 1.69/461 | 26-bit pointer layout; the edit boxes (`B0 21`, `23`, `28`, `29`), `B0 02`, `80 2B`, `80 E9`, `81 11`, `81 3B`, `81 65`, `90 3A`, `91 1A`, `91 38`, `C0 18`. `B0 03` still gives nothing back |
 | 1.69/472 | `43`, `50..54` (64-bit arithmetic), `7E`; `B0 03` tells whether the picture lies on the screen; `80 05`, `81 3A`, `90 07`, `90 F7`, `91 37`, `91 F4..F6`, `92 37`, `B0 1C`, `B0 C2` |
 | 1.69/476 | Builds 476.5, 480 and 482: `47`, `77`, `80 27`, `80 53`, `90 36`, `91 16`, `91 36`, `91 F3`, `92 14`, `92 15`, `92 1A`, `C0 1F`; `92 37` dropped. Everything else as 1.492, but the global flags (`80 89..8B`) still raise script errors where the builds from 1.69/484 on give codes |
+| 1.69/484 | Builds 484.3 and 486: the opcodes of 1.492 without `81 60`, `90 82`, `91 3E`, `91 3F`, `91 97`, `91 9B`, `91 F7`, `B0 C3`, `C0 29`. The last builds that blend every pixel of a sprite into the picture, also an opaque one: the weight is (alpha >> 1) / 128, so white comes out as `FD FD FD`. The builds 1.66 to 1.69/482 do the same. 1.492 on, and the builds before 1.66, copy a pixel of alpha `FE` or `FF` as it is |
 | 1.492 | `47` (a * b / c), `81 3F` (path of the engine's program: [program_file.md](program_file.md)). Both come and go with the release, not with the version: `47` is in 1.69/482, both are in 1.492.1, in one of the two builds of 1.501 and in 1.530.4 (English releases), and in no other build up to 1.535. `77` is there from the first build of this profile on (1.69 build 476) |
 | 1.494 | Scenario container; movies from archives (`92 F0`, `92 F2`); word wrap |
 | 1.501 | `66`, `80 06`, `80 07`, `80 EA`, `81 0A`, `91 1D`, `91 55`, `A0 23`. `91 1D` has the modes 0 to 2 only (0 to 4 from 1.521 on) |
@@ -174,6 +180,7 @@ hash to the table when it is wrong.
 | 1.588 | `64`, `65`, `E0`; `76` dropped; `D0 1C..1F` replaced; `60` copies overlapping ranges as if through a buffer (from build 1.584); a search through the folders (`80 24`, `80 25`) enters every folder beside the pattern's file part, where the builds before enter the folders the pattern matches (from build 1.584) |
 | 1.599 | Borrower threads (`81 44`); a block of no bytes (`70`, `80 20`) is a script error |
 | 1.610 | `80 9E`, `81 04`, `81 2F`, `81 36`, `81 37`, `81 6D..6F`, `90 CA`, `91 03`, `91 06`, `91 0B`, `92 97`; database "BURIKO GDB 3.00". `80 8B` gives 1 for a set flag (before: the flag's bit in its byte) |
+| 1.614 | Build 1.614.1: 1.616 without `90 C2`, and with the monochrome tint of the builds before it |
 | 1.616 | `80 EC..EF` dropped; `81 07`, `81 16`, `81 17`, `90 C2`, `90 CC`, `90 CD`; ten more `D0` opcodes. `90 13` fills a gray bitmap with the low byte of the colour (before, a gray bitmap takes no colour) |
 | 1.622 | 27 more opcodes (`81 D0..D5`, `90 CE`, `92 9B`, `C0 1A`, `C0 1B`, 17 of `D0`). Of these only `C0 1A` and `C0 1B` have a handler here before 1.636. `90 15` writes the number of bytes it copied through its second operand, which was dropped before |
 | 1.636 | `56..5F` (not 5C); 20 more `D0` opcodes; `80 EC..EE` return as plug-in DLL calls; `6F` takes a width without a flag (`%5d`), `%f` (a 16.16 fixed-point number) and any number of conversions, and a `%c` of the value 0 adds nothing |
@@ -181,9 +188,11 @@ hash to the table when it is wrong.
 | 1.644 | `55`, `91 00`, `91 09`, `92 99`. `91 99` takes 0 (refused before). `91 F2` gives 4 for a bitmap with no texture (1 before) |
 | 1.647 | `80 9F`, `81 48`; `80 B0..B6` are locks by handle; two more text functions (`91 9A` up to 0x80000005). The string instructions are those of 1.640 |
 | 1.647.2 | `81 00`; `E0 90`, `92`, `94`, `96`; `67` with nothing to look for is a script error; `6D` lower-cases the full-width letters too (this build only) |
+| 1.651 | Build 1.651.9: 1.653 without `D0 71` and `D0 7B`, with the arithmetic of the builds before it (it rounds; `44` sums in single precision) |
 | 1.653 | `E0` family table; every string is judged by its bytes; `.bss` files; `6F` counts a width and a precision in characters, and its `%c` takes a UTF-16 unit; `6C` finds no kinsoku character in a Shift-JIS string; `6B` with its target as the second part is a script error, and so is a search through the folders (`80 24`, `80 25`) for a pattern without a folder part (all from build 1.652); `91 F4..F6` dropped |
 | 1.654, 1.662 | `45`; `46`, `47` (another meaning than in 1.492) |
 | 1.656 | `92 94`, `92 95`, `B0 C8`. `81 20` gives the length of the converted text (1 before) |
+| 1.659.8 | Builds 1.659.8 and 1.660: 1.659 with four more types of gradient in `90 1B`: 2 and 3 blur down the columns, 4 and 5 along the rows and then down the columns; an even type pads with black, an odd one repeats the edge. Type 6 and above stay a script error. `90 46` keeps its two types. 1.660 adds `81 34` |
 | 1.667 | Seventeen combined base instructions (`0F 12 18..1F 2C..2F 3B 3C 73`); `7F` family; the conditional jump `15` can carry its target; the `%c` of `6F` gives the low byte of its value again, a 0 included (from build 1.665) |
 | 1.678 | Eleven more combined base instructions (`03 0D 0E 13 36 37`, `E3..E7`); 28-bit pointer layout with six pools; sixteen picture sizes; a division by zero gives 0x80000000 (`53`: 0x8000000000000000; in the builds before, `53` and `54` by zero are script errors, and `54` still is); a space in proportional text is as wide as the font makes it; 31 new family opcodes, six dropped; `09` stores and leaves nothing on the stack; `90 9A` gives a value |
 | 1.685 | A 64-bit program. Twenty more combined base instructions (`3E 3F`, `E2`, `E8..FB` without `EB F3 F6`); `91 BC`, `91 BD`, `92 0F`, `D0 C0..C8` without `C3`; `53` of the smallest number by -1 is a script error (the number itself in every build before) |
@@ -203,6 +212,126 @@ Rules that follow:
 - Removed opcodes: `80 63` (1.64), `90 8A..8D`, `91 8F` (1.66),
   `92 37` (1.492), `47`, `81 3F` (1.494), `76`, `D0 1C..1F` (1.588),
   `80 EC..EF` (1.616), `91 F4..F6` (1.653).
+
+## The effect modes of the first builds
+
+The first builds have fewer of the effect modes 0 to 9. A mode a build
+has not ends the script with "An invalid effect mode [ n ] was
+specified", in `90 18`, `90 56` and every other opcode that takes one.
+
+| Builds | Modes | Numbered otherwise |
+|---|---|---|
+| 1.29 | 0 to 3 | 3 is the dim (later 5) |
+| 1.52 | 0 to 4 | 3 is the multiply (later 4), 4 the dim (later 5) |
+| 1.58 to 1.64 | 0 to 5 | |
+| 1.66, 1.69/438 | 0 to 7 | |
+| 1.69/444 on | 0 to 9 | |
+
+- Neither 1.29 nor 1.52 has the subtraction.
+
+## Modes that do not go together
+
+`90 18` with a source and a target of modes that do not go together (a
+gray source onto a 32-bit target) ends the script up to 1.636: "the
+pixel modes differ". From 1.640 on nothing is drawn and it is no error.
+
+## The scaled copy by build
+
+`90 1C` and the other users of the smooth scaled copy
+(`Blit_ScaleTo`) count in four ways. `Blit_SetScale` chooses.
+
+| Builds | Places and steps | Fraction of a place |
+|---|---|---|
+| up to 1.501 | Cut to whole numbers | 7 bits |
+| 1.521 to 1.622 | Rounded to the nearest | 7 bits |
+| 1.636 to 1.651 | Rounded | 4 bits |
+| 1.652 on | Cut | 4 bits |
+
+- Build 1.651.9 is the last that rounds: the profile 1.651.
+
+## The turned copy by build
+
+`90 1D` and the turned background (type 10) turn about another middle
+from 1.636 on. `Blit_SetTurn` chooses.
+
+| Builds | Middle of the destination | Source point |
+|---|---|---|
+| up to 1.622 | `(w - 1) / 2`, `(h - 1) / 2` | As given |
+| 1.636 on | `w / 2`, `h / 2` | Half a pixel further in x and y |
+
+- At its own size and without a turn the picture stays in place either
+  way. Turned by a half turn it moves one pixel right and down in the
+  later builds; a row and a column of the destination stay empty.
+- The builds that round the scaled copy's places (1.521 to 1.651) round
+  the six of the turned copy too. In 1.521 to 1.622 the row step in y
+  is cut: with it rounded, two pixels of a small picture turned by 45
+  degrees come from the neighbouring source pixel.
+
+## The blur by build
+
+`90 1B`, the gradient background (`90 46`) and the effector's blur
+average a window of `2 * level + 1` pixels along a row. `Blit_SetBlur`
+chooses the arithmetic.
+
+| Builds | The bytes in the sum | The average |
+|---|---|---|
+| up to 1.622 | Shifted down by 0, 1 or 2 bits as the window grows | `sum * (0x10003 / n) >> 16`, shifted back up |
+| 1.636 on | Always shifted down by 1 bit | `sum * q >> 15` with `q = 65536 / n` rounded up |
+
+- In the later builds a window over one colour gives that colour. In
+  the earlier ones it gives a little less (`7F` for `80` at level 3).
+
+## The displacement by build
+
+`90 1A` without a level (level 256, smooth) halves the vector up to
+1.622: a place has a fraction of 3 bits. From 1.636 on the vector is
+taken whole: 4 bits (`Blit_SetDisplace`). At a level below 256 the
+builds agree.
+
+## `91 13` by build
+
+- The place a pixel is taken from is worked out from the pixel's offsets
+  from the centre with x and y exchanged: the place for (x, y) is the
+  formula's for (y, x). OpenBGI had them straight.
+- The map is empty (no pixel moves) when the cosine of the angle is
+  zero or below: from a quarter turn to three quarters.
+- A vector that does not fit 16 bits is held to the ends. The builds
+  1.521 to 1.573 do not do that (`Vec_SetCut`): they make the place a
+  64-bit whole number, keep its low 32 bits, and keep the low 16 bits
+  of the vector. It shows at three quarters of a turn, where the
+  places are far outside.
+- The builds 1.521 to 1.651 hold the angle in single precision
+  (`Vec_SetSingle`). A quarter turn is then a little more than a right
+  angle and gives the empty map; three quarters give a cosine a little
+  above zero and a map that is not empty.
+- Checked on a square map with the centre in its middle only. Which of
+  width and height, and which of the two centre values, goes with which
+  offset is not known for other maps.
+
+## The blends of the later builds
+
+Some blends give a pixel one step apart from what the earlier builds give.
+`Blit_SetArithmetic` says which builds' arithmetic the blitters use; the
+loops are in `src/gfx/blit_later.c`. The formulas were fitted to single
+pixels the builds were asked for by the probe, so each holds as far as
+those pixels go.
+
+| From | Blend | The later builds | Before |
+|---|---|---|---|
+| 1.599 to 1.622 only | Half size (`90 C3`) | The mean of the four pixels, rounded down | The rounded-up mean of the rows, then of the columns |
+| 1.614 | The blend at a level between two pictures with alpha (effect 1) | The source's alpha is `(a * inv + 1) >> 8`; its weight is `sa * 255 / ra`; the destination's weight is held to 255. A source that scales to an alpha of 0 still takes one step from the destination | The colour bytes carry into the scaled alpha; both weights are `x * 256 / ra` |
+| 1.614 | Overlay and hard light at a level, no alpha | The weight `level >> 1` on every colour byte | At an odd level the blue and green bytes get a weight with its top bit set |
+| 1.616 | The monochrome tint (filter kind 2, `91 1D` mode 2) | `s + ((t - s) * (level >> 1) >> 7)` with `t = gray * colour >> 8` | A table of what each luminance adds, added to `s * inv >> 8` |
+| 1.636 | The tint (filter kind 0, effect `C1`) | `s + ((colour - s) * level >> 8)` | `(s * inv >> 8) + (colour * level >> 8)` |
+| 1.636 | Overlay and hard light, no alpha | The curve divides by 255 and drops the rest. At a level: `d + ((ov - d) * level >> 8)` | The curve shifts by 7; the weight is `level >> 1` of 128 |
+| 1.636 | Overlay and hard light from a picture with alpha | The same curve, then `d + ((ov - d) * alpha * level >> 16)` | The weight is `(alpha >> 1) * level >> 8` of 128 |
+| 1.636 | Screen from a picture with alpha | `s' = s * w >> 8` with `w = alpha * level >> 8`, then `d + s' - (d * s' >> 8)` | `s' = s * w >> 7` with `w = (alpha >> 1) * level >> 8` |
+| 1.636 | Dim from a picture with alpha | `(s * w >> 8) + d * (255 - a) / 255`, the quotient rounded, with `w = a * inv >> 8` and the alpha counted to 256 in `w` | `d + ((s' - d) * (a >> 1) >> 7)` with `s' = s * inv >> 8` |
+| 1.636 | The erase of an alpha (effect 7 into a picture with alpha) | `d.a * (0x10000 - a * level) >> 16` | `d.a * (0x100 - (a * level >> 8)) >> 8` |
+
+- The build 1.614.1 has the overlay of 1.616 and still the old
+  monochrome tint: the profile 1.614.
+- These loops take one pixel at a time. They have no fast rows yet.
 
 ## Not implemented, or placeholders
 

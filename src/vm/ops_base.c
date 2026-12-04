@@ -872,7 +872,7 @@ static int Opcode_Strcat2(OpenBGI_t* o, Thread_t* t) // 6B: dst, a, b →
 	char* a = (char*)PopMem(o, t);
 	char* dst = (char*)PopMem(o, t);
 	size_t la = strlen(a), lb = strlen(b), i;
-	if(o->engine.profile->gen >= GEN_1_653)
+	if(o->engine.profile->gen >= GEN_1_651)
 	{
 		char* d;
 		if(dst > a && dst <= a + la)
@@ -1203,7 +1203,7 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 				n = sizeof spec - 1;
 			memcpy(spec, start, n);
 			spec[n] = 0;
-			if(type == 'c' && gen >= GEN_1_653 && gen <= GEN_1_662)
+			if(type == 'c' && gen >= GEN_1_651 && gen <= GEN_1_662)
 			{
 				dst = FmtCharWide(o, dst, end, spec, Thread_Pop(t));
 			}
@@ -1228,11 +1228,11 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			else if(type == 's')
 			{
 				const char* s = (const char*)PopPtr(o, t);
-				if(gen >= GEN_1_653 && !s)
+				if(gen >= GEN_1_651 && !s)
 					ScriptError(o, MSG_SOMETHING_WRONG, t); // the conversion of the string faults in the original
 				if(!s)
 					s = "(null)"; // what the original's CRT prints for no string
-				dst = FmtString(dst, end, spec, s, gen >= GEN_1_653);
+				dst = FmtString(dst, end, spec, s, gen >= GEN_1_651);
 			}
 			else
 			{
@@ -1908,7 +1908,7 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x6a, Opcode_Strcpy, GEN_FIRST, GEN_LAST},
 		{0x6b, Opcode_Strcat2, GEN_FIRST, GEN_LAST},
 		{0x6c, Opcode_Getchar, GEN_FIRST, GEN_LAST},
-		{0x6c, Opcode_Getchar_653, GEN_1_653, GEN_LAST},
+		{0x6c, Opcode_Getchar_653, GEN_1_651, GEN_LAST},
 		{0x6d, Opcode_Strlwr, GEN_FIRST, GEN_LAST},
 		{0x6e, Opcode_Strquote, GEN_FIRST, GEN_LAST},
 		{0x6f, Opcode_Sprintf, GEN_FIRST, GEN_LAST},
