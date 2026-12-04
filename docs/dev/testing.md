@@ -209,6 +209,28 @@ the cross fade with alpha, and the colour through gray with alpha.
 - `test_blitrows` runs these four over every pair of alphas, and the
   cross fade at every ratio.
 
+The blends of the later builds ([versions.md](versions.md#the-blends-of-the-later-builds))
+have nine rows of their own, at the end of `BlitRows_t`.
+
+- Their sums hold signed numbers. Where a product does not fit 16
+  bits, the two factors are shifted up and the high half of the product
+  is taken (`V_MulHi16`). The comment above `Fast_TintLater` has the
+  rule.
+- One of them, the blend of two pictures with alpha from 1.636 on
+  (`overAlphaLater` with pairs), is done in single precision, as the
+  original does it. `blit_simd.h` has the float lanes for it (`VecF`,
+  `VF_Mul` and so on). Each name is one IEEE operation, and the plain
+  loop does the same operations one number at a time, so the bytes are
+  the same.
+- No two of these operations may be joined into one (a fused
+  multiply-add). The plain loop casts through `double` to prevent it;
+  the fast rows keep each step in a statement of its own. The build
+  uses `-std=c99`, under which the compilers join nothing across
+  statements.
+- `test_blitrows` runs this row, and the whole-number one of 1.614 to
+  1.622, over every pair of alphas at every level, on a row of odd
+  length.
+
 A turned or scaled picture is drawn in two steps for each piece of 256
 pixels of a row (`Xform_Rows` in `blit_xform.c`): the samples, then the
 blend of the samples onto the destination.

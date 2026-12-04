@@ -23,6 +23,9 @@ static inline uint8_t Sat8(int v)
 
 // which builds' arithmetic the blitters use (Blit_SetArithmetic), and the loops of the later builds (blit_later.c)
 extern int gBlitArithmetic;
+// the first builds' own add and subtract (Blit_SetEarly): 1 up to 1.52, 2 from 1.58 to 1.64, 0 after
+extern int gBlitEarly;
+void Early_AddAlpha(Bmp_t* dst, const Bmp_t* src, int level, int sign);
 void Later_Tint(Bmp_t* dst, const Bmp_t* src, uint32_t colour, int level);
 void Later_OverAlphaLevel(Bmp_t* dst, const Bmp_t* src, int inv);
 void Later_OverlayFull(Bmp_t* dst, const Bmp_t* src, int bySource);
@@ -131,7 +134,9 @@ static inline int AlphaWeight(uint32_t sv, int level)
 			P##_ScreenPlain, P##_ScreenAlpha, P##_Dim, P##_DimAlpha, P##_Tint, P##_BlendOver, P##_DimKeep, P##_SampleSmooth, P##_SampleNearest,   \
 			P##_OverAlpha, P##_OverAlphaLevel, P##_CrossfadeTo, P##_CrossfadeToAlpha, P##_Wipe, P##_WipeTo, P##_Masked, P##_ThroughGray,          \
 			P##_ColourGray, P##_ColourGrayAlpha, P##_ScaleRow, P##_MixRows, P##_OverlayFull, P##_OverlayLevel, P##_OverlayAlpha, P##_AddColour,   \
-			P##_TintKeep, P##_XorTint, P##_LumaTint, P##_TintGray, P##_Displace, P##_BlurFinish                                                   \
+			P##_TintKeep, P##_XorTint, P##_LumaTint, P##_TintGray, P##_Displace, P##_BlurFinish,                                                  \
+			P##_TintLater, P##_OverlayFullLater, P##_OverlayLevelLater, P##_OverlayAlphaLater, P##_ScreenAlphaLater, P##_DimAlphaLater,           \
+			P##_LumaTintLater, P##_OverAlphaLater, P##_Premultiply                                                                                \
 	}
 
 #endif // BGI_GFX_BLIT_INTERNAL_H_

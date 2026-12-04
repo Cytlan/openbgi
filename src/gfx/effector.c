@@ -174,11 +174,11 @@ int Effector_SetVector(OpenBGI_t* o, Effector_t* e, int vec1, int vec2, int leve
 }
 
 /* "91 66", mode 1: the "gradient", a horizontal blur of width 2 * level + 1;
- * type 0 pads with black, 1 repeats the edge.  0 ok, 0x80000005 unknown
- * type. */
+ * type 0 pads with black, 1 repeats the edge; from 1.659.8 on the types 2
+ * to 5 of "90 1B" too.  0 ok, 0x80000005 unknown type. */
 int Effector_SetGradient(OpenBGI_t* o, Effector_t* e, int type, int level, int prio)
 {
-	if((uint32_t)type > 1)
+	if((uint32_t)type > (o->engine.profile->gen >= GEN_1_659_8 ? 5u : 1u)) // (the four types more of 1.659.8)
 		return (int)0x80000005;
 	Effector_FreeTable(e);
 	e->mode = 1;

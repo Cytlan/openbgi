@@ -455,6 +455,11 @@ static int Opcode_Gfx0_BmpBlit(OpenBGI_t* o, Thread_t* t) // 90 18: dst, x, y, s
 			if(o->engine.profile->gen < GEN_1_640)
 				GFX_ERROR(o, t, MSG_BMP_MODE_MISMATCH, dst, src);
 			break;
+		case 6:
+			// 1.29 and 1.52: a place where nothing of the source meets the target is an error
+			if(o->engine.profile->gen <= GEN_1_52)
+				GFX_ERROR(o, t, MSG_BMP_POS_OUTSIDE, x, y, dst);
+			break;
 		default: break;
 	}
 	return 0;
@@ -505,6 +510,10 @@ static int Opcode_Gfx0_BmpBlitMask(OpenBGI_t* o, Thread_t* t) // 90 19: dst, x, 
 		case 4: GFX_ERROR(o, t, MSG_BMP_MODE_MISMATCH, dst, src); break;
 		case 5: GFX_ERROR(o, t, MSG_BMP_NOT_GRAY, gray); break;
 		case 6: GFX_ERROR(o, t, MSG_GRAY_BAD_SIZE, gray); break;
+		case 7:
+			if(o->engine.profile->gen <= GEN_1_52) // (as "90 18")
+				GFX_ERROR(o, t, MSG_BMP_POS_OUTSIDE, x, y, dst);
+			break;
 		default: break;
 	}
 	return 0;
@@ -621,6 +630,26 @@ static int Opcode_Gfx0_BmpCopyRect(OpenBGI_t* o, Thread_t* t) // 90 1E: dst, dx,
 		case 2: GFX_ERROR(o, t, MSG_XFER_SRC_INVALID, src); break;
 		default: break;
 	}
+	return 0;
+}
+
+/* 1.29 has the two gray instructions here: its "90 1D" and "90 1E" are what
+ * "92 18" and "92 19" are from 1.52 on (read from the 1.29 handlers). */
+static int Opcode_Gfx0_ToGray129(OpenBGI_t* o, Thread_t* t) // 90 1D of 1.29: dst, src →
+{
+	int src = (int)Thread_Pop(t), dst = (int)Thread_Pop(t);
+	switch(BmpOp_ToGray(o, dst, src))
+	{
+		case 9: GFX_ERROR(o, t, MSG_GRAY_SRC_INVALID, src); break;
+		case 10: GFX_ERROR(o, t, MSG_GRAY_DST_INVALID, dst); break;
+		default: break;
+	}
+	return 0;
+}
+
+static int Opcode_Gfx0_InvertGray129(OpenBGI_t* o, Thread_t* t) // 90 1E of 1.29: slot → ok
+{
+	Thread_Push(t, BmpOp_InvertGray(o, (int)Thread_Pop(t)) == 0);
 	return 0;
 }
 
@@ -1391,7 +1420,11 @@ static int Opcode_Gfx0_SpriteSet(OpenBGI_t* o, Thread_t* t) // 90 56: h, x, y, b
 	CheckBitmapNo(o, bmp, t);
 	switch(GfxCall_SpriteSet(o, h, x, y, bmp, (int)effect, (int)level, (int)prio))
 	{
-		case 1: GFX_ERROR(o, t, MSG_BMP_INVALID, bmp); break;
+		case 1:
+			// up to 1.64 the handler knows one error, the bad handle (read from the 1.64 handler): a slot with no bitmap passes
+			if(o->engine.profile->gen >= GEN_1_66)
+				GFX_ERROR(o, t, MSG_BMP_INVALID, bmp);
+			break;
 		case 0xff: ScriptError(o, MSG_BAD_SPRITE_HANDLE, t); break;
 		default: break;
 	}
@@ -1406,7 +1439,10 @@ static int Opcode_Gfx0_SpriteChangeBitmap(OpenBGI_t* o, Thread_t* t) // 90 57: h
 	CheckBitmapNo(o, bmp, t);
 	switch(GfxCall_SpriteChangeBitmap(o, h, bmp))
 	{
-		case 1: GFX_ERROR(o, t, MSG_BMP_INVALID, bmp); break;
+		case 1:
+			if(o->engine.profile->gen >= GEN_1_66) // (as "90 56")
+				GFX_ERROR(o, t, MSG_BMP_INVALID, bmp);
+			break;
 		case 0xff: ScriptError(o, MSG_BAD_SPRITE_HANDLE, t); break;
 		default: break;
 	}
@@ -3219,6 +3255,8 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x1C, Opcode_Gfx0_BmpStretch, GEN_FIRST, GEN_LAST},
 		{0x1D, Opcode_Gfx0_BmpRotate, GEN_FIRST, GEN_LAST},
 		{0x1E, Opcode_Gfx0_BmpCopyRect, GEN_FIRST, GEN_LAST},
+		{0x1D, Opcode_Gfx0_ToGray129, GEN_1_29, GEN_1_29},
+		{0x1E, Opcode_Gfx0_InvertGray129, GEN_1_29, GEN_1_29},
 		{0x1F, Opcode_Gfx0_BmpCloneRect, GEN_FIRST, GEN_LAST},
 		{0x20, Opcode_Gfx0_ObjFade, GEN_FIRST, GEN_LAST},
 		{0x21, Opcode_Gfx0_ObjMove, GEN_FIRST, GEN_LAST},

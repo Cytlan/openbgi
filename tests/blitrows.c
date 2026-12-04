@@ -153,6 +153,10 @@ static void Begin(void)
 	Row_Set(&gFast, gD, off);
 }
 
+// (for the LATER loops of TestRows: the row a call writes, the plain one and then the fast one)
+static int gSwap;
+#define OUT (gSwap ? gFast.p : gPlain.p)
+
 static int Same(void)
 {
 	return memcmp(gPlain.p - EDGE, gFast.p - EDGE, (MAXN + 2 * EDGE) * 4) == 0 // the rows, and what lies beside them
@@ -645,6 +649,35 @@ static void TestRows(const BlitRows_t* fast)
 		differ += !Same();
 	}
 	Report(fast->name, "the end of the blur", differ);
+
+	// the blends of the later builds
+#define LATER(what, setup, call) \
+	for(i = differ = 0; i < CASES; i++) \
+	{ \
+		setup; \
+		Begin(); \
+		kBlitRowsPlain.call; \
+		gSwap = 1; \
+		fast->call; \
+		gSwap = 0; \
+		differ += !Same(); \
+	} \
+	Report(fast->name, what, differ)
+	{
+		int level, by, late;
+		uint32_t colour;
+		LATER("later tint", (level = (int)(Next() % 0x101), colour = i % 16 ? Next() & 0x00ffffffu : i % 32 ? 0x00ffffffu : 0), tintLater(OUT, gRowA.p, gN, colour, level));
+		LATER("later overlay, full", by = (int)(Next() & 1), overlayFullLater(OUT, gRowA.p, gN, by));
+		LATER("later overlay at a level", (level = 1 + (int)(Next() % 0xff), by = (int)(Next() & 1), late = (int)(Next() & 1)), overlayLevelLater(OUT, gRowA.p, gN, level, by, late));
+		LATER("later overlay with alpha", (level = 1 + (int)(Next() % 0x100), by = (int)(Next() & 1)), overlayAlphaLater(OUT, gRowA.p, gN, level, by));
+		LATER("later screen with alpha", level = 1 + (int)(Next() % 0x100), screenAlphaLater(OUT, gRowA.p, gN, level));
+		LATER("later dim with alpha", level = (int)(Next() % 0x101), dimAlphaLater(OUT, gRowA.p, gN, level));
+		LATER("later monochrome tint", (level = (int)(Next() % 0x101), colour = i % 16 ? Next() & 0x00ffffffu : i % 32 ? 0x00ffffffu : 0), lumaTintLater(OUT, gRowA.p, gN, colour, level));
+		LATER("later over, whole numbers", level = i % 4 ? 1 + (int)(Next() % 0x100) : 0x100, overAlphaLater(OUT, gRowA.p, gN, level, 0));
+		LATER("later over, pairs", level = i % 4 ? 1 + (int)(Next() % 0x100) : 0x100, overAlphaLater(OUT, gRowA.p, gN, level, 1));
+		LATER("alpha into colour", late = (int)(Next() & 1), premultiply(OUT, gRowA.p, gN, late));
+	}
+#undef LATER
 }
 
 /* The loops that divide by an alpha, over every pair of alphas: source
@@ -687,6 +720,18 @@ static void TestEveryAlpha(const BlitRows_t* fast)
 		kBlitRowsPlain.crossfadeToAlpha(plain, a, b, PAIRS, k);
 		fast->crossfadeToAlpha(quick, a, b, PAIRS, k);
 		differ += memcmp(plain, quick, sizeof plain) != 0;
+		if(k > 0)
+		{
+			int pairs;
+			for(pairs = 0; pairs < 2; pairs++)
+			{
+				memcpy(plain, save, sizeof plain);
+				memcpy(quick, save, sizeof quick);
+				kBlitRowsPlain.overAlphaLater(plain, a, PAIRS - 1, k, pairs); // (an odd row: its last pixel has the rule of its own)
+				fast->overAlphaLater(quick, a, PAIRS - 1, k, pairs);
+				differ += memcmp(plain, quick, sizeof plain) != 0;
+			}
+		}
 	}
 	Report(fast->name, "every pair of alphas", differ);
 }

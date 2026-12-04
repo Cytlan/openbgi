@@ -79,6 +79,16 @@ typedef __m256i Vec;
 #define V_Div32(a, b)   _mm256_cvttps_epi32(_mm256_div_ps(_mm256_cvtepi32_ps(a), _mm256_cvtepi32_ps(b)))
 #define V_Dup32Lo(v)    _mm256_unpacklo_epi32((v), (v))
 #define V_Dup32Hi(v)    _mm256_unpackhi_epi32((v), (v))
+#define V_SwapPairs(v)  _mm256_shuffle_epi32((v), 0xb1)
+
+typedef __m256 VecF;
+#define VF_From32(v)    _mm256_cvtepi32_ps(v)
+#define VF_Cut(f)       _mm256_cvttps_epi32(f)
+#define VF_Rep(x)       _mm256_set1_ps(x)
+#define VF_Add(a, b)    _mm256_add_ps((a), (b))
+#define VF_Sub(a, b)    _mm256_sub_ps((a), (b))
+#define VF_Mul(a, b)    _mm256_mul_ps((a), (b))
+#define VF_Div(a, b)    _mm256_div_ps((a), (b))
 
 /* For each of the eight places in idx, the pixel there and the one after
  * it: base[idx[k]] into *first, base[idx[k] + 1] into *second.  Two
@@ -145,6 +155,20 @@ typedef __m128i Vec;
 #define V_Div32(a, b)   _mm_cvttps_epi32(_mm_div_ps(_mm_cvtepi32_ps(a), _mm_cvtepi32_ps(b)))
 #define V_Dup32Lo(v)    _mm_unpacklo_epi32((v), (v))              // each of the first two 32-bit lanes twice: one number under a widened pixel's lanes
 #define V_Dup32Hi(v)    _mm_unpackhi_epi32((v), (v))              // the last two
+#define V_SwapPairs(v)  _mm_shuffle_epi32((v), 0xb1)              // the 32-bit lanes of each pair of pixels exchanged: 1, 0, 3, 2
+
+/* Single-precision lanes, one for each pixel, for the one blend the
+ * originals do in floats (Fast_OverAlphaLater).  Each name is one IEEE
+ * operation, so the lanes give what the same steps give one number at a
+ * time. */
+typedef __m128 VecF;
+#define VF_From32(v)    _mm_cvtepi32_ps(v)                        // the 32-bit lanes as floats
+#define VF_Cut(f)       _mm_cvttps_epi32(f)                       // back to whole numbers, the fraction dropped
+#define VF_Rep(x)       _mm_set1_ps(x)
+#define VF_Add(a, b)    _mm_add_ps((a), (b))
+#define VF_Sub(a, b)    _mm_sub_ps((a), (b))
+#define VF_Mul(a, b)    _mm_mul_ps((a), (b))
+#define VF_Div(a, b)    _mm_div_ps((a), (b))
 
 // four bytes (VEC_PIXELS of them) as 32-bit lanes
 static inline Vec V_Bytes32(const uint8_t* p)
@@ -227,6 +251,30 @@ typedef uint8x16_t Vec;
 #define V_PackInOrder(lo, hi) V_Pack((lo), (hi))
 #define V_Dup32Lo(v)    V_From32(vzipq_u32(V_U32(v), V_U32(v)).val[0])
 #define V_Dup32Hi(v)    V_From32(vzipq_u32(V_U32(v), V_U32(v)).val[1])
+#define V_SwapPairs(v)  V_From32(vrev64q_u32(V_U32(v)))
+
+typedef float32x4_t VecF;
+#define VF_From32(v)    vcvtq_f32_s32(vreinterpretq_s32_u8(v))
+#define VF_Cut(f)       vreinterpretq_u8_s32(vcvtq_s32_f32(f))
+#define VF_Rep(x)       vdupq_n_f32(x)
+#define VF_Add(a, b)    vaddq_f32((a), (b))
+#define VF_Sub(a, b)    vsubq_f32((a), (b))
+#define VF_Mul(a, b)    vmulq_f32((a), (b))
+#if defined(__aarch64__)
+#define VF_Div(a, b)    vdivq_f32((a), (b))
+#else
+// (32-bit ARM has no division of lanes: one lane after the other)
+static inline VecF VF_Div(VecF a, VecF b)
+{
+	float x[4], y[4];
+	int i;
+	vst1q_f32(x, a);
+	vst1q_f32(y, b);
+	for(i = 0; i < 4; i++)
+		x[i] /= y[i];
+	return vld1q_f32(x);
+}
+#endif
 
 static inline Vec V_Bytes32(const uint8_t* p)
 {

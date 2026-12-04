@@ -491,11 +491,20 @@ static int Opcode_Muldiv(OpenBGI_t* o, Thread_t* t) // 42: a, b, c → a * b / c
 // radians per unit of an angle in 16.16 degrees: 2 * pi / (65536 * 360)
 #define ANGLE_SCALE 2.663161090079238e-07
 
+// the builds 1.521 to 1.651 hold the angle and the sine in single precision (as "44" and the polar map do): 30 degrees give 0x8000, not 0x7fff
+static int TrigSingle(const OpenBGI_t* o)
+{
+	return o->engine.profile->gen >= GEN_1_521 && o->engine.profile->gen <= GEN_1_651;
+}
+
 // the sine of an angle in 16.16 degrees; the result is 16.16, truncated
 static int Opcode_Sin(OpenBGI_t* o, Thread_t* t) // 48: angle → sin
 {
 	int32_t a = (int32_t)Thread_Pop(t);
-	Thread_Push(t, (uint32_t)(int32_t)(sin((double)a * ANGLE_SCALE) * 65536.0));
+	if(TrigSingle(o))
+		Thread_Push(t, (uint32_t)(int32_t)((double)(float)sin((double)(float)((double)a * ANGLE_SCALE)) * 65536.0));
+	else
+		Thread_Push(t, (uint32_t)(int32_t)(sin((double)a * ANGLE_SCALE) * 65536.0));
 	return 0;
 }
 
@@ -503,7 +512,10 @@ static int Opcode_Sin(OpenBGI_t* o, Thread_t* t) // 48: angle → sin
 static int Opcode_Cos(OpenBGI_t* o, Thread_t* t) // 49: angle → cos
 {
 	int32_t a = (int32_t)Thread_Pop(t);
-	Thread_Push(t, (uint32_t)(int32_t)(cos((double)a * ANGLE_SCALE) * 65536.0));
+	if(TrigSingle(o))
+		Thread_Push(t, (uint32_t)(int32_t)((double)(float)cos((double)(float)((double)a * ANGLE_SCALE)) * 65536.0));
+	else
+		Thread_Push(t, (uint32_t)(int32_t)(cos((double)a * ANGLE_SCALE) * 65536.0));
 	return 0;
 }
 

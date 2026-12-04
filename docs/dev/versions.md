@@ -312,26 +312,51 @@ builds agree.
 
 Some blends give a pixel one step apart from what the earlier builds give.
 `Blit_SetArithmetic` says which builds' arithmetic the blitters use; the
-loops are in `src/gfx/blit_later.c`. The formulas were fitted to single
-pixels the builds were asked for by the probe, so each holds as far as
-those pixels go.
+blits are in `src/gfx/blit_later.c` and their rows in
+`src/gfx/blit_rows.c`. The formulas come from the routines of 1.685.3
+where the table says "read", and from single pixels the builds were
+asked for by the probe otherwise; a fitted one holds as far as those
+pixels go.
 
 | From | Blend | The later builds | Before |
 |---|---|---|---|
 | 1.599 to 1.622 only | Half size (`90 C3`) | The mean of the four pixels, rounded down | The rounded-up mean of the rows, then of the columns |
-| 1.614 | The blend at a level between two pictures with alpha (effect 1) | The source's alpha is `(a * inv + 1) >> 8`; its weight is `sa * 255 / ra`; the destination's weight is held to 255. A source that scales to an alpha of 0 still takes one step from the destination | The colour bytes carry into the scaled alpha; both weights are `x * 256 / ra` |
+| 1.521 | The multiply (effect 4) from a picture without alpha onto one with alpha | The colours as onto a picture without alpha; the target keeps its alpha (`Blit_SetMulOntoAlpha`) | Up to 1.501: nothing is drawn |
+| 1.521 to 1.651 | `48`, `49` | The angle and the sine are held in single precision, then cut: 30 degrees give 0x8000 and the cosine of 60 degrees 0x7fff | Double precision: 0x7fff and 0x8000 |
+| 1.521 to 1.651 | `90 1D`: the six numbers of the turned copy | The two starts are rounded, the four steps are cut | Before and after: all cut |
+| 1.636 | Pairs of pixels | The routines take the pixels two at a time; the last pixel of an odd row has code of its own, and it can round another way. Read from the 1.685.3 routines: two pictures with alpha (effects 0 and 1) are blended in single precision in the pairs (`OverPair`) and in whole numbers in the last pixel. The originals multiply by the processor's approximate reciprocal there (RCPPS), whose last bits differ from processor to processor; OpenBGI divides exactly, so some pixels are one step from the originals of one machine or another; the erase onto a picture with alpha keeps the whole product only in the last pixel; the add passes over an alpha below 2 only in the last pixel | Up to 1.622 a pair and the last pixel agree in every test |
+| 1.636 | `90 1A` to the nearest pixel (amount 0) at a level | `(v * level + 8) >> 12` (read from the 1.685.3 routine: the constant is 8) | `(v * level + 0x800) >> 12` |
+| 1.29 | Dim (effect 3 of this build's scripts) at the level 0 | No copy: the routines run with the level 0, which blends by the alpha; from a picture without alpha onto one with alpha nothing is drawn (read from the 1.29 routine) | 1.52 on: the level 0 is a copy |
+| 1.29 | `90 1D`, `90 1E` | The two gray instructions: `90 1D` (target, source) makes the gray picture of a bitmap, `90 1E` (bitmap) inverts a gray bitmap and leaves 1, or 0 when there is none or it is not gray. They are what `92 18` and `92 19` are later (read from the 1.29 handlers) | 1.52 on: the turned copy and the copy of a part |
+| up to 1.52 | `90 18`, `90 19` at a place where nothing of the source meets the target | An error: "The specified output coordinates [ x , y ] fall outside destination bitmap [ n ]" (read from the handlers of 1.29 and 1.52; 1.64 has no such message) | 1.58 on: nothing is drawn, and it is no error |
+| 1.52 to 1.64 | `90 56`, `90 57` with a slot that holds no bitmap | No error: the handlers know one error, the bad handle (read from the 1.64 handlers) | 1.66 on: "The specified bitmap [ n ] is invalid" |
+| up to 1.52 | The multiply from a picture with alpha | Nothing is drawn: the routine has no case for it (read from the 1.52 routine) | 1.58 on: drawn |
+| 1.58 to 1.64 | The multiply from a picture with alpha onto one without | With `c = alpha * level >> 8`: `d + (((s * d >> 8) - d) * c >> 8)` (read from the 1.64 routine) | 1.66 on: the 7-bit weight |
+| 1.66 | Dim (effect 5) at the level 256 | The target is set to 0, whatever the two pictures are (read from the 1.66 routine; `Blit_SetDimClears`) | Every other build: the plain rule |
+| 1.614 | The copy from a picture with alpha onto one without (also the dim at the level 0) | `s * k >> 7` with `k = alpha >> 1`, and 128 for 127: an opaque pixel keeps its colour | Up to 1.610: 127, so an opaque pixel loses a step |
+| up to 1.64 | The add from a picture with alpha onto one with alpha (effect 2) | `c += s * a * level >> 16`, alpha `+= a * level >> 8` (`Early_AddAlpha`) | 1.66 on: the weight is 7 bits, `w = (a >> 1) * level >> 8` |
+| 1.58 to 1.64 | The add and the subtract from a picture with alpha onto one without (effects 2, 3) | `c += s * (a * level >> 8) >> 8` | Before and after: the 7-bit weight |
+| 1.614 | The add onto a picture with alpha: the alpha | `+= a * (level >> 1) >> 7`; a source alpha of 1 adds nothing | `+= 2 * w` |
+| 1.614 | Two pictures with alpha, plain (effect 0) and at a level (effect 1) | The alphas in 16 bits: `sa = a * inv`, `t = (65536 - sa) * d.a >> 8`, alpha `(sa + t) >> 8`, colour `(s * (sa << 8) / ra + d * (t << 8) / ra) >> 8`; an opaque source at full level is copied (`Later_OverAlphaLevel`) | 8-bit alphas |
+| 1.636 | `90 1B`, types 0 to 3, with the picture itself as the target | One running sum: the pixel that goes out of the window is read from the picture, where it is already blurred. With the edge repeated (types 1 and 3) the two ends of a line are taken once, before anything is written (read from the 1.685.3 routine) | The window of the untouched picture |
+| 1.659.8 | `91 66` | Takes the gradient types 0 to 5 | 0 and 1 |
+| 1.614 | The blend at a level between two pictures with alpha (effect 1), first reading: replaced by the row above | The source's alpha is `(a * inv + 1) >> 8`; its weight is `sa * 255 / ra`; the destination's weight is held to 255. A source that scales to an alpha of 0 still takes one step from the destination | The colour bytes carry into the scaled alpha; both weights are `x * 256 / ra` |
 | 1.614 | Overlay and hard light at a level, no alpha | The weight `level >> 1` on every colour byte | At an odd level the blue and green bytes get a weight with its top bit set |
 | 1.616 | The monochrome tint (filter kind 2, `91 1D` mode 2) | `s + ((t - s) * (level >> 1) >> 7)` with `t = gray * colour >> 8` | A table of what each luminance adds, added to `s * inv >> 8` |
 | 1.636 | The tint (filter kind 0, effect `C1`) | `s + ((colour - s) * level >> 8)` | `(s * inv >> 8) + (colour * level >> 8)` |
-| 1.636 | Overlay and hard light, no alpha | The curve divides by 255 and drops the rest. At a level: `d + ((ov - d) * level >> 8)` | The curve shifts by 7; the weight is `level >> 1` of 128 |
-| 1.636 | Overlay and hard light from a picture with alpha | The same curve, then `d + ((ov - d) * alpha * level >> 16)` | The weight is `(alpha >> 1) * level >> 8` of 128 |
+| 1.636 | Overlay and hard light, no alpha | The curve, read from the 1.685.3 routine: above 127 `2 * (s + d) - 255 - (s * d >> 7)`, else `s * d >> 7`. White on middle gray gives 256. At a level: `d + ((ov - d) * level >> 8)` | Before 1.636: `255 - ((256 - s) * (256 - d) >> 7)` above 127; the weight is `level >> 1` of 128 |
+| 1.636 | Overlay and hard light from a picture with alpha | The same curve, then `d + ((ov - d) * (alpha * level >> 4) >> 12)`: the weight is a table of 12 bits by alpha | The weight is `(alpha >> 1) * level >> 8` of 128 |
 | 1.636 | Screen from a picture with alpha | `s' = s * w >> 8` with `w = alpha * level >> 8`, then `d + s' - (d * s' >> 8)` | `s' = s * w >> 7` with `w = (alpha >> 1) * level >> 8` |
-| 1.636 | Dim from a picture with alpha | `(s * w >> 8) + d * (255 - a) / 255`, the quotient rounded, with `w = a * inv >> 8` and the alpha counted to 256 in `w` | `d + ((s' - d) * (a >> 1) >> 7)` with `s' = s * inv >> 8` |
+| 1.614 | Dim from a picture with alpha onto one without | Read from the 1.685.3 routine: `d + ((s' - d) * k >> 7)` with `s' = s * inv >> 8` and `k = a >> 1`, but 128 for 127 (a table). An alpha below 2 draws nothing | Up to 1.610 the same without the 128 |
 | 1.636 | The erase of an alpha (effect 7 into a picture with alpha) | `d.a * (0x10000 - a * level) >> 16` | `d.a * (0x100 - (a * level >> 8)) >> 8` |
 
 - The build 1.614.1 has the overlay of 1.616 and still the old
   monochrome tint: the profile 1.614.
-- These loops take one pixel at a time. They have no fast rows yet.
+- These blends have fast rows of their own ([testing.md](testing.md#the-blitters-fast-rows)).
+  Still one pixel at a time: the add and subtract of the builds up to
+  1.64 (`Early_AddAlpha`), the multiply onto a picture with alpha, the
+  multiply of 1.58 to 1.64, the erase of an alpha, and the alpha that
+  the add leaves from 1.614 on.
 
 ## Not implemented, or placeholders
 
@@ -340,7 +365,7 @@ that have no handler.
 
 | Opcode | State |
 |---|---|
-| 1.29 | 37 opcodes have no handler. 31 of them take or leave something else than in 1.58 (`80 1A 1B 1C 38 62 98 99 9C 9D F7 FC FE`, `90 19 1A 1B 1C 1D 1E 43 48 55 56 66 8B 8C 9A`, `91 98`, `A0 12 14 15`, `C0 10`): the handlers of the later form are not used for them (`Engine_OtherFormUpTo`). No later build has the other 6 (`80 FF`, `90 8E`, `90 8F`, `A0 13`, `C0 14`, `C0 15`) |
+| 1.29 | 35 opcodes have no handler. 29 of them take or leave something else than in 1.58 (`80 1A 1B 1C 38 62 98 99 9C 9D F7 FC FE`, `90 19 1A 1B 1C 43 48 55 56 66 8B 8C 9A`, `91 98`, `A0 12 14 15`, `C0 10`): the handlers of the later form are not used for them (`Engine_OtherFormUpTo`). No later build has the other 6 (`80 FF`, `90 8E`, `90 8F`, `A0 13`, `C0 14`, `C0 15`) |
 | 1.52 | 11 opcodes have no handler. 10 take or leave something else than in 1.58 (`80 62`, `80 F7`, `91 98`, `92 1C 1D 1E 1F`, `A0 12 14 15`); `A0 13` is in no later build |
 | `81 B0`, `81 B7` (1.573 on) | Missing; used by `recoveryrip._bp` of one game |
 | `5D`, `80 26`, `81 2C`, `81 2D`, `81 39`, `81 B8`, `81 E0`, `91 0A`, `91 69`, `91 BB`, `92 94`, `92 95`, `92 F6`, `C0 06` | Missing; system programs of some games from 1.573 on hold them |

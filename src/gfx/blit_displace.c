@@ -32,7 +32,9 @@ static inline uint32_t FetchOff(const Bmp_t* src, int rowOff, int colOff, int ro
 	return *(const uint32_t*)(src->pixels + rowOff + colOff);
 }
 
-// nearest-pixel displacement, one vector scaled by level: d(x, y) = s(x + dx, y + dy) with (v * level + 0x800) >> 12
+static int gDisplaceWhole;
+
+// nearest-pixel displacement, one vector scaled by level: d(x, y) = s(x + dx, y + dy) with (v * level + 0x800) >> 12; from 1.636 on (v * level + 8) >> 12
 static void Displace_Int(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec, int level)
 {
 	int rowBytes = src->w * 4, totalBytes = src->h * src->pitch, y, x;
@@ -42,8 +44,9 @@ static void Displace_Int(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec, int lev
 		uint32_t* d = (uint32_t*)ROW(dst, y);
 		for(x = 0; x < src->w; x++)
 		{
-			int dy = ((VecY(v[x]) * level) + 0x800) >> 12;
-			int dx = ((VecX(v[x]) * level) + 0x800) >> 12;
+			int half = gDisplaceWhole ? 8 : 0x800; // (from 1.636 on 8 is added, not 0x800: read from the 1.685.3 routine)
+			int dy = ((VecY(v[x]) * level) + half) >> 12;
+			int dx = ((VecX(v[x]) * level) + half) >> 12;
 			d[x] = FetchOff(src, y * src->pitch + dy * src->pitch, (x + dx) * 4, rowBytes, totalBytes);
 		}
 	}
@@ -73,8 +76,6 @@ static void Displace_Int2(Bmp_t* dst, const Bmp_t* src, const Bmp_t* vec1, const
 		}
 	}
 }
-
-static int gDisplaceWhole;
 
 /* The displacement without a level by build (Blit_SetDisplace).  Up to
  * 1.622 the vector is halved first, so a place has a fraction of 3 bits.
@@ -357,6 +358,54 @@ static void BoxBlurDown(Bmp_t* dst, const Bmp_t* src, int level, int clamp)
 	BGI_Free(col);
 }
 
+/* The later builds' blur of a picture into itself.  They keep one running
+ * sum for a row (a column): the pixel that comes in is added, the one that
+ * goes out is taken off - and that one is read from the picture, where it
+ * is already blurred.  So from the pixel `half` + 1 on the sums are not
+ * those of the untouched picture.  (Fitted to the rows of 1.636 on.) */
+static void BoxBlurInPlace(Bmp_t* b, int level, int clamp, int down)
+{
+	int n, half, q, len = down ? b->h : b->w, lines = down ? b->w : b->h, k, x, i, c;
+	if(level <= 0)
+		return;
+	if(level >= 0x100)
+		level = 0xff;
+	n = 2 * level + 1;
+	half = n >> 1;
+	q = (0x10000 + n - 1) / n;
+#define AT(pos) (*(uint32_t*)(ROW(b, down ? (pos) : k) + 4 * (down ? k : (pos))))
+/* (read from the 1.685.3 routine: with the edge repeated, the two ends of a line are taken once, before
+ * anything is written, and stand for every place at or beyond the ends; the places between are read as they are) */
+#define GET(pos) (clamp ? ((pos) <= 0 ? first : (pos) >= len - 1 ? last : AT(pos)) : ((pos) < 0 || (pos) >= len ? 0u : AT(pos)))
+	for(k = 0; k < lines; k++)
+	{
+		uint32_t sum[4] = {0, 0, 0, 0};
+		uint32_t first = len > 0 ? AT(0) : 0u, last = len > 0 ? AT(len - 1) : 0u;
+		for(i = -half; i <= half; i++)
+		{
+			uint32_t v = GET(i);
+			for(c = 0; c < 4; c++)
+				sum[c] += ((v >> (c * 8)) & 0xff) >> 1;
+		}
+		for(x = 0; x < len; x++)
+		{
+			uint32_t out = 0, in, gone;
+			for(c = 0; c < 4; c++)
+			{
+				uint32_t v = (sum[c] * (uint32_t)q) >> 15;
+				out |= (v > 255 ? 255u : v) << (c * 8);
+			}
+			in = GET(x + 1 + half); // (both read before this pixel is written)
+			gone = GET(x - half);
+			AT(x) = out;
+			for(c = 0; c < 4; c++)
+				sum[c] += (((in >> (c * 8)) & 0xff) >> 1) - (((gone >> (c * 8)) & 0xff) >> 1);
+		}
+	}
+#undef GET
+#undef AT
+}
+
 /* The blur of src into dst, a picture of the same mode and size; `level`
  * is the half width.  The types 0 and 1 run along the rows; from 1.659.8
  * on 2 and 3 run down the columns and 4 and 5 do both.  An even type pads
@@ -371,7 +420,12 @@ int Blit_Gradient(Bmp_t* dst, const Bmp_t* src, int type, int level)
 		return 3;
 	if(dst->mode != src->mode || dst->w != src->w || dst->h != src->h)
 		return 0xf;
-	if(src->mode == PM_RGB32 || src->mode == PM_ARGB32)
+	if((src->mode == PM_RGB32 || src->mode == PM_ARGB32) && gBlurLater && dst->pixels == src->pixels && type < 4)
+	{
+		// (the two-way types agree with the plain loops: left as they are)
+		BoxBlurInPlace(dst, level, type & 1, type >= 2);
+	}
+	else if(src->mode == PM_RGB32 || src->mode == PM_ARGB32)
 	{
 		if(type < 2)
 			BoxBlur(dst, src, level, type);

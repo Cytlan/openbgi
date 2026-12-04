@@ -104,6 +104,9 @@ void Blit_Copy(Bmp_t* dst, const Bmp_t* src);                             // 0x8
 #define BLIT_ARITH_614   1 // 1.614
 #define BLIT_ARITH_616   2 // 1.616 to 1.622
 #define BLIT_ARITH_636   3 // 1.636 on
+void Blit_SetDimClears(int on);    // effect 5: 1 = the build 1.66 (the level 256 sets the target to 0), 2 = 1.29 (the level 0 is no copy)
+void Blit_SetMulOntoAlpha(int on); // effect 4 from a picture without alpha onto one with: nothing up to 1.501, the colours from 1.521 on
+void Blit_SetEarly(int step);      // the add and subtract of the first builds: 1 up to 1.52, 2 for 1.58 to 1.64, 0 after (src/gfx/blit_later.c)
 void Blit_SetArithmetic(int step); // which builds' blends the blitters give (src/gfx/blit_later.c)
 void Blit_SetDisplace(int whole); // the displacement without a level takes the vector whole (the builds from 1.636 on) or halved (src/gfx/blit_displace.c)
 void Blit_SetBlur(int later); // the arithmetic of the blur ("gradient"): that of the builds from 1.636 on, or the earlier one (src/gfx/blit_displace.c)
@@ -288,6 +291,16 @@ typedef struct BlitRows
 	void (*displace)(uint32_t* out, int n, const Bmp_t* src, int x, int y, const uint32_t* v1, const uint32_t* v2, int kind, int level);
 	// the end of the blur: a pixel's bytes from the sums of its window (four 16-bit lanes), sum * q >> 16 << shift; the sums of n bytes >> shift, q = 0x10003 / n
 	void (*blurFinish)(uint32_t* d, const uint64_t* sums, int n, int q, int shift);
+	// the blends whose arithmetic the later builds changed (Blit_SetArithmetic; src/gfx/blit_later.c says which builds take which)
+	void (*tintLater)(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level);                // RGB32 <- RGB32 toward a colour, the top byte 0; 0 <= level <= 0x100
+	void (*overlayFullLater)(uint32_t* d, const uint32_t* s, int n, int bySource);                        // RGB32 <- RGB32, all four bytes, the curve of 1.636 on
+	void (*overlayLevelLater)(uint32_t* d, const uint32_t* s, int n, int level, int bySource, int late);  // RGB32 <- RGB32; late: the curve and the weight of 1.636 on; 0 < level < 0x100
+	void (*overlayAlphaLater)(uint32_t* d, const uint32_t* s, int n, int level, int bySource);            // RGB32 <- ARGB32, 1.636 on; 0 < level <= 0x100
+	void (*screenAlphaLater)(uint32_t* d, const uint32_t* s, int n, int level);                           // RGB32 <- ARGB32, screen, 1.636 on; 0 < level <= 0x100
+	void (*dimAlphaLater)(uint32_t* d, const uint32_t* s, int n, int inv);                                // RGB32 <- ARGB32, dimmed, 1.636 on; 0 <= inv <= 0x100
+	void (*lumaTintLater)(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level);             // the monochrome tint of 1.616 on; 0 <= level <= 0x100
+	void (*overAlphaLater)(uint32_t* d, const uint32_t* s, int n, int inv, int pairs);                    // ARGB32 <- ARGB32 at inv / 256, 1.614 on; pairs: two pixels at a time (1.636 on); 0 < inv <= 0x100
+	void (*premultiply)(uint32_t* d, const uint32_t* s, int n, int later);                                // RGB32 = ARGB32, the colour at its alpha; later: 128 for the alphas 254 and 255 (1.614 on)
 } BlitRows_t;
 extern const BlitRows_t kBlitRowsPlain;
 extern const BlitRows_t kBlitRows;

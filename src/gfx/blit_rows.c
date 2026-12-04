@@ -854,6 +854,237 @@ static void Plain_BlurFinish(uint32_t* d, const uint64_t* sums, int n, int q, in
 	}
 }
 
+// ---- the blends of the later builds (blit_later.c) ---------------------------------------------
+
+// s + ((colour - s) * level >> 8) on B, G, R; the top byte becomes 0
+static void Plain_TintLater(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], out = 0;
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), cc = (int)((colour >> i) & 0xff);
+			out |= (uint32_t)Sat8(sc + (((cc - sc) * level) >> 8)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+/* The curve of overlay and hard light on one byte as the builds from
+ * 1.614 on have it.  From 1.636 on (late; read from the 1.685.3
+ * routine): 2(s + d) - 255 - (s * d >> 7) above the middle, where white
+ * on middle gray gives 256.  Before: the curve of OverlayLane. */
+static inline int CurveLater(int sc, int dc, int sel, int late)
+{
+	if(sel <= 127)
+		return (sc * dc) >> 7;
+	return late ? 2 * (sc + dc) - 255 - ((sc * dc) >> 7) : 255 - (((256 - sc) * (256 - dc)) >> 7);
+}
+
+// all four bytes replaced by the curve
+static void Plain_OverlayFullLater(uint32_t* d, const uint32_t* s, int n, int bySource)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = 0;
+		for(i = 0; i < 32; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			out |= (uint32_t)Sat8(CurveLater(sc, dc, bySource ? sc : dc, 1)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// d + ((ov - d) * (level >> 1) >> 7), and from 1.636 on d + ((ov - d) * level >> 8), on B, G, R; the top byte keeps d's value
+static void Plain_OverlayLevelLater(uint32_t* d, const uint32_t* s, int n, int level, int bySource, int late)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			int ov = CurveLater(sc, dc, bySource ? sc : dc, late);
+			out |= (uint32_t)Sat8(late ? dc + (((ov - dc) * level) >> 8) : dc + (((ov - dc) * (level >> 1)) >> 7)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// the shift of a number that may be below 0, rounding down
+static inline int ShiftDown(int v, int by)
+{
+	return v >= 0 ? v >> by : -((-v + (1 << by) - 1) >> by);
+}
+
+// d + ((ov - d) * (alpha * level >> 4) >> 12); the weight is 12 bits (a table by alpha in the original)
+static void Plain_OverlayAlphaLater(uint32_t* d, const uint32_t* s, int n, int level, int bySource)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int w = (level * (int)(sv >> 24)) >> 4;
+		if(!(sv & 0xff000000u))
+			continue;
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			out |= (uint32_t)Sat8(dc + ShiftDown((CurveLater(sc, dc, bySource ? sc : dc, 1) - dc) * w, 12)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// s' = s * w >> 8 with w = alpha * level >> 8, then d + s' - (d * s' >> 8)
+static void Plain_ScreenAlphaLater(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int w = ((int)(sv >> 24) * level) >> 8;
+		if(!(sv & 0xff000000u))
+			continue;
+		for(i = 0; i < 24; i += 8)
+		{
+			int s2 = ((int)((sv >> i) & 0xff) * w) >> 8, dc = (int)((dv >> i) & 0xff);
+			out |= (uint32_t)Sat8(dc + s2 - ((dc * s2) >> 8)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// t = s * inv >> 8; k = alpha >> 1, and 128 for 127; d + ((t - d) * k >> 7); an alpha below 2 draws nothing
+static void Plain_DimAlphaLater(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = dv & 0xff000000u;
+		int k = (int)(sv >> 25);
+		if(!k)
+			continue;
+		if(k == 127)
+			k = 128;
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), dc = (int)((dv >> i) & 0xff);
+			out |= (uint32_t)Sat8(dc + ShiftDown((((sc * inv) >> 8) - dc) * k, 7)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+// gray = (B * 28 + G * 151 + R * 77) >> 8, t = gray * colour >> 8, s + ((t - s) * (level >> 1) >> 7); the top byte becomes 0
+static void Plain_LumaTintLater(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level)
+{
+	int x, i, w = level >> 1;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], out = 0;
+		int gray = (int)((sv & 0xff) * 28 + ((sv >> 8) & 0xff) * 151 + ((sv >> 16) & 0xff) * 77) >> 8;
+		for(i = 0; i < 24; i += 8)
+		{
+			int sc = (int)((sv >> i) & 0xff), t = (gray * (int)((colour >> i) & 0xff)) >> 8;
+			out |= (uint32_t)Sat8(sc + ShiftDown((t - sc) * w, 7)) << i;
+		}
+		d[x] = out;
+	}
+}
+
+/* ARGB32 <- ARGB32, the pixels of a pair as the routines from 1.636 on do them (read from 1.685.3): the
+ * rule below in single precision,
+ *   sa = a * inv / 256,  t = d.a / 256 * (256 - sa),  ra = sa + t
+ *   colour = (s * (int)(sa / ra * 256) + d * (int)(t / ra * 256)) >> 8,  alpha (int)ra
+ * The originals multiply by the processor's approximate reciprocal of ra (RCPPS).  It has about 12 bits,
+ * and its last bits differ from one processor to the next, so the originals' pixels do too.  OpenBGI
+ * divides exactly: the sums the routine means, the same on every machine.  (Decided 2026-12-04; the probe
+ * accepts either answer for the tests this touches.)  Every step is one operation on single-precision
+ * numbers, written so that no compiler joins two of them: the fast rows do the same steps on lanes. */
+static uint32_t OverPair(uint32_t sv, uint32_t dv, int inv)
+{
+	float sa = (float)(sv >> 24) * (0.00390625f * (float)inv), da = (float)(dv >> 24), t, ra, r; // (the source's alpha at the level: exact)
+	int fs, fd, i;
+	uint32_t out = 0;
+	t = (float)((double)(da * 0.00390625f) * (double)(256.0f - sa));
+	ra = t + sa;
+	r = 1.0f / (ra == 0.0f ? 1.0f : ra);
+	fs = (int)((float)((double)sa * (double)r) * 256.0f);
+	fd = (int)((float)((double)t * (double)r) * 256.0f);
+	for(i = 0; i < 24; i += 8)
+	{
+		uint32_t sc = (sv >> i) & 0xff, dc = (dv >> i) & 0xff;
+		out |= ((((sc * (uint32_t)fs + dc * (uint32_t)fd) & 0xffffu) >> 8) & 0xff) << i;
+	}
+	return out | (uint32_t)Sat8((int)ra) << 24;
+}
+
+/* ARGB32 <- ARGB32 at inv / 256, from 1.614 on.  The alphas are kept in
+ * 16 bits:
+ *   sa = a * inv                       the source's
+ *   t  = (0x10000 - sa) * d.a >> 8     what is left of the destination's
+ *   ra = sa + t;  the alpha is ra >> 8
+ *   colour = (s * (sa << 8) / ra + d * (t << 8) / ra) >> 8
+ * A source alpha of 0 is passed over; an opaque source at inv 0x100 is
+ * copied.  With pairs (1.636 on) the pixels go two at a time through
+ * OverPair - both clear: nothing; both opaque and inv 0x100: copied -
+ * and the rule above is left for the last pixel of an odd row. */
+static void Plain_OverAlphaLater(uint32_t* d, const uint32_t* s, int n, int inv, int pairs)
+{
+	int x, i;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t sv = s[x], dv = d[x], out = 0;
+		uint32_t sa, t, ra, fs, fd;
+		if(pairs && x + 1 < n + (x & 1))
+		{
+			uint32_t other = s[x ^ 1];
+			if(!((sv | other) & 0xff000000u))
+				continue;
+			d[x] = inv >= 0x100 && (sv & other) >> 24 == 0xff ? sv : OverPair(sv, dv, inv);
+			continue;
+		}
+		if(!(sv & 0xff000000u))
+			continue;
+		if(inv >= 0x100 && (sv >> 24) == 0xff)
+		{
+			d[x] = sv;
+			continue;
+		}
+		sa = (sv >> 24) * (uint32_t)inv;
+		t = ((0x10000u - sa) * (dv >> 24)) >> 8;
+		ra = sa + t;
+		fs = (sa << 8) / ra; // (sa is above 0 here, so ra is)
+		fd = (t << 8) / ra;
+		for(i = 0; i < 24; i += 8)
+		{
+			uint32_t sc = (sv >> i) & 0xff, dc = (dv >> i) & 0xff;
+			out |= (((sc * fs + dc * fd) >> 8) & 0xff) << i;
+		}
+		d[x] = out | (uint32_t)Sat8((int)(ra >> 8)) << 24;
+	}
+}
+
+// every colour byte * (alpha >> 1) >> 7, the top byte 0; later: 128 for the alphas 254 and 255 (the table of 1.614 on: an opaque pixel keeps its colour)
+static void Plain_Premultiply(uint32_t* d, const uint32_t* s, int n, int later)
+{
+	int x;
+	for(x = 0; x < n; x++)
+	{
+		uint32_t v = s[x];
+		uint32_t a = v >> 25;
+		if(a == 127 && later)
+			a = 128;
+		d[x] = (((v & 0xff) * a) >> 7) | ((((v >> 8) & 0xff) * a) >> 7) << 8 | ((((v >> 16) & 0xff) * a) >> 7) << 16;
+	}
+}
+
 const BlitRows_t kBlitRowsPlain = BLIT_ROWS("none", Plain);
 
 #if BLIT_SIMD

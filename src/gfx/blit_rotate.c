@@ -130,6 +130,9 @@ static uint32_t SampleNearest2(const Bmp_t* src, uint32_t posX, uint32_t posY)
  * 0.  Only 32-bit pictures are drawn; other matching modes return 0
  * untouched.
  */
+// a step of the turned copy: cut, also on the builds that round the starts
+#define StepFtoL(v) FtoL(v)
+
 int Blit_Rotate(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int32_t cx, int32_t cy, int smooth)
 {
 	double hw, hh, zd, zi, theta, c, s, CX, CY, X0, Y0;
@@ -165,14 +168,14 @@ int Blit_Rotate(Bmp_t* dst, const Bmp_t* src, int32_t zoom, int32_t angle, int32
 	CX = (double)cx * zd * INV_2_32;
 	X0 = (c * hw - s * hh) + CX;
 	startX = ScaleFtoL(X0 * zi * 65536.0);
-	colY = ScaleFtoL((s * zi) * -65536.0);
-	colX = ScaleFtoL((c * zi) * 65536.0);
+	/* The four steps.  The builds that round (1.521 to 1.651) round the two starts above and cut the
+	 * steps: fitted to every pixel of 4 x 4 pictures turned by 20 angles at 4 zooms.  One pixel of
+	 * 1.636 to 1.651 (60 degrees, row 2) still comes from the neighbour. */
+	colY = StepFtoL((s * zi) * -65536.0);
+	colX = StepFtoL((c * zi) * 65536.0);
 	// the step from one destination row to the next: the start corner above, one row further down
-	/* (the builds 1.521 to 1.622 round the others and cut this one: with all six rounded two pixels
-	 * of a 4 x 4 picture turned by 45 degrees come from the neighbour, where a place falls on the
-	 * line between two source pixels) */
-	rowY = gScaleRound && !gTurnCentre ? FtoL(sin(theta + HALF_PI) * zi * 65536.0) : ScaleFtoL(sin(theta + HALF_PI) * zi * 65536.0);
-	rowX = ScaleFtoL(cos(theta + HALF_PI) * zi * -65536.0);
+	rowY = StepFtoL(sin(theta + HALF_PI) * zi * 65536.0);
+	rowX = StepFtoL(cos(theta + HALF_PI) * zi * -65536.0);
 
 	if(!smooth && src->w < 0x8000 && src->h < 0x8000)
 	{

@@ -38,6 +38,11 @@ static void Sub32(Bmp_t* dst, const Bmp_t* src, int level)
 {
 	const BlitRows_t* rows = ROWS_FOR(level > 0);
 	int y;
+	if(gBlitEarly == 2)
+	{
+		Early_AddAlpha(dst, src, level, -1);
+		return;
+	}
 	for(y = 0; y < src->h; y++)
 		rows->subAlpha((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, level);
 }
@@ -92,6 +97,14 @@ static void Mul8(Bmp_t* dst, const Bmp_t* src)
 /* Effects 0x04 / 0x23: multiply the destination by the source, mixed in by
  * `level`.  RGB32 <- RGB32, RGB32 <- ARGB32 (weighted by the alpha) and
  * GRAY8 <- GRAY8 (always at full strength). */
+static int gMulOntoAlpha;
+
+// whether the multiply from a picture without alpha draws onto one with alpha: the builds from 1.521 on
+void Blit_SetMulOntoAlpha(int on)
+{
+	gMulOntoAlpha = on;
+}
+
 void Blit_Mul(Bmp_t* dst, const Bmp_t* src, int level)
 {
 	if(level == 0)
@@ -101,9 +114,56 @@ void Blit_Mul(Bmp_t* dst, const Bmp_t* src, int level)
 		case PM_RGB32:
 			if(dst->mode == PM_RGB32)
 				Mul32_Plain(dst, src, level);
+			else if(dst->mode == PM_ARGB32 && gMulOntoAlpha)
+			{
+				/* from 1.521 on (read from the 1.685.3 routine): with h = level >> 1 each colour is
+				 * d + (((s * d >> 8) - d) * h >> 7), the shift rounding down; the target keeps its alpha */
+				int x, y, i, h = (level > 0x100 ? 0x100 : level) >> 1;
+				for(y = 0; y < src->h; y++)
+				{
+					const uint32_t* sp = (const uint32_t*)ROW(src, y);
+					uint32_t* d = (uint32_t*)ROW(dst, y);
+					for(x = 0; x < src->w; x++)
+					{
+						uint32_t out = d[x] & 0xff000000u;
+						for(i = 0; i < 24; i += 8)
+						{
+							int dc = (int)((d[x] >> i) & 0xff), part = ((((int)((sp[x] >> i) & 0xff) * dc) >> 8) - dc) * h;
+							out |= (uint32_t)(dc - ((-part + 127) >> 7)) << i; // (part is never above 0)
+						}
+						d[x] = out;
+					}
+				}
+			}
 			break;
 		case PM_ARGB32:
-			if(dst->mode == PM_RGB32)
+			if(dst->mode == PM_RGB32 && gBlitEarly == 2)
+			{
+				/* 1.58 to 1.64 (read from the 1.64 routine): with c = alpha * level >> 8 each colour is
+				 * d + (((s * d >> 8) - d) * c >> 8), the shift rounding down; an alpha of 0 draws nothing */
+				int x, y, i;
+				if(level > 0x100)
+					level = 0x100;
+				for(y = 0; y < src->h; y++)
+				{
+					const uint32_t* sp = (const uint32_t*)ROW(src, y);
+					uint32_t* d = (uint32_t*)ROW(dst, y);
+					for(x = 0; x < src->w; x++)
+					{
+						uint32_t out = d[x] & 0xff000000u;
+						int c = (int)((sp[x] >> 24) * (uint32_t)level) >> 8;
+						if(!(sp[x] & 0xff000000u))
+							continue;
+						for(i = 0; i < 24; i += 8)
+						{
+							int dc = (int)((d[x] >> i) & 0xff), part = ((((int)((sp[x] >> i) & 0xff) * dc) >> 8) - dc) * c;
+							out |= (uint32_t)(dc - ((-part + 255) >> 8)) << i; // (part is never above 0)
+						}
+						d[x] = out;
+					}
+				}
+			}
+			else if(dst->mode == PM_RGB32 && gBlitEarly != 1) // (up to 1.52 the multiply has no case for a source with alpha)
 				Mul32_Alpha(dst, src, level);
 			break;
 		case PM_GRAY8:
@@ -180,7 +240,8 @@ static void Erase32_To1(Bmp_t* dst, const Bmp_t* src, int level)
 /* ARGB32 <- ARGB32: only the destination alpha is
  * reduced, by the (level-scaled) source alpha: d.a = (d.a * v) >> 8 with
  * v = 0x100 - ((a * level) >> 8), or 0x100 - a at full level; the builds
- * from 1.636 on keep the whole product: d.a * (0x10000 - a * level) >> 16 */
+ * from 1.636 on keep the whole product for the last pixel of an odd row:
+ * d.a * (0x10000 - a * level) >> 16 */
 static void Erase32_To2(Bmp_t* dst, const Bmp_t* src, int level)
 {
 	int y, x;
@@ -193,7 +254,9 @@ static void Erase32_To2(Bmp_t* dst, const Bmp_t* src, int level)
 			int a = s[3], v;
 			if(!a)
 				continue;
-			if(gBlitArithmetic >= BLIT_ARITH_636)
+			// (read from the 1.685.3 routine: the pixels go two at a time through the rule below; only the
+			// last pixel of an odd row keeps the whole product)
+			if(gBlitArithmetic >= BLIT_ARITH_636 && (src->w & 1) && x == src->w - 1)
 			{
 				d[3] = (uint8_t)((d[3] * (0x10000 - a * (level > 0x100 ? 0x100 : level))) >> 16);
 				continue;

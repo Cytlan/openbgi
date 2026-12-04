@@ -902,3 +902,233 @@ static void Fast_BlurFinish(uint32_t* d, const uint64_t* sums, int n, int q, int
 	}
 	ROWS_TAIL.blurFinish(d + x, sums + x, n - x, q, shift);
 }
+
+// ---- the blends of the later builds (blit_later.c) ---------------------------------------------
+
+/* The sums below hold signed numbers in the 16-bit lanes.  Where a
+ * product would not fit, the two factors are shifted up to 16 bits
+ * between them and the high half is taken (V_MulHi16): (x << a) * (w <<
+ * b) >> 16 is x * w >> (16 - a - b), rounded down as the plain loops do. */
+
+// 0 <= level <= 0x100: s + ((colour - s) * level >> 8) as ((colour - s) << 7) * (level << 1) >> 16
+static void Fast_TintLater(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level)
+{
+	const Vec lanes = V_Load(kColourLanes), cv = V_Lo16(V_Rep32(colour & 0x00ffffffu)), k128 = V_Rep16(128), scale = V_Rep16(level << 1);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), sl = V_Lo16(sv), sh = V_Hi16(sv);
+		Vec lo = V_Add16(sl, V_MulHi16(V_Mul16(V_Sub16(cv, sl), k128), scale));
+		Vec hi = V_Add16(sh, V_MulHi16(V_Mul16(V_Sub16(cv, sh), k128), scale));
+		V_Store(d + x, V_Pack(V_And(lo, lanes), V_And(hi, lanes)));
+	}
+	ROWS_TAIL.tintLater(d + x, s + x, n - x, colour, level);
+}
+
+// the curve of 1.636 on (CurveLater): the product below the middle, 2(s + d) - 255 - the product above; 0 .. 257
+#define OVERLAY_LATE(s16, d16, sel) \
+	V_Sel(V_Eq16(V_And((sel), k128), k128), V_Sub16(V_Sub16(V_Add16(V_Add16((s16), (d16)), V_Add16((s16), (d16))), k255), V_Shr16(V_Mul16((s16), (d16)), 7)), \
+		V_Shr16(V_Mul16((s16), (d16)), 7))
+
+static void Fast_OverlayFullLater(uint32_t* d, const uint32_t* s, int n, int bySource)
+{
+	const Vec k128 = V_Rep16(128), k255 = V_Rep16(255);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), dv = V_Load(d + x);
+		Vec sl = V_Lo16(sv), sh = V_Hi16(sv), dl = V_Lo16(dv), dh = V_Hi16(dv);
+		V_Store(d + x, V_Pack(OVERLAY_LATE(sl, dl, bySource ? sl : dl), OVERLAY_LATE(sh, dh, bySource ? sh : dh)));
+	}
+	ROWS_TAIL.overlayFullLater(d + x, s + x, n - x, bySource);
+}
+
+// 0 < level < 0x100 (the weight is 0 on the alpha lane: d's byte stays)
+static void Fast_OverlayLevelLater(uint32_t* d, const uint32_t* s, int n, int level, int bySource, int late)
+{
+	const Vec k128 = V_Rep16(128), k255 = V_Rep16(255), k256 = V_Rep16(256), k64 = V_Rep16(64), lanes = V_Load(kColourLanes);
+	const Vec w = V_And(V_Rep16(late ? level << 2 : level >> 1), lanes);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), dv = V_Load(d + x);
+		Vec sl = V_Lo16(sv), sh = V_Hi16(sv), dl = V_Lo16(dv), dh = V_Hi16(dv), lo, hi;
+		if(late)
+		{
+			// d + ((ov - d) * level >> 8) as ((ov - d) << 6) * (level << 2) >> 16
+			lo = V_Add16(dl, V_MulHi16(V_Mul16(V_Sub16(OVERLAY_LATE(sl, dl, bySource ? sl : dl), dl), k64), w));
+			hi = V_Add16(dh, V_MulHi16(V_Mul16(V_Sub16(OVERLAY_LATE(sh, dh, bySource ? sh : dh), dh), k64), w));
+		}
+		else
+		{
+			// (the earlier curve gives -1 .. 255, so the product with the 7-bit weight fits)
+			lo = TOWARD(dl, OVERLAY(sl, dl, bySource ? sl : dl), w);
+			hi = TOWARD(dh, OVERLAY(sh, dh, bySource ? sh : dh), w);
+		}
+		V_Store(d + x, V_Pack(lo, hi));
+	}
+	ROWS_TAIL.overlayLevelLater(d + x, s + x, n - x, level, bySource, late);
+}
+
+// a number below 0x10000 in each 32-bit lane, put under the four lanes of its pixel once widened
+#define UNDER_LO(v) V_Dup32Lo(BOTH_HALVES(v))
+#define UNDER_HI(v) V_Dup32Hi(BOTH_HALVES(v))
+
+// 0 < level <= 0x100: d + ((ov - d) * w >> 12) with w = alpha * level >> 4, as ((ov - d) << 4) * w >> 16
+static void Fast_OverlayAlphaLater(uint32_t* d, const uint32_t* s, int n, int level, int bySource)
+{
+	const Vec k128 = V_Rep16(128), k255 = V_Rep16(255), k16 = V_Rep16(16), lanes = V_Load(kColourLanes), seen = V_Rep32(0xff000000u), lv = V_Rep32(level);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), dv, w, sl, sh, dl, dh, lo, hi;
+		if(V_IsZero(V_And(sv, seen)))
+			continue;
+		dv = V_Load(d + x);
+		w = V_Shr32(V_Mul16(V_Shr32(sv, 24), lv), 4); // (alpha * level is below 0x10000: the low halves' product is the whole one)
+		sl = V_Lo16(sv);
+		sh = V_Hi16(sv);
+		dl = V_Lo16(dv);
+		dh = V_Hi16(dv);
+		lo = V_Add16(dl, V_MulHi16(V_Mul16(V_Sub16(OVERLAY_LATE(sl, dl, bySource ? sl : dl), dl), k16), V_And(UNDER_LO(w), lanes)));
+		hi = V_Add16(dh, V_MulHi16(V_Mul16(V_Sub16(OVERLAY_LATE(sh, dh, bySource ? sh : dh), dh), k16), V_And(UNDER_HI(w), lanes)));
+		V_Store(d + x, V_Pack(lo, hi));
+	}
+	ROWS_TAIL.overlayAlphaLater(d + x, s + x, n - x, level, bySource);
+}
+
+// 0 < level <= 0x100
+static void Fast_ScreenAlphaLater(uint32_t* d, const uint32_t* s, int n, int level)
+{
+	const Vec lanes = V_Load(kColourLanes), seen = V_Rep32(0xff000000u), lv = V_Rep32(level);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), dv, w, lo, hi;
+		if(V_IsZero(V_And(sv, seen)))
+			continue;
+		dv = V_Load(d + x);
+		w = V_Shr32(V_Mul16(V_Shr32(sv, 24), lv), 8);
+		lo = SCREEN(V_Lo16(dv), V_Shr16(V_Mul16(V_Lo16(sv), V_And(UNDER_LO(w), lanes)), 8));
+		hi = SCREEN(V_Hi16(dv), V_Shr16(V_Mul16(V_Hi16(sv), V_And(UNDER_HI(w), lanes)), 8));
+		V_Store(d + x, V_Pack(lo, hi));
+	}
+	ROWS_TAIL.screenAlphaLater(d + x, s + x, n - x, level);
+}
+
+// the alpha in 7 bits in each 32-bit lane, 128 for 127 (the comparison gives -1 there)
+#define ALPHA7_LATER(sv, k127) V_Sub32(V_Shr32((sv), 25), V_Eq32(V_Shr32((sv), 25), (k127)))
+
+// 0 <= inv <= 0x100
+static void Fast_DimAlphaLater(uint32_t* d, const uint32_t* s, int n, int inv)
+{
+	const Vec lanes = V_Load(kColourLanes), seen = V_Rep32(0xfe000000u), k127 = V_Rep32(127), scale = V_Rep16(inv);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), dv, k, dl, dh, lo, hi;
+		if(V_IsZero(V_And(sv, seen)))
+			continue;
+		dv = V_Load(d + x);
+		k = ALPHA7_LATER(sv, k127);
+		dl = V_Lo16(dv);
+		dh = V_Hi16(dv);
+		lo = TOWARD(dl, V_Shr16(V_Mul16(V_Lo16(sv), scale), 8), V_And(UNDER_LO(k), lanes));
+		hi = TOWARD(dh, V_Shr16(V_Mul16(V_Hi16(sv), scale), 8), V_And(UNDER_HI(k), lanes));
+		V_Store(d + x, V_Pack(lo, hi));
+	}
+	ROWS_TAIL.dimAlphaLater(d + x, s + x, n - x, inv);
+}
+
+// 0 <= level <= 0x100
+static void Fast_LumaTintLater(uint32_t* d, const uint32_t* s, int n, uint32_t colour, int level)
+{
+	const Vec lanes = V_Load(kColourLanes), cv = V_Lo16(V_Rep32(colour & 0x00ffffffu)), w = V_Rep16(level >> 1);
+	const Vec k255 = V_Rep32(255), byB = V_Rep32(28), byG = V_Rep32(151), byR = V_Rep32(77);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), sl = V_Lo16(sv), sh = V_Hi16(sv), gray, lo, hi;
+		gray = V_Add32(V_Mul16(V_And(sv, k255), byB), V_Add32(V_Mul16(V_And(V_Shr32(sv, 8), k255), byG), V_Mul16(V_And(V_Shr32(sv, 16), k255), byR)));
+		gray = V_Shr32(gray, 8);
+		lo = TOWARD(sl, V_Shr16(V_Mul16(UNDER_LO(gray), cv), 8), w);
+		hi = TOWARD(sh, V_Shr16(V_Mul16(UNDER_HI(gray), cv), 8), w);
+		V_Store(d + x, V_Pack(V_And(lo, lanes), V_And(hi, lanes)));
+	}
+	ROWS_TAIL.lumaTintLater(d + x, s + x, n - x, colour, level);
+}
+
+/* 0 < inv <= 0x100.  One 32-bit lane for each pixel holds its alphas and
+ * the two weights fs and fd; the colours are then (s * fs + d * fd) >> 8
+ * on the 16-bit lanes, which wrap as the plain loop's 16 bits do.
+ *
+ * With pairs the weights are OverPair's, the same single-precision steps
+ * on a lane each.  Where both alphas are 0 the sum ra is 0: 1 is added
+ * to it there (the comparison gives -1), as OverPair divides by 1.
+ *
+ * Without, they are whole numbers: (sa << 8) / ra and (t << 8) / ra are
+ * below 2^24 over less than 2^17 with a quotient of 256 at most, where
+ * the division of two floats, cut off, is the whole numbers' (V_Div32). */
+static void Fast_OverAlphaLater(uint32_t* d, const uint32_t* s, int n, int inv, int pairs)
+{
+	const Vec zero = V_Zero(), k255 = V_Rep32(255), rgb = V_Rep32(0x00ffffffu), seen = V_Rep32(0xff000000u), iv = V_Rep32(inv), whole = V_Rep32(0x10000);
+	const VecF level = VF_Rep(0.00390625f * (float)inv), by256 = VF_Rep(0.00390625f), f256 = VF_Rep(256.0f), one = VF_Rep(1.0f);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), dv, a, da, clear, opaque, skip, copy, fs, fd, ra, lo, hi, out;
+		if(V_IsZero(V_And(sv, seen)))
+			continue; // all of them clear
+		dv = V_Load(d + x);
+		a = V_Shr32(sv, 24);
+		da = V_Shr32(dv, 24);
+		clear = V_Eq32(a, zero);
+		opaque = V_Eq32(a, k255);
+		if(pairs)
+		{
+			VecF sa = VF_Mul(VF_From32(a), level), t, sum, r;
+			t = VF_Mul(VF_From32(da), by256);
+			t = VF_Mul(t, VF_Sub(f256, sa));
+			sum = VF_Add(t, sa);
+			r = VF_Div(one, VF_Sub(sum, VF_From32(V_Eq32(V_Or(a, da), zero))));
+			fs = VF_Cut(VF_Mul(VF_Mul(sa, r), f256));
+			fd = VF_Cut(VF_Mul(VF_Mul(t, r), f256));
+			ra = VF_Cut(sum);
+			skip = V_And(clear, V_SwapPairs(clear));
+			copy = V_And(opaque, V_SwapPairs(opaque));
+		}
+		else
+		{
+			Vec sa = V_Mul16(a, iv), t, sum, den; // (alpha * inv is below 0x10000)
+			t = V_Shr32(V_Mul32(V_Sub32(whole, sa), da), 8);
+			sum = V_Add32(sa, t);
+			den = V_Sub32(sum, clear); // (never 0: the clear pixels are passed over below)
+			fs = V_Div32(V_Shl32(sa, 8), den);
+			fd = V_Div32(V_Shl32(t, 8), den);
+			ra = V_Shr32(sum, 8);
+			skip = clear;
+			copy = opaque;
+		}
+		if(inv < 0x100)
+			copy = zero;
+		ra = V_Sel(V_Gt32(ra, k255), k255, ra);
+		lo = V_Shr16(V_Add16(V_Mul16(V_Lo16(sv), UNDER_LO(fs)), V_Mul16(V_Lo16(dv), UNDER_LO(fd))), 8);
+		hi = V_Shr16(V_Add16(V_Mul16(V_Hi16(sv), UNDER_HI(fs)), V_Mul16(V_Hi16(dv), UNDER_HI(fd))), 8);
+		out = V_Or(V_And(V_Pack(lo, hi), rgb), V_Shl32(ra, 24));
+		out = V_Sel(copy, sv, out);
+		V_Store(d + x, V_Sel(skip, dv, out));
+	}
+	ROWS_TAIL.overAlphaLater(d + x, s + x, n - x, inv, pairs);
+}
+
+static void Fast_Premultiply(uint32_t* d, const uint32_t* s, int n, int later)
+{
+	const Vec lanes = V_Load(kColourLanes), k127 = V_Rep32(later ? 127 : 0x7fffffff);
+	int x;
+	for(x = 0; x + VEC_PIXELS <= n; x += VEC_PIXELS)
+	{
+		Vec sv = V_Load(s + x), k = ALPHA7_LATER(sv, k127);
+		V_Store(d + x, V_Pack(V_Shr16(V_Mul16(V_Lo16(sv), V_And(UNDER_LO(k), lanes)), 7), V_Shr16(V_Mul16(V_Hi16(sv), V_And(UNDER_HI(k), lanes)), 7)));
+	}
+	ROWS_TAIL.premultiply(d + x, s + x, n - x, later);
+}

@@ -591,6 +591,9 @@ int Vm_Frame(OpenBGI_t* o, OpenBGI_Frame_t* fr)
 
 	fr->presented = 0;
 	fr->idleMs = 0;
+	Blit_SetDimClears(o->engine.profile->gen == GEN_1_66 ? 1 : o->engine.profile->gen == GEN_1_29 ? 2 : 0);
+	Blit_SetMulOntoAlpha(o->engine.profile->gen >= GEN_1_521);
+	Blit_SetEarly(o->engine.profile->gen >= GEN_1_66 ? 0 : o->engine.profile->gen >= GEN_1_58 ? 2 : 1);
 	Blit_SetArithmetic(o->engine.profile->gen >= GEN_1_636 ? BLIT_ARITH_636 : o->engine.profile->gen >= GEN_1_616 ? BLIT_ARITH_616 : o->engine.profile->gen >= GEN_1_614 ? BLIT_ARITH_614 : BLIT_ARITH_FIRST);
 	Blit_SetBlurTypes(o->engine.profile->gen >= GEN_1_659_8 ? 6 : 2);
 	Vec_SetCut(o->engine.profile->gen >= GEN_1_521 && o->engine.profile->gen <= GEN_1_573);

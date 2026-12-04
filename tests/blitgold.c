@@ -692,6 +692,56 @@ static void BlurDown(void)
 	Blit_SetBlur(0);
 }
 
+// one pixel with alpha added to another with alpha at a level (effect 2)
+static uint32_t Add(int level, uint32_t s, uint32_t d)
+{
+	Bmp_t src = {(uint8_t*)&s, 4, 1, 1, PM_ARGB32, 4}, dst = {(uint8_t*)&d, 4, 1, 1, PM_ARGB32, 4};
+	Bmp_BlitEffect(&dst, &src, 2, level);
+	return d;
+}
+
+// the pixels the overnight run of the originals gave (probe batch 19)
+static void Batch19(void)
+{
+	uint32_t row[4] = {0x44434241u, 0x48474645u, 0x4c4b4a49u, 0x504f4e4du};
+	Bmp_t b = {(uint8_t*)row, 16, 4, 1, PM_ARGB32, 4};
+	// the add onto a picture with alpha: up to 1.64, the builds between, 1.614 on
+	Blit_SetEarly(1);
+	CHECK(Add(127, 0x40ffffffu, 0x80808080u) == 0x9f9f9f9fu && Add(2, 0xffc0a060u, 0xff102030u) == 0xff112130u && Add(32, 0x7f7f7f7fu, 0) == 0x0f070707u);
+	Blit_SetEarly(0);
+	CHECK(Add(127, 0x40ffffffu, 0x80808080u) == 0x9e9d9d9du);
+	Blit_SetArithmetic(BLIT_ARITH_614);
+	CHECK(Add(127, 0x40ffffffu, 0x80808080u) == 0x9f9d9d9du && Add(127, 0xfe000000u, 0x01ffffffu) == 0x7effffffu && Add(256, 0x01ffffffu, 0xfe000000u) == 0xfe000000u);
+	// over, 1.614 on: the alphas in 16 bits
+	CHECK(Over(0, 0x80c0a060u, 0x01102030u) == 0x80bf9f5fu && Over(0, 0x80c0a060u, 0xfd102030u) == 0xfe675f47u && Over(0, 0xffc0a060u, 0xff102030u) == 0xffc0a060u);
+	CHECK(Over(255, 0x80c0a060u, 0x00102030u) == 0x00c0a060u && Over(255, 0x80c0a060u, 0x01102030u) == 0x014a4a3fu && Over(256, 0x80c0a060u, 0x00102030u) == 0x00102030u);
+	{
+		// 1.636 on: the pixels go two at a time, a pair in single precision and the last pixel of an odd row in whole
+		// numbers.  An opaque source over a half clear target weighs 255 of 256 in a pair (0xbf, not 0xc0)
+		uint32_t s[3] = {0x80c0a060u, 0xffc0a060u, 0xffc0a060u}, d[3] = {0xff102030u, 0x80808080u, 0x80808080u};
+		Bmp_t src = {(uint8_t*)s, 12, 3, 1, PM_ARGB32, 4}, dst = {(uint8_t*)d, 12, 3, 1, PM_ARGB32, 4};
+		Blit_SetArithmetic(BLIT_ARITH_636);
+		Bmp_BlitEffect(&dst, &src, 0, 0);
+		CHECK(d[0] == 0xff675f47u && d[1] == 0xffbf9f5fu && d[2] == 0xffc0a060u);
+	}
+	Blit_SetArithmetic(BLIT_ARITH_FIRST);
+	{
+		// the multiply from a picture without alpha onto one with: nothing up to 1.501, the colours from 1.521 on
+		uint32_t s = 0x00c0a060u, d = 0x80102030u;
+		Bmp_t src = {(uint8_t*)&s, 4, 1, 1, PM_RGB32, 4}, dst = {(uint8_t*)&d, 4, 1, 1, PM_ARGB32, 4};
+		Bmp_BlitEffect(&dst, &src, 4, 256);
+		CHECK(d == 0x80102030u);
+		Blit_SetMulOntoAlpha(1);
+		Bmp_BlitEffect(&dst, &src, 4, 256);
+		CHECK(d == 0x800c1412u);
+		Blit_SetMulOntoAlpha(0);
+	}
+	// the later builds' blur of a picture into itself: the running sum takes off what is already blurred
+	Blit_SetBlur(1);
+	CHECK(Blit_Gradient(&b, &b, 0, 1) == 0 && row[0] == 0x2e2d2d2cu && row[1] == 0x48464644u && row[2] == 0x5351514eu && row[3] == 0x3b3a3a38u);
+	Blit_SetBlur(0);
+}
+
 static void LaterBlends(void)
 {
 	uint32_t px = 0xffc0a060u, d2 = 0xff102030u, a2 = 0x80c0a060u;
@@ -820,7 +870,26 @@ static void DisplaceByBuild(void)
 	CHECK(Blit_Displace(&dst, &src, &map, NULL, 0x100, 1) == 0 && to[0] == 0x08080808u && to[1] == 0x48484848u); // halved: an eighth
 	Blit_SetDisplace(1);
 	CHECK(Blit_Displace(&dst, &src, &map, NULL, 0x100, 1) == 0 && to[0] == 0x0c0c0c0cu && to[1] == 0x4c4c4c4cu); // three sixteenths
+	// at a level, to the nearest pixel: 0x800 is added up to 1.635, 8 from 1.636 on
+	vec[0] = vec[1] = 2048;
+	CHECK(Blit_Displace(&dst, &src, &map, NULL, 1, 0) == 0 && to[0] == from[0] && to[1] == from[1]);
+	vec[0] = 4088;
+	CHECK(Blit_Displace(&dst, &src, &map, NULL, 1, 0) == 0 && to[0] == from[1]);
 	Blit_SetDisplace(0);
+	vec[0] = 2048;
+	CHECK(Blit_Displace(&dst, &src, &map, NULL, 1, 0) == 0 && to[0] == from[1] && to[1] == from[2]);
+}
+
+/* a picture blurred into itself with the edge repeated (types 1 and 3,
+ * 1.636 on): the two ends of a line are taken before anything is written */
+static void BlurSameEdge(void)
+{
+	uint32_t px[8] = {0x10101010u, 0x30303030u, 0x50505050u, 0x70707070u, 0x90909090u, 0xb0b0b0b0u, 0xd0d0d0d0u, 0xf0f0f0f0u};
+	Bmp_t b = {(uint8_t*)px, 32, 8, 1, PM_ARGB32, 4};
+	Blit_SetBlur(1);
+	CHECK(Blit_Gradient(&b, &b, 1, 2) == 0);
+	CHECK(px[0] == 0x23232323u && px[1] == 0x36363636u && px[6] == 0xc8c8c8c8u && px[7] == 0xdcdcdcdcu);
+	Blit_SetBlur(0);
 }
 
 int main(int argc, char** argv)
@@ -833,11 +902,13 @@ int main(int argc, char** argv)
 		OpaqueCopy();
 		LaterBlends();
 		PolarFar();
+		Batch19();
 		BlurDown();
 		ScaleByBuild();
 		TurnByBuild();
 		BlurByBuild();
 		DisplaceByBuild();
+		BlurSameEdge();
 	}
 	if(gPrint)
 		printf("// This file is part of OpenBGI (https://openbgi.net).\n// SPDX-License-Identifier: GPL-2.0-only\n//\n"

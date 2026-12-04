@@ -46,21 +46,13 @@ static void Copy32_SetAlpha(Bmp_t* dst, const Bmp_t* src)
 	}
 }
 
-// RGB32 <- ARGB32: every colour byte * (alpha >> 1) >> 7, the top byte -> 0
+// RGB32 <- ARGB32: every colour byte * (alpha >> 1) >> 7, the top byte -> 0; from 1.614 on 128 for an alpha of 254 and 255
 static void Copy32_Premultiply(Bmp_t* dst, const Bmp_t* src)
 {
-	int y, x;
-	for(y = 0; y < src->h; y++)
-	{
-		const uint32_t* s = (const uint32_t*)ROW(src, y);
-		uint32_t* d = (uint32_t*)ROW(dst, y);
-		for(x = 0; x < src->w; x++)
-		{
-			uint32_t v = s[x];
-			int a = (int)(v >> 25);
-			d[x] = (uint32_t)(((v & 0xff) * a) >> 7) | (uint32_t)((((v >> 8) & 0xff) * a) >> 7) << 8 | (uint32_t)((((v >> 16) & 0xff) * a) >> 7) << 16;
-		}
-	}
+	const BlitRows_t* rows = BlitRows_Current();
+	int y;
+	for(y = 0; y < src->h; y++) // (the table of the later builds has 128 at its last place: an opaque pixel keeps its colour)
+		rows->premultiply((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, gBlitArithmetic >= BLIT_ARITH_614);
 }
 
 /* Effect 0x80: a raw copy between equal modes; between the two 32-bit
@@ -152,7 +144,12 @@ void Blit_AlphaCopy(Bmp_t* dst, const Bmp_t* src)
 			if(dst->mode == PM_RGB32)
 				AlphaCopy32_To1(dst, src);
 			else if(dst->mode == PM_ARGB32)
-				AlphaCopy32_To2(dst, src);
+			{
+				if(gBlitArithmetic >= BLIT_ARITH_614)
+					Later_OverAlphaLevel(dst, src, 0x100);
+				else
+					AlphaCopy32_To2(dst, src);
+			}
 			break;
 		default:
 			break;
@@ -447,6 +444,36 @@ static void Add32_From2(Bmp_t* dst, const Bmp_t* src, int level, int withAlpha)
 {
 	const BlitRows_t* rows = ROWS_FOR(level >= 0);
 	int y;
+	if(gBlitEarly && (withAlpha || gBlitEarly == 2))
+	{
+		Early_AddAlpha(dst, src, level, 1);
+		return;
+	}
+	if(withAlpha && gBlitArithmetic >= BLIT_ARITH_614)
+	{
+		// from 1.614 on the target's alpha grows by a * (level >> 1) >> 7; the colours are as before
+		uint8_t* was = (uint8_t*)BGI_Alloc((size_t)(src->w > 0 ? src->w : 1));
+		int x, half = (level > 0x100 ? 0x100 : level) >> 1;
+		for(y = 0; y < src->h; y++)
+		{
+			uint32_t* d = (uint32_t*)ROW(dst, y);
+			const uint32_t* s = (const uint32_t*)ROW(src, y);
+			for(x = 0; x < src->w; x++)
+				was[x] = (uint8_t)(d[x] >> 24);
+			rows->addAlpha(d, s, src->w, level, withAlpha);
+			for(x = 0; x < src->w; x++)
+			{
+				// an alpha below 2 adds nothing: on 1.614 to 1.622 for every pixel, from 1.636 on only for the last
+				// pixel of an odd row (in the pairs an alpha of 1 counts)
+				unsigned sa = s[x] >> 24;
+				int alone = gBlitArithmetic < BLIT_ARITH_636 || ((src->w & 1) && x == src->w - 1);
+				unsigned a = was[x] + (sa < 2 && alone ? 0 : (sa * (unsigned)half) >> 7);
+				d[x] = (d[x] & 0x00ffffffu) | (uint32_t)(a > 255 ? 255 : a) << 24;
+			}
+		}
+		BGI_Free(was);
+		return;
+	}
 	for(y = 0; y < src->h; y++)
 		rows->addAlpha((uint32_t*)ROW(dst, y), (const uint32_t*)ROW(src, y), src->w, level, withAlpha);
 }
@@ -602,11 +629,29 @@ static void Dim32_2to2(Bmp_t* dst, const Bmp_t* src, int level)
  * Blit_Copy).  RGB16 <- RGB16 (Blit_Tint with black), RGB32 <- RGB32
  * (level 0x100 clears), RGB32 <- ARGB32 and ARGB32 <- ARGB32 (composited
  * with the alpha). */
+static int gDimClears;
+
+// the dim's two special builds: 1 = 1.66, where the level 256 and above sets the target to 0, whatever the two
+// pictures are; 2 = 1.29, where the level 0 is no copy
+void Blit_SetDimClears(int on)
+{
+	gDimClears = on;
+}
+
 void Blit_Dim(Bmp_t* dst, const Bmp_t* src, int level)
 {
-	if(level <= 0)
+	if(level <= 0 && gDimClears != 2)
 	{
 		Blit_Copy(dst, src);
+		return;
+	}
+	if(level < 0)
+		level = 0; // (1.29 has no case for the level 0: its routines run with it, which blends by the alpha)
+	if(gDimClears == 1 && level >= 0x100)
+	{
+		int y;
+		for(y = 0; y < dst->h; y++) // (read from the 1.66 routine: it clears the target and looks at no pixel mode)
+			memset(ROW(dst, y), 0, (size_t)dst->w * (size_t)dst->bpp);
 		return;
 	}
 	switch(src->mode)
