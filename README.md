@@ -1,6 +1,6 @@
 # OpenBGI
 
-**OpenBGI v1.0**
+**OpenBGI v1.1a** - Development branch
 
 OpenBGI is an open-source reimplementation, in C99, of Ethornell's
 "Buriko General Interpreter" (BGI), the visual-novel engine.  It is
