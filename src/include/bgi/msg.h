@@ -120,7 +120,8 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_FMT_TOO_MANY_JA "\217\221\216\256\225t\202\253\225\266\216\232\227\361\223\340\202\311\214^\203t\203B\201[\203\213\203h\225\266\216\232\202\31516\214\302\202\334\202\305\202\265\202\251\213L\217q\202\305\202\253\202\334\202\271\202\361"
 #define MSG_FMT_TOO_MANY_EN "At most 16 type field characters may appear in a format string"
 #define MSG_FMT_TOO_MANY MSG_SELECT(MSG_FMT_TOO_MANY_JA, MSG_FMT_TOO_MANY_EN)
-// 1.29 and 1.52: eight
+
+// 書式付き文字列内に型フィールド文字は8個までしか記述できません
 #define MSG_FMT_TOO_MANY_8_JA "\217\221\216\256\225t\202\253\225\266\216\232\227\361\223\340\202\311\214^\203t\203B\201[\203\213\203h\225\266\216\232\202\3158\214\302\202\334\202\305\202\265\202\251\213L\217q\202\305\202\253\202\334\202\271\202\361"
 #define MSG_FMT_TOO_MANY_8_EN "At most 8 type field characters may appear in a format string"
 #define MSG_FMT_TOO_MANY_8 MSG_SELECT(MSG_FMT_TOO_MANY_8_JA, MSG_FMT_TOO_MANY_8_EN)
@@ -225,7 +226,6 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_UNDEF_OBGI_EN "Undefined OpenBGI extension instruction $C8%02X encountered"
 #define MSG_UNDEF_OBGI MSG_SELECT(MSG_UNDEF_OBGI_JA, MSG_UNDEF_OBGI_EN)
 
-// the patch program "obgi._bp" (src/vm/sched.c)
 // %s はプログラムファイルではありません
 #define MSG_OBGI_BAD_FILE_JA "%s \202\315\203v\203\215\203O\203\211\203\200\203t\203@\203C\203\213\202\305\202\315\202\240\202\350\202\334\202\271\202\361"
 #define MSG_OBGI_BAD_FILE_EN "%s is not a program file"
@@ -727,6 +727,7 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_BAD_PIXEL_MODE_NO_JA "\226\263\214\370\202\310\203s\203N\203Z\203\213\203\202\201[\203h [ %d ] \202\252\216w\222\350\202\263\202\352\202\304\202\242\202\334\202\267"
 #define MSG_BAD_PIXEL_MODE_NO_EN "An invalid pixel mode [ %d ] is specified"
 #define MSG_BAD_PIXEL_MODE_NO MSG_SELECT(MSG_BAD_PIXEL_MODE_NO_JA, MSG_BAD_PIXEL_MODE_NO_EN)
+
 // 無効なビットマップサイズ [ %d × %d ] が指定されています
 #define MSG_BAD_BITMAP_SIZE_JA "\226\263\214\370\202\310\203r\203b\203g\203}\203b\203v\203T\203C\203Y [ %d \201~ %d ] \202\252\216w\222\350\202\263\202\352\202\304\202\242\202\334\202\267"
 #define MSG_BAD_BITMAP_SIZE_EN "An invalid bitmap size [ %d x %d ] is specified"
@@ -751,7 +752,8 @@ extern int gMsgEnglish; // src/core/error.c: --lang / BGI_LANG, English by defau
 #define MSG_BMP_SRC_NOT_EXIST_JA "\216w\222\350\202\263\202\352\202\275\217o\227\315\214\263\203r\203b\203g\203}\203b\203v [ %d ] \202\315\221\266\215\335\202\265\202\334\202\271\202\361"
 #define MSG_BMP_SRC_NOT_EXIST_EN "The specified source bitmap [ %d ] does not exist"
 #define MSG_BMP_SRC_NOT_EXIST MSG_SELECT(MSG_BMP_SRC_NOT_EXIST_JA, MSG_BMP_SRC_NOT_EXIST_EN)
-// (1.29 and 1.52 only)
+
+// 指定された出力座標 [ %d , %d ] では出力先ビットマップ [ %d ] の範囲外になります
 #define MSG_BMP_POS_OUTSIDE_JA "\216w\222\350\202\263\202\352\202\275\217o\227\315\215\300\225W [ %d , %d ] \202\305\202\315\217o\227\315\220\346\203r\203b\203g\203}\203b\203v [ %d ] \202\314\224\315\210\315\212O\202\311\202\310\202\350\202\334\202\267"
 #define MSG_BMP_POS_OUTSIDE_EN "The specified output coordinates [ %d , %d ] fall outside destination bitmap [ %d ]"
 #define MSG_BMP_POS_OUTSIDE MSG_SELECT(MSG_BMP_POS_OUTSIDE_JA, MSG_BMP_POS_OUTSIDE_EN)

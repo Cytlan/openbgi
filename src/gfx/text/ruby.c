@@ -198,14 +198,14 @@ int Text_ParseTags(OpenBGI_t* o, char* tags, const char* str)
 	while(*str)
 	{
 		int len = TextCharLen(o, str);
+		RubyNode_t entry;
 
 		if(remaining <= 0)
 		{
-			if(RubyDict_MatchPrefix(word, str, &o->text.rubyDict))
+			// (the entry is always there: the prefix match found its word in the same dictionary)
+			if(RubyDict_MatchPrefix(word, str, &o->text.rubyDict) && RubyDict_Find(&entry, word, &o->text.rubyDict))
 			{
-				RubyNode_t entry;
 				count++;
-				RubyDict_Find(&entry, word, &o->text.rubyDict);
 				sprintf(tags, "%s\\%s\n", entry.word, entry.reading);
 				tags += strlen(tags);
 				remaining = SjisCodes(o, NULL, word) - 1;

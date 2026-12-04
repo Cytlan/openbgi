@@ -14,7 +14,7 @@
 #define BGI_RELEASE_H_
 
 #define OPENBGI_NAME    "OpenBGI"
-#define OPENBGI_VERSION "1.0"
+#define OPENBGI_VERSION "1.1a"
 #define OPENBGI_TITLE   OPENBGI_NAME " v" OPENBGI_VERSION // "OpenBGI v1.0"
 
 #endif // BGI_RELEASE_H_
