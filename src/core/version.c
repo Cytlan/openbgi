@@ -147,7 +147,7 @@ int Engine_OtherFormUpTo(OpFamily_t fam, int op)
 		// 1.29 only: 1.52 has the form of 1.58, or not the opcode
 		{OPFAM_80, 0x1a, GEN_1_29}, {OPFAM_80, 0x1b, GEN_1_29}, {OPFAM_80, 0x1c, GEN_1_29}, {OPFAM_80, 0x38, GEN_1_29},
 		{OPFAM_80, 0x98, GEN_1_29}, {OPFAM_80, 0x99, GEN_1_29}, {OPFAM_80, 0x9c, GEN_1_29}, {OPFAM_80, 0x9d, GEN_1_29},
-		{OPFAM_80, 0xfc, GEN_1_29}, {OPFAM_80, 0xfe, GEN_1_29},
+		{OPFAM_80, 0x6c, GEN_1_29}, {OPFAM_80, 0xfc, GEN_1_29}, {OPFAM_80, 0xfe, GEN_1_29},
 		{OPFAM_90, 0x19, GEN_1_29}, {OPFAM_90, 0x1a, GEN_1_29}, {OPFAM_90, 0x1b, GEN_1_29}, {OPFAM_90, 0x1c, GEN_1_29},
 		{OPFAM_90, 0x1d, GEN_1_29}, {OPFAM_90, 0x1e, GEN_1_29}, {OPFAM_90, 0x43, GEN_1_29}, {OPFAM_90, 0x48, GEN_1_29},
 		{OPFAM_90, 0x55, GEN_1_29}, {OPFAM_90, 0x56, GEN_1_29}, {OPFAM_90, 0x66, GEN_1_29}, {OPFAM_90, 0x8b, GEN_1_29},
@@ -244,7 +244,7 @@ static const struct
 	const char* hash; // NULL when no copy of the game was at hand
 	const char* name; // NULL: the product name
 } kDefaultGames[] = {
-	{"PurismEgoist", "1.29", NULL, NULL},
+	{"PurismEgoist", "1.29", "6a29687766780f00", NULL},
 	{"XPlayer", "1.52", NULL, NULL},
 	{"NurseryRhyme", "1.58", NULL, "NurseryRhyme (trial)"},
 	{"NurseryRhyme", "1.64", "6d587fe9b20500c0", NULL},

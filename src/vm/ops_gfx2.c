@@ -152,7 +152,7 @@ static void Gfx2_TextResult(OpenBGI_t* o, Thread_t* t, int r, int bmp, int fontN
  * Plain (unwrapped, no markup) text into the bitmap at (x, y) with the
  * font given by number, size in pixels and width in percent; `prop` packs
  * the glyphs by their ink extent.  The widest line in pixels is pushed. */
-static int Opcode_Gfx2_Text(OpenBGI_t* o, Thread_t* t)
+int Opcode_Gfx2_Text(OpenBGI_t* o, Thread_t* t) // (1.29: 90 1A)
 {
 	int32_t measure;
 	uint32_t colour = Thread_Pop(t);
@@ -172,7 +172,7 @@ static int Opcode_Gfx2_Text(OpenBGI_t* o, Thread_t* t)
  * As "92 1C", but the text wraps at the bitmap's right edge with a line
  * spacing of `spacingPct` percent of the size, and the number of lines is
  * pushed instead of the width. */
-static int Opcode_Gfx2_TextEx(OpenBGI_t* o, Thread_t* t)
+int Opcode_Gfx2_TextEx(OpenBGI_t* o, Thread_t* t) // (1.29: 90 1B)
 {
 	int32_t measure;
 	int spacingPct = (int)Thread_Pop(t);

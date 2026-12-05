@@ -671,6 +671,28 @@ uint32_t Input_Poll(OpenBGI_t* o, uint32_t keyLayer, uint32_t mouseLayer)
 	return mask;
 }
 
+/* Input_Poll as 1.29 has it ("80 1B" there): the mouse layer reports the
+ * left and the right button only; the middle and the X buttons stay
+ * pending */
+uint32_t Input_Poll129(OpenBGI_t* o, uint32_t keyLayer, uint32_t mouseLayer)
+{
+	uint32_t mask = 0;
+	if(KeyLayer_IsTop(o, keyLayer))
+	{
+		mask = StdKeys_PollTriggers(o);
+		if(Input_CheckSkip(o))
+			mask |= 0x80000000u;
+	}
+	if(MouseLayer_Hit(o, mouseLayer))
+	{
+		if(GetKeyTrigger(o, 1))
+			mask |= 0x1;
+		if(GetKeyTrigger(o, 2))
+			mask |= 0x2;
+	}
+	return mask;
+}
+
 // the mouse buttons held past the repeat delay (the same bits as Input_Poll), for the wait classes
 uint32_t Input_PollHeld(OpenBGI_t* o, uint32_t mouseLayer)
 {

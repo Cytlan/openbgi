@@ -354,7 +354,7 @@ static int Opcode_Gfx1_XformCopy(OpenBGI_t* o, Thread_t* t) // 91 19: dst, x, y,
 }
 
 // scale src by (sx, sy) (16.16) into dst; the source must be true colour
-static int Opcode_Gfx1_Resample(OpenBGI_t* o, Thread_t* t) // 91 1C: dst, src, sx, sy, smooth →
+int Opcode_Gfx1_Resample(OpenBGI_t* o, Thread_t* t) // 91 1C (1.29: 90 1C): dst, src, sx, sy, smooth →
 {
 	int smooth = (int)Thread_Pop(t);
 	int32_t sy = (int32_t)Thread_Pop(t), sx = (int32_t)Thread_Pop(t);
@@ -1258,6 +1258,20 @@ static int Opcode_Gfx1_SetRichParams_158(OpenBGI_t* o, Thread_t* t)
 	return 0;
 }
 
+/* 91 98 of 1.29: charDelay, fadeSteps, rubySizePct, hangBrackets →
+ * The form of "91 98" before the character pitch: the four values the
+ * setter of 1.29 stores (read from its handler); the pitch keeps its
+ * value. */
+static int Opcode_Gfx1_SetRichParams_129(OpenBGI_t* o, Thread_t* t)
+{
+	int hangBrackets = (int)Thread_Pop(t), rubySizePct = (int)Thread_Pop(t);
+	int fadeSteps = (int)Thread_Pop(t), charDelay = (int)Thread_Pop(t);
+	if(Text_SetRichParams(o, (int)((uint32_t)charDelay / 10), fadeSteps, o->text.charPitch, rubySizePct, 0, hangBrackets) ==
+		(int)0x80000001)
+		GFX_ERROR(o, t, MSG_BAD_RUBY_SIZE_RATE, rubySizePct);
+	return 0;
+}
+
 // -------------------------------------------------------------------------
 // 91 9C, 91 9D : rich text into a bitmap
 // -------------------------------------------------------------------------
@@ -1470,6 +1484,7 @@ void Vm_Optable91Init(OpenBGI_t* o)
 		{0x95, Opcode_Gfx1_RubyParse, GEN_FIRST, GEN_LAST},
 		{0x96, Opcode_Gfx1_RubyAddList, GEN_FIRST, GEN_LAST},
 		{0x98, Opcode_Gfx1_SetRichParams_158, GEN_FIRST, GEN_1_58},
+		{0x98, Opcode_Gfx1_SetRichParams_129, GEN_1_29, GEN_1_29},
 		{0x98, Opcode_Gfx1_SetRichParams, GEN_1_64, GEN_LAST},
 		{0x9C, Opcode_Gfx1_BmpDrawText, GEN_FIRST, GEN_LAST},
 		{0x9D, Opcode_Gfx1_BmpDrawTextStyled, GEN_FIRST, GEN_LAST},

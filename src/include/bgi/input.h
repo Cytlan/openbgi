@@ -109,6 +109,7 @@ int MouseLayer_Unbounded(OpenBGI_t* o, uint32_t* out, int max); // the keys of t
 /* the "80 1A" mask: bit 31 skip, bits 6..30 standard keys,
  * bits 0,1,2,4,5 the mouse buttons when the mouse layer is hit */
 uint32_t Input_Poll(OpenBGI_t* o, uint32_t keyLayer, uint32_t mouseLayer);
+uint32_t Input_Poll129(OpenBGI_t* o, uint32_t keyLayer, uint32_t mouseLayer); // the form of 1.29: left and right button only
 uint32_t Input_PollHeld(OpenBGI_t* o, uint32_t mouseLayer); // buttons held past the repeat delay
 
 // ---- input focus of wait objects -------------------------

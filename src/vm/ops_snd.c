@@ -391,6 +391,11 @@ void Vm_OptableA0Init(OpenBGI_t* o)
 		{0x15, Opcode_Snd_BgmPosition, GEN_FIRST, GEN_LAST},
 		{0x16, Opcode_Snd_BgmFadeVolume, GEN_FIRST, GEN_LAST},
 		{0x17, Opcode_Snd_BgmPan, GEN_FIRST, GEN_LAST},
+		/* 1.29 has these four two numbers lower (read from its handlers) */
+		{0x12, Opcode_Snd_BgmPause, GEN_1_29, GEN_1_29},
+		{0x13, Opcode_Snd_BgmPosition, GEN_1_29, GEN_1_29},
+		{0x14, Opcode_Snd_BgmFadeVolume, GEN_1_29, GEN_1_29},
+		{0x15, Opcode_Snd_BgmPan, GEN_1_29, GEN_1_29},
 		{0x18, Opcode_Snd_BgmFadeIn, GEN_FIRST, GEN_LAST},
 		{0x19, Opcode_Snd_BgmFadeOut, GEN_FIRST, GEN_LAST},
 		{0x1C, Opcode_Snd_BgmChannelVolume, GEN_1_553, GEN_LAST},

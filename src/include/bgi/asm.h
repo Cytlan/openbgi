@@ -67,6 +67,7 @@ const char* Asm_OpName(int fam, int op, EngineGen_t gen);
  * `*fam` (0 for a base instruction, else the family byte) and `*op` set,
  * 0 when the name is unknown. */
 int Asm_LookupName(const char* name, size_t len, EngineGen_t gen, int* fam, int* op);
+int Asm_NameIsForeign(const char* name, size_t len, EngineGen_t gen, int fam, int op); // a later build's name for a number this build has in another form
 
 // ---- stack effects --------------------------------------------------------------------------
 

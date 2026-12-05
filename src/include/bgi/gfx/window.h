@@ -72,6 +72,7 @@ typedef struct Window
 	int32_t hasTable;         // `table` was supplied
 	int32_t table[16];        // 16 values supplied by "90 A7": the per-item colours of a text menu
 	int32_t punchItems;       // cut the item shapes out of the text
+	int32_t punchLevel;       // the level of the cut: 1, or what 1.29's "90 8B" gives
 	int32_t layerOrder[3];    // 1.492: the passes of the composite ("90 82"): 0 frame, 1 text with its items, 2 sub-sprites
 	struct TextDoc* doc;      // (OpenBGI) the text document of a scrolling window, or NULL (window_doc.c)
 } Window_t;
@@ -95,6 +96,7 @@ int Window_CopyComposite(Window_t* w, Bmp_t* dst); // "90 83"; returns ready
 int Window_SetFrame(OpenBGI_t* o, Window_t* w, int bmp);                                               // "90 86"; bmp -1 clears
 void Window_Set(OpenBGI_t* o, Window_t* w, int x, int y, int effect, int level, int unused, int prio); // "90 85"
 void Window_SetPunch(OpenBGI_t* o, Window_t* w, int f);                                                // "90 87"
+void Window_SetPunchLevel(OpenBGI_t* o, Window_t* w, int f, int level);                                // 1.29's "90 8B"
 int Window_SetLayerOrder(Window_t* w, int order);                                                      // "90 82" (1.492 on): 0.. 5, 1 when bad
 void Window_ShowFrame(OpenBGI_t* o, Window_t* w, int f);                                               // "92 88"
 uint32_t Window_FillFrame(OpenBGI_t* o, Window_t* w, uint32_t colour);                                 // "92 8A": colour, or 1 when not ready

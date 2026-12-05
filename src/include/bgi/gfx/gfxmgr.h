@@ -261,6 +261,7 @@ int Gfx_WindowDelete(OpenBGI_t* o, Gfx_t* g, uint32_t h);                       
 int Gfx_WindowSetFrame(OpenBGI_t* o, Gfx_t* g, uint32_t h, int unused1, int unused2, int bmp);                    // "90 86"
 int Gfx_WindowSet(OpenBGI_t* o, Gfx_t* g, uint32_t h, int x, int y, int effect, int level, int unused, int prio); // "90 85"
 int Gfx_WindowSetPunch(OpenBGI_t* o, Gfx_t* g, uint32_t h, int f);                                                // "90 87"
+int Gfx_WindowSetPunchLevel(OpenBGI_t* o, Gfx_t* g, uint32_t h, int f, int level);                                // 1.29's "90 8B"
 int Gfx_WindowSetLayerOrder(OpenBGI_t* o, Gfx_t* g, uint32_t h, int order);                                       // 1.492 on: "90 82"
 int Gfx_WindowSetTextArea(Gfx_t* g, uint32_t h, int x, int y, int w, int hgt);                                    // "90 88"
 int Gfx_WindowGetTextArea(Gfx_t* g, Rect_t* out, uint32_t h);                                                     // "90 89"

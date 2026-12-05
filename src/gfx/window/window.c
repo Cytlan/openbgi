@@ -224,7 +224,7 @@ static void Window_ComposeFrame(Window_t* w, Bmp_t* dst, const Rect_t* r)
 
 /* the text pass: the text layer alpha-blended by textLevel - with
  * punchItems the enabled items are first cut out of a copy of the text
- * (effect 0x40, level 1) - then the enabled items in index order,
+ * (effect 0x40 at punchLevel, which is 1 but in 1.29) - then the enabled items in index order,
  * alpha-blended by their level.  The items are drawn even while the text
  * layer is hidden. */
 static void Window_ComposeText(OpenBGI_t* o, Window_t* w, Bmp_t* dst, const Rect_t* r)
@@ -243,7 +243,7 @@ static void Window_ComposeText(OpenBGI_t* o, Window_t* w, Bmp_t* dst, const Rect
 			{
 				WinItem_t* it = &w->item[i];
 				if(it->enabled && it->bmp.pixels)
-					Bmp_Blit(&tmp, it->x - r->l, it->y - r->t, &it->bmp, 0x40, 1);
+					Bmp_Blit(&tmp, it->x - r->l, it->y - r->t, &it->bmp, 0x40, w->punchLevel);
 			}
 			Bmp_BlitEffect(dst, &tmp, 1, w->textLevel);
 			Bmp_Free(&tmp);

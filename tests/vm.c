@@ -1093,6 +1093,94 @@ static int Throws(OpenBGI_t* o, const char* text)
 	return f.value == BGI_SCRIPT_ERROR_VALUE;
 }
 
+// the slot of family `fam` (0x80 .. 0xC0) for opcode `op`
+static VmHandler_t* TableSlot(OpenBGI_t* o, int fam, int op)
+{
+	switch(fam)
+	{
+		case 0x80: return &o->vm.optable80[op];
+		case 0x90: return &o->vm.optable90[op];
+		case 0x91: return &o->vm.optable91[op];
+		case 0x92: return &o->vm.optable92[op];
+		case 0xa0: return &o->vm.optableA0[op];
+		case 0xb0: return &o->vm.optableB0[op];
+		default: return &o->vm.optableC0[op];
+	}
+}
+
+/* 1.29 numbers several instructions differently (core-69): each of these
+ * runs the handler that 1.58 (or 1.66) has under the number given, and
+ * the ones with a form of their own have a handler too. */
+static void TestForms129(OpenBGI_t* o)
+{
+	static const struct
+	{
+		int fam, op;     // in 1.29
+		const char* gen; // the profile of the later number
+		int fam2, op2;
+	} kSame[] = {
+		{0x80, 0x1a, "1.58", 0x80, 0x1d},
+		{0x80, 0x1c, "1.58", 0x80, 0x1f},
+		{0x80, 0x62, "1.58", 0x80, 0x66},
+		{0x80, 0x98, "1.58", 0x80, 0xd8},
+		{0x80, 0x99, "1.58", 0x80, 0xd9},
+		{0x80, 0x9c, "1.58", 0x80, 0xdc},
+		{0x80, 0x9d, "1.58", 0x80, 0xdd},
+		{0x80, 0xf7, "1.58", 0x80, 0xfe},
+		{0x80, 0xfc, "1.58", 0x80, 0xfd},
+		{0x80, 0xfe, "1.58", 0xb0, 0x81},
+		{0x80, 0xff, "1.58", 0xb0, 0x80},
+		{0x90, 0x1a, "1.58", 0x92, 0x1c},
+		{0x90, 0x1b, "1.58", 0x92, 0x1d},
+		{0x90, 0x1c, "1.58", 0x91, 0x1c},
+		{0x90, 0x48, "1.58", 0x90, 0x4c},
+		{0x90, 0x55, "1.58", 0x90, 0x56},
+		{0x90, 0x56, "1.58", 0x90, 0x58},
+		{0x90, 0x8c, "1.58", 0x91, 0x8e},
+		{0x90, 0x8f, "1.58", 0x91, 0x8f},
+		{0xa0, 0x12, "1.58", 0xa0, 0x14},
+		{0xa0, 0x13, "1.58", 0xa0, 0x15},
+		{0xa0, 0x14, "1.58", 0xa0, 0x16},
+		{0xa0, 0x15, "1.58", 0xa0, 0x17},
+		{0xc0, 0x10, "1.58", 0xc0, 0x20},
+		{0xc0, 0x14, "1.58", 0xc0, 0x24},
+		{0xc0, 0x15, "1.58", 0xc0, 0x25},
+	};
+	static const int kOwn[][2] = {{0x80, 0x1b}, {0x80, 0x6c}, {0x90, 0x19}, {0x90, 0x43}, {0x90, 0x8b}, {0x91, 0x98}};
+	const char* was = o->engine.profile->name;
+	VmHandler_t later[BGI_COUNTOF(kSame)];
+	size_t i;
+	printf("forms of 1.29\n");
+	for(i = 0; i < BGI_COUNTOF(kSame); i++)
+	{
+		CHECK(Engine_SelectProfile(o, kSame[i].gen));
+		Vm_TablesInit(o);
+		later[i] = *TableSlot(o, kSame[i].fam2, kSame[i].op2);
+		CHECK(later[i] != NULL && later[i] != Opcode_NotImplemented);
+	}
+	CHECK(Engine_SelectProfile(o, "1.29"));
+	Vm_TablesInit(o);
+	for(i = 0; i < BGI_COUNTOF(kSame); i++)
+		CHECK(*TableSlot(o, kSame[i].fam, kSame[i].op) == later[i]);
+	for(i = 0; i < BGI_COUNTOF(kOwn); i++)
+	{
+		VmHandler_t h = *TableSlot(o, kOwn[i][0], kOwn[i][1]);
+		CHECK(h != NULL && h != Opcode_NotImplemented);
+	}
+	// what 1.29 does not have in its later form any more: drag and drop, the "80 1B" of the standard keys
+	CHECK(Engine_OtherFormUpTo(OPFAM_80, 0x6c) == GEN_1_29);
+	{ // the names follow the numbers: an assembled 1.29 program gets 1.29's number
+		int fam = 0, op = 0;
+		CHECK(Asm_LookupName("sys.get_launcher_mode", 21, GEN_1_29, &fam, &op) && fam == 0x80 && op == 0xfc);
+		CHECK(Asm_LookupName("sys.get_launcher_mode", 21, GEN_1_58, &fam, &op) && fam == 0x80 && op == 0xfd);
+		CHECK(Asm_LookupName("gfx0.bg_show", 12, GEN_1_29, &fam, &op) && fam == 0x90 && op == 0x48);
+		CHECK(Asm_LookupName("gfx0.bg_show", 12, GEN_1_58, &fam, &op) && fam == 0x90 && op == 0x4c);
+		CHECK(strcmp(Asm_OpName(0x80, 0x6c, GEN_1_29), "set_style_toggle") == 0 && strcmp(Asm_OpName(0x80, 0x6c, GEN_1_58), "dragdrop_enable") == 0);
+	}
+	CHECK(Engine_SelectProfile(o, was));
+	Vm_TablesInit(o);
+}
+
 /* The services the instructions of the later builds rely on.  A display
  * priority is below 0x1000, from 1.529 on below 0x10000.  While "81 6A"
  * keeps errors the first one's message is kept and a later error does
@@ -1104,6 +1192,7 @@ static void TestLaterBuilds(OpenBGI_t* o)
 	char buf[32];
 	printf("later builds\n");
 	TestEffectModes(o);
+	TestForms129(o);
 	CHECK(PriorityAccepted(o, 0xfff));
 	CHECK(!PriorityAccepted(o, 0x1000));
 	CHECK(Engine_SelectProfile(o, "1.636"));
@@ -1271,7 +1360,7 @@ static void TestStringsByBuild(OpenBGI_t* o)
 		// the opcodes these builds lack, and those they have in another form: no handler of the later form
 		CHECK(!OpSet_Has(OPFAM_MAIN, 0x63, o->engine.profile->gen) && !OpSet_Has(OPFAM_80, 0x2f, o->engine.profile->gen));
 		CHECK(OpSet_Has(OPFAM_MAIN, 0x6e, o->engine.profile->gen) == i && OpSet_Has(OPFAM_80, 0x98, o->engine.profile->gen) == !i);
-		CHECK((o->vm.optable90[0x9a] == Opcode_NotImplemented) == !i && o->vm.optableA0[0x12] == Opcode_NotImplemented);
+		CHECK((o->vm.optable90[0x9a] == Opcode_NotImplemented) == !i && (o->vm.optableA0[0x12] == Opcode_NotImplemented) == i);
 		CHECK(o->vm.optable90[0x99] != Opcode_NotImplemented && o->vm.optable90[0x99] != NULL);
 	}
 	CHECK(Engine_OtherFormUpTo(OPFAM_90, 0x9a) == GEN_1_29 && Engine_OtherFormUpTo(OPFAM_92, 0x1f) == GEN_1_52 && Engine_OtherFormUpTo(OPFAM_90, 0x99) == -1);

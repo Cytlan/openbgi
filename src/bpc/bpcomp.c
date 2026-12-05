@@ -795,6 +795,8 @@ static Node_t* ParsePrimary(OpenBGI_t* o, Parser_t* p)
 				n = NewNode(N_OPCALL, line);
 				n->op = (fam << 8) | op;
 				strcpy(n->text, name);
+				if(Asm_NameIsForeign(name, strlen(name), p->unit->gen, fam, op)) // a later build's name for a number of another form
+					Warnf(l, line, "%s is not defined in engine %s", name, Engine_ProfileOfGen(p->unit->gen)->name);
 				return ParseArgs(o, p, n);
 			}
 			n = NewNode(N_CALL, line);

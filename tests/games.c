@@ -97,7 +97,8 @@ static void TestDefaults(OpenBGI_t* o)
 	// the trial of Sen no Hatou, Tsukisome no Kouki: build 1.636, found by its product name in ipl._bp
 	CHECK(ProfileNamed(o, "1.636") != NULL && ProfileNamed(o, "1.636")->gen == GEN_1_636 && ProfileNamed(o, "1.636")->dynCount == 0 &&
 		ProfileNamed(o, "1.636")->bootCode == 0x800000 && ProfileNamed(o, "1.616")->bootCode == 0x80000);
-	CHECK(Engine_GameAt(o, 0, &g) && strcmp(g.product, "PurismEgoist") == 0 && strcmp(g.profile, "1.29") == 0 && g.hash == NULL);
+	CHECK(Engine_GameAt(o, 0, &g) && strcmp(g.product, "PurismEgoist") == 0 && strcmp(g.profile, "1.29") == 0 && g.hash != NULL &&
+		strcmp(g.hash, "6a29687766780f00") == 0);
 	CHECK(Engine_GameAt(o, 1, &g) && strcmp(g.product, "XPlayer") == 0 && strcmp(g.profile, "1.52") == 0);
 	CHECK(Engine_GameAt(o, 2, &g) && strcmp(g.product, "NurseryRhyme") == 0 && strcmp(g.profile, "1.58") == 0 && g.hash == NULL &&
 		strcmp(g.name, "NurseryRhyme (trial)") == 0);

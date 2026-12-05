@@ -713,6 +713,10 @@ void Vm_OptableC0Init(OpenBGI_t* o)
 		{0x1F, Opcode_Ext1_PtclAnimMode, GEN_1_69_476, GEN_LAST},
 		{0x24, Opcode_Ext1_PtclBitmapA, GEN_FIRST, GEN_LAST},
 		{0x25, Opcode_Ext1_PtclParamA, GEN_FIRST, GEN_LAST},
+		/* 1.29 has only the particles of type A, at C0 10, C0 14 and C0 15 */
+		{0x10, Opcode_Ext1_PtclGroupA, GEN_1_29, GEN_1_29},
+		{0x14, Opcode_Ext1_PtclBitmapA, GEN_1_29, GEN_1_29},
+		{0x15, Opcode_Ext1_PtclParamA, GEN_1_29, GEN_1_29},
 		{0x28, Opcode_Ext1_PtclGroupB, GEN_FIRST, GEN_LAST},
 		{0x29, Opcode_Ext1_PtclPatternBExtra, GEN_1_69_476, GEN_LAST},
 		{0x2C, Opcode_Ext1_PtclBitmapB, GEN_FIRST, GEN_LAST},

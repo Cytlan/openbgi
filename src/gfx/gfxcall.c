@@ -472,6 +472,11 @@ int GfxCall_WindowSetPunch(OpenBGI_t* o, uint32_t h, int f)
 	return Gfx_WindowSetPunch(o, o->gfx.gfx, h, f);
 }
 
+int GfxCall_WindowSetPunchLevel(OpenBGI_t* o, uint32_t h, int f, int level)
+{
+	return Gfx_WindowSetPunchLevel(o, o->gfx.gfx, h, f, level);
+}
+
 int GfxCall_WindowSetLayerOrder(OpenBGI_t* o, uint32_t h, int order) // 1.492 on
 {
 	return Gfx_WindowSetLayerOrder(o, o->gfx.gfx, h, order);

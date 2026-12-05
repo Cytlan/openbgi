@@ -116,10 +116,16 @@ int Gfx_WindowSet(OpenBGI_t* o, Gfx_t* g, uint32_t h, int x, int y, int effect, 
 // "90 87": whether the item layers are punched out of the text layer; 1 ok, 0 unknown handle
 int Gfx_WindowSetPunch(OpenBGI_t* o, Gfx_t* g, uint32_t h, int f)
 {
+	return Gfx_WindowSetPunchLevel(o, g, h, f, 1);
+}
+
+// 1.29's "90 8B": the same with the level of the cut; 1 ok, 0 unknown handle
+int Gfx_WindowSetPunchLevel(OpenBGI_t* o, Gfx_t* g, uint32_t h, int f, int level)
+{
 	DispObj_t* obj = Gfx_FindWindow(g, h);
 
 	if(obj)
-		Window_SetPunch(o, (Window_t*)obj, f);
+		Window_SetPunchLevel(o, (Window_t*)obj, f, level);
 	return obj != NULL;
 }
 

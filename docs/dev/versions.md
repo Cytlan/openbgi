@@ -91,6 +91,7 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 | Which handler variant serves an opcode | The `{op, fn, GEN_from, GEN_to}` lists in `src/vm/ops_*.c`, filled by `Vm_FillTable` |
 | The tagged-pointer layout and the heap limit | The profile's numbers ([vm.md](vm.md)) |
 | Behaviour switches inside services | `EngineGen_t` comparisons in the source ("from 1.529 on") |
+| Whether the main window is shown at start-up | `Engine_Init` in `src/sys/engine.c`: up to 1.58 the window is shown once the profile is known. From 1.64 on it stays hidden until the boot program calls `80 64`. |
 
 A script that uses an opcode its engine did not have gets the
 original's "undefined instruction" error. An opcode the engine had but
@@ -358,6 +359,48 @@ pixels go.
   multiply of 1.58 to 1.64, the erase of an alpha, and the alpha that
   the add leaves from 1.614 on.
 
+## 1.29: the instructions under other numbers
+
+1.29 (Purism Egoist) has many instructions under other numbers than
+1.58, and a few in a form of its own. Each was read from the 1.29
+handler and its routines, and matched with the handler of the later
+build. The table of a profile holds the handler of the later number
+(`ops_*.c`, the rows `GEN_1_29, GEN_1_29`). The disassembler and the
+compilers know the 1.29 names (`src/asm/opnames.c`).
+
+| 1.29 | Is | Later |
+|---|---|---|
+| `80 1A` | `key_trigger` | `80 1D` |
+| `80 1B` | `input_poll`, with the left and right mouse buttons only | `80 1A` |
+| `80 1C` | `mouse_move` | `80 1F` |
+| `80 62` | `set_cursor_shape` | `80 66` (1.58), `80 67` |
+| `80 6C` | `set_style_toggle`: F5 and Alt+Enter switch the screen (f 1) or not. 1.29 has no drag and drop and no list of keys | Like `80 62` with the list {F5} |
+| `80 98`, `99`, `9C`, `9D` | The string tables: `strtab_clear`, `strtab_count`, `strtab_add`, `strtab_get` | `80 D8`, `D9`, `DC`, `DD` |
+| `80 F7` | `check_com` (DirectSound 8) | `80 FE` |
+| `80 FC` | `get_launcher_mode` | `80 FD` |
+| `80 FE`, `80 FF` | The yes / no box and the notice box | `B0 81`, `B0 80` |
+| `90 19` | `bmp_blit_mask` without the curve: 1.29's curve is the later one's 2 (`v = (gray << 2) + 0x100 - 5 * level`, read from its MMX loop) | `90 19` |
+| `90 1A`, `90 1B` | `text`, `text_ex` | `92 1C`, `92 1D` |
+| `90 1C` | `resample` | `91 1C` |
+| `90 1D`, `90 1E` | `to_gray`, `invert_gray` | `92 18`, `92 19` |
+| `90 43` | `bg_blend` without the curve: the wipe of curve 2 | `90 43` |
+| `90 48` | `bg_show` | `90 4C` |
+| `90 55`, `90 56` | `sprite_set`, `sprite_set_blend` | `90 56`, `90 58` |
+| `90 8B` | `window_set_punch` with a third value: the level the items are cut out at (later always 1) | `90 8B` (1.58), `90 87` |
+| `90 8C`, `90 8F` | `window_clear`, `window_get_cursor` | `91 8E`, `91 8F` (1.58) |
+| `91 98` | `set_rich_params` without the character pitch (4 values) | `91 98` |
+| `A0 12` .. `A0 15` | `bgm_pause`, `bgm_position`, `bgm_fade_volume`, `bgm_pan` | `A0 14` .. `A0 17` |
+| `C0 10`, `C0 14`, `C0 15` | The particles of type A: `ptcl_group_a`, `ptcl_bitmap_a`, `ptcl_param_a`. 1.29 has no type B | `C0 20`, `C0 24`, `C0 25` |
+
+- `80 18` and `80 19` of 1.29 make the layer key as `(prio << 24) |
+  0xffffff`, the later builds as `(prio << 20) | 0xfffff`. OpenBGI uses
+  the later key for every build: the order of the layers is the same for
+  the priorities scripts give.
+- `14` (`jmp`) to the address 0 is no error up to 1.52.
+- A name of a later build that lands on a number 1.29 has in another
+  form (`gfx0.bmp_stretch` is `90 1C` there) is reported as not defined
+  by `bpasm` and `bpc`.
+
 ## Not implemented, or placeholders
 
 `openbgi --list-missing GAME` prints the opcodes of a game's profile
@@ -365,7 +408,7 @@ that have no handler.
 
 | Opcode | State |
 |---|---|
-| 1.29 | 35 opcodes have no handler. 29 of them take or leave something else than in 1.58 (`80 1A 1B 1C 38 62 98 99 9C 9D F7 FC FE`, `90 19 1A 1B 1C 43 48 55 56 66 8B 8C 9A`, `91 98`, `A0 12 14 15`, `C0 10`): the handlers of the later form are not used for them (`Engine_OtherFormUpTo`). No later build has the other 6 (`80 FF`, `90 8E`, `90 8F`, `A0 13`, `C0 14`, `C0 15`) |
+| 1.29 | 4 opcodes have no handler: `80 38`, `90 66`, `90 9A` (another form than 1.58's) and `90 8E` (in no later build). No program of Purism Egoist holds them |
 | 1.52 | 11 opcodes have no handler. 10 take or leave something else than in 1.58 (`80 62`, `80 F7`, `91 98`, `92 1C 1D 1E 1F`, `A0 12 14 15`); `A0 13` is in no later build |
 | `81 B0`, `81 B7` (1.573 on) | Missing; used by `recoveryrip._bp` of one game |
 | `5D`, `80 26`, `81 2C`, `81 2D`, `81 39`, `81 B8`, `81 E0`, `91 0A`, `91 69`, `91 BB`, `92 94`, `92 95`, `92 F6`, `C0 06` | Missing; system programs of some games from 1.573 on hold them |

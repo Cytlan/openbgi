@@ -627,8 +627,10 @@ static int Opcode_Sys_DeleteFile(OpenBGI_t* o, Thread_t* t) // 80 33: dir, name 
  * directory never starts.  Unless --disc-marker asks for the original's
  * behaviour, such a loose file is reported missing (said once on
  * stderr): one named like the product (case-insensitive like the file
- * lookup), or one without an extension in the base directory that holds
- * the marker's contents, the 16 characters "0123456789ABCDEF". */
+ * lookup), one named like the product followed by "Disc" and the disc's
+ * number (Purism Egoist's empty "PurismEgoistDisc1"), or one without an
+ * extension in the base directory that holds the marker's contents, the
+ * 16 characters "0123456789ABCDEF". */
 static int SameNameNoCase(const char* a, const char* b)
 {
 	for(; *a && *b; a++, b++)
@@ -642,6 +644,27 @@ static int SameNameNoCase(const char* a, const char* b)
 			return 0;
 	}
 	return !*a && !*b;
+}
+
+// whether `name` is the product name followed by "Disc" and digits (case-insensitive)
+static int IsProductDiscName(const char* name, const char* product)
+{
+	char head[0x100];
+	size_t n = strlen(product);
+	if(!n || n >= sizeof head || strlen(name) < n + 5)
+		return 0;
+	memcpy(head, name, n);
+	head[n] = 0;
+	if(!SameNameNoCase(head, product))
+		return 0;
+	memcpy(head, name + n, 4);
+	head[4] = 0;
+	if(!SameNameNoCase(head, "disc"))
+		return 0;
+	for(name += n + 4; *name; name++)
+		if(*name < '0' || *name > '9')
+			return 0;
+	return 1;
 }
 
 static int HoldsMarker(OpenBGI_t* o, const char* name)
@@ -664,7 +687,7 @@ static int IsDiscMarker(OpenBGI_t* o, const char* arc, const char* name)
 	const char* product = Engine_ProductName(o);
 	if(o->engine.discMarker || arc || !name || !name[0])
 		return 0;
-	if(!(product[0] && SameNameNoCase(name, product)) && !HoldsMarker(o, name))
+	if(!(product[0] && (SameNameNoCase(name, product) || IsProductDiscName(name, product))) && !HoldsMarker(o, name))
 		return 0;
 	if(!o->ops.discMarkerSaid++ && !o->engine.optPreview)
 		fprintf(stderr, "openbgi: the disc marker file \"%s\" is hidden from the scripts (--disc-marker shows it)\n", name);
@@ -2539,6 +2562,37 @@ static int Opcode_Sys_CheckCom(OpenBGI_t* o, Thread_t* t) // 80 FE: → f
 }
 
 // -------------------------------------------------------------------------
+// 1.29's own forms
+// -------------------------------------------------------------------------
+
+/* Purism Egoist's build (1.29) numbers several instructions differently
+ * from 1.58: read from its handlers, most of them are the instruction of
+ * a later number (the table below), these two are its own. */
+
+/* the pending input of the layer of priority prio, as "80 1A" of 1.58
+ * gives it but with the left and right mouse buttons only (1.29's 80 1B:
+ * 1.29 makes the layer key as (prio << 24) | 0xffffff; its 80 18 and 80 19
+ * do the same, so the order of the layers is the one of the later key) */
+static int Opcode_Sys_InputPoll129(OpenBGI_t* o, Thread_t* t) // 80 1B of 1.29: prio → mask
+{
+	uint32_t key = (Thread_Pop(t) << 20) | 0xfffff;
+	Input_NoteProbe(o, PROBE_LAYER, key);
+	Thread_Push(t, Input_Poll129(o, key, key));
+	return 0;
+}
+
+/* whether F5 and Alt+Enter switch between window and full screen (1.29's
+ * 80 6C: f 1 on, 0 off).  1.29 has no list of its own keys: F5 is fixed,
+ * and Alt+Enter goes with it; the switch is the one of the later style
+ * keys ("80 62"), which Alt+Enter follows too. */
+static int Opcode_Sys_StyleToggle129(OpenBGI_t* o, Thread_t* t) // 80 6C of 1.29: f →
+{
+	static const uint32_t kF5[] = {0x74, 0};
+	SetStyleChangeKeys(o, (int)Thread_Pop(t), kF5);
+	return 0;
+}
+
+// -------------------------------------------------------------------------
 // the table
 // -------------------------------------------------------------------------
 
@@ -2577,6 +2631,9 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x1A, Opcode_Sys_InputPoll, GEN_FIRST, GEN_LAST},
 		{0x1B, Opcode_Sys_SetStandardKey, GEN_FIRST, GEN_LAST},
 		{0x1C, Opcode_Sys_CountKeys, GEN_FIRST, GEN_LAST},
+		{0x1A, Opcode_Sys_KeyTrigger, GEN_1_29, GEN_1_29},
+		{0x1B, Opcode_Sys_InputPoll129, GEN_1_29, GEN_1_29},
+		{0x1C, Opcode_Sys_MouseMove, GEN_1_29, GEN_1_29},
 		{0x1D, Opcode_Sys_KeyTrigger, GEN_FIRST, GEN_LAST},
 		{0x1E, Opcode_Sys_SwapMouseButtons, GEN_FIRST, GEN_LAST},
 		{0x1F, Opcode_Sys_MouseMove, GEN_FIRST, GEN_LAST},
@@ -2638,6 +2695,8 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x60, Opcode_Sys_SetDisplayMode, GEN_FIRST, GEN_LAST},
 		{0x61, Opcode_Sys_IsFullscreen, GEN_FIRST, GEN_LAST},
 		{0x62, Opcode_Sys_SetStyleKeys, GEN_FIRST, GEN_LAST},
+		{0x62, Opcode_Sys_SetCursorShape, GEN_1_29, GEN_1_29},
+		{0x6C, Opcode_Sys_StyleToggle129, GEN_1_29, GEN_1_29},
 		/* 1.58 had "80 63" minimise, "80 64" set title and "80 66" cursor
 		 * shape; 1.64 inserted the window position mode and the show at 63 /
 		 * 64 and moved the rest up by two ("80 65" .. "80 67") */
@@ -2687,6 +2746,11 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0x9A, Opcode_Sys_RingCount, GEN_FIRST, GEN_LAST},
 		{0x9C, Opcode_Sys_RingPush, GEN_FIRST, GEN_LAST},
 		{0x9D, Opcode_Sys_RingGet, GEN_FIRST, GEN_LAST},
+		/* 1.29 has the string tables at 80 98 .. 80 9D, where 1.58 has the rings */
+		{0x98, Opcode_Sys_StrtabClear, GEN_1_29, GEN_1_29},
+		{0x99, Opcode_Sys_StrtabCount, GEN_1_29, GEN_1_29},
+		{0x9C, Opcode_Sys_StrtabAdd, GEN_1_29, GEN_1_29},
+		{0x9D, Opcode_Sys_StrtabGet, GEN_1_29, GEN_1_29},
 		{0x9E, Opcode_Sys_RingRemove, GEN_1_610, GEN_LAST},
 		{0xA0, Opcode_Sys_MsgqGet, GEN_FIRST, GEN_LAST},
 		{0xA1, Opcode_Sys_MsgqPost, GEN_FIRST, GEN_LAST},
@@ -2749,6 +2813,11 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0xFC, Opcode_Sys_RegisterAssoc, GEN_FIRST, GEN_LAST},
 		{0xFD, Opcode_Sys_GetLauncherMode, GEN_FIRST, GEN_LAST},
 		{0xFE, Opcode_Sys_CheckCom, GEN_FIRST, GEN_LAST},
+		/* 1.29: 80 F7 is 1.58's 80 FE, 80 FC its 80 FD; 80 FE and 80 FF are the boxes of B0 81 and B0 80 */
+		{0xF7, Opcode_Sys_CheckCom, GEN_1_29, GEN_1_29},
+		{0xFC, Opcode_Sys_GetLauncherMode, GEN_1_29, GEN_1_29},
+		{0xFE, Opcode_Ext0_MsgBoxYesNo, GEN_1_29, GEN_1_29},
+		{0xFF, Opcode_Ext0_MsgBoxNotice, GEN_1_29, GEN_1_29},
 	};
 	Vm_FillTable(o, o->vm.optable80, OPFAM_80, ops, BGI_COUNTOF(ops));
 }

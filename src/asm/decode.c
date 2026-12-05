@@ -176,6 +176,9 @@ int Asm_LookupName(const char* name, size_t len, EngineGen_t gen, int* fam, int*
 				continue;
 			if(gen != GEN_COUNT && (gen < n->from || gen > n->to))
 				continue;
+			// a number the build has in another form, or not at all (1.29 has some names under other numbers)
+			if(gen != GEN_COUNT && f != 0xff && (!Defined(f, n->op, gen) || LaterForm(f, n->op, gen, n->to)))
+				continue;
 			// "any": the newest meaning of the name, as Asm_OpName gives the newest name of a number
 			if(!best || n->to > best->to || (n->to == best->to && n->from > best->from))
 				best = n;
@@ -191,6 +194,25 @@ int Asm_LookupName(const char* name, size_t len, EngineGen_t gen, int* fam, int*
 	if(gen != GEN_COUNT)
 		return Asm_LookupName(name, len, GEN_COUNT, fam, op);
 	return 0;
+}
+
+/* 1 when `name` (as Asm_LookupName took it) gave an opcode whose number
+ * means another instruction in `gen`: a name of a later build for a number
+ * this build has in another form (1.29, 1.52; Engine_OtherFormUpTo).  The
+ * assembler and the compiler report such an instruction as not defined. */
+int Asm_NameIsForeign(const char* name, size_t len, EngineGen_t gen, int fam, int op)
+{
+	const char* dot = memchr(name, '.', len);
+	const char* rest = dot ? dot + 1 : name;
+	size_t rn = dot ? len - (size_t)(dot - name) - 1 : len;
+	const char* mine;
+	OpFamily_t f = FamilyOfByte(fam);
+	if(gen == GEN_COUNT || f == OPFAM_COUNT || (rn > 2 && rest[0] == '0' && (rest[1] == 'x' || rest[1] == 'X')))
+		return 0;
+	if(Engine_OtherFormUpTo(f, op) < (int)gen)
+		return 0;
+	mine = Asm_OpName(fam, op, gen);
+	return !mine || strlen(mine) != rn || memcmp(mine, rest, rn) != 0;
 }
 
 // ---- operand formats ------------------------------------------------------------------------

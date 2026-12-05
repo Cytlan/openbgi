@@ -140,4 +140,4 @@ both. Each build writes its own.
 | `BGI.hvl` | 1.66 on | Known by name only |
 | `*.bss` | 1.653 on | Known by name only |
 | `comap.dat` | Older games | The registration written by the game's `reg.exe` |
-| A 16-byte file named like the product, holding `0123456789ABCDEF` | | The disc marker: a boot program quits when it finds it. OpenBGI hides it unless `--disc-marker` is given. |
+| A 16-byte file named like the product, holding `0123456789ABCDEF`; in Purism Egoist an empty `PurismEgoistDisc1` (the product, `Disc` and the disc's number) | | The disc marker: a boot program quits when it finds it. OpenBGI hides it unless `--disc-marker` is given. |

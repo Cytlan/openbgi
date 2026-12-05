@@ -400,7 +400,7 @@ static int Opcode_Ext0_EditGetText(OpenBGI_t* o, Thread_t* t) // B0 27: buf → 
 // -------------------------------------------------------------------------
 
 // an information box with the script's text
-static int Opcode_Ext0_MsgBoxNotice(OpenBGI_t* o, Thread_t* t) // B0 80: text →
+int Opcode_Ext0_MsgBoxNotice(OpenBGI_t* o, Thread_t* t) // B0 80 (1.29: 80 FF): text →
 {
 	MsgBoxScript(o, (const char*)PopPtr(o, t), MSG_NOTICE, OPENBGI_MB_ICONINFO);
 	return 0;
@@ -414,7 +414,7 @@ static int Ext0_AskYesNo(OpenBGI_t* o, Thread_t* t, const char* text, int defaul
 	return WaitAsk_Box(o, t, text, MSG_CONFIRM, flags, OPENBGI_IDYES, 1);
 }
 
-static int Opcode_Ext0_MsgBoxYesNo(OpenBGI_t* o, Thread_t* t) // B0 81: text, defaultYes → yes
+int Opcode_Ext0_MsgBoxYesNo(OpenBGI_t* o, Thread_t* t) // B0 81 (1.29: 80 FE): text, defaultYes → yes
 {
 	int defaultYes = (int)Thread_Pop(t);
 	const char* text = (const char*)PopPtr(o, t);

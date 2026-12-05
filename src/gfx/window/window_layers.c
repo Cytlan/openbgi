@@ -56,7 +56,14 @@ void Window_Set(OpenBGI_t* o, Window_t* w, int x, int y, int effect, int level, 
 
 void Window_SetPunch(OpenBGI_t* o, Window_t* w, int f) // "90 87": cut the item shapes out of the text layer
 {
+	Window_SetPunchLevel(o, w, f, 1);
+}
+
+// 1.29's "90 8B": the punch with the level the shapes are cut at (the later builds cut at 1)
+void Window_SetPunchLevel(OpenBGI_t* o, Window_t* w, int f, int level)
+{
 	w->punchItems = f;
+	w->punchLevel = level;
 	Window_RecompositeAll(o, w);
 }
 

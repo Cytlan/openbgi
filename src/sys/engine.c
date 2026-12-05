@@ -374,6 +374,13 @@ int Engine_Init(OpenBGI_t* o)
 	if(!o->engine.launcherMode)
 		Follow_Start(o);
 	Engine_DetectVersion(o);
+	/* Up to 1.58 the original creates its window visible (WS_VISIBLE, then
+	 * ShowWindow(SW_SHOW) and UpdateWindow); from 1.64 on it is created
+	 * hidden and the boot program shows it with "80 64".  The games of
+	 * the older builds never call "80 64".  The profile decides, so the
+	 * window is shown here rather than when it is created. */
+	if(o->engine.profile->gen <= GEN_1_58)
+		ShowMainWindow(o, 1);
 	Mem_SetSysAreaSize(o);
 	Display_InitSizeTable(o); // the generation's picture sizes (index 2 is 800x600 in all of them)
 	Vm_TablesInit(o);         // (static data in the original)

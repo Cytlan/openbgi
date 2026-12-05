@@ -93,6 +93,7 @@ typedef struct Stmt
 	int wide;                    // ST_PUSH: the immediate's size in bytes grown so far (1, 2, 4)
 	int raw;                     // ST_INSN: 1 for `push_raw`, "03" with one value of a given width
 	int sleb;                    // not used: the varint operands are re-measured in every pass
+	int foreign;                 // ST_INSN: named by a mnemonic of another build whose number means something else in this one
 } Stmt_t;
 
 // a label, referenced or defined
@@ -640,6 +641,7 @@ static void ParseLine(OpenBGI_t* o, As_t* a, const char* text, size_t len)
 		return;
 	}
 	st->kind = ST_INSN;
+	st->foreign = Asm_NameIsForeign(s, n, a->gen, st->fam, st->op); // a later build's name for a number of another form
 	if(!ParseOperands(o, a, &l, st))
 	{
 		a->count--;
@@ -1115,7 +1117,7 @@ void Asm_AssembleTo(OpenBGI_t* o, const char* text, size_t len, EngineGen_t gen,
 				: fam == 0xe0                                  ? OPFAM_E0
 				: fam == OBGI_BYTE                                  ? OPFAM_OBGI
 															   : OPFAM_COUNT;
-			if(f != OPFAM_COUNT && !OpSet_Has(f, st->op, a.gen))
+			if(f != OPFAM_COUNT && (!OpSet_Has(f, st->op, a.gen) || st->foreign))
 				Warn(&a, st->line, "%s%s0x%02x is not defined in engine %s", fam ? Asm_FamilyName(fam) : "", fam ? "." : "op ", st->op, kGenNames[a.gen]);
 		}
 	}

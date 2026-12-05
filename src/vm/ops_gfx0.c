@@ -471,6 +471,8 @@ static int Opcode_Gfx0_BmpBlit(OpenBGI_t* o, Thread_t* t) // 90 18: dst, x, y, s
  * 1 << param, 8 and above a triangle wave with 2 * (param & 7) + 1
  * segments.  From 1.535 on the gray slot is not validated: when it holds no
  * bitmap the blit is a plain one with effect 0x80. */
+static int Gfx0_BlitMask(OpenBGI_t* o, Thread_t* t, int dst, int x, int y, int src, int gray, int param, uint32_t level);
+
 static int Opcode_Gfx0_BmpBlitMask(OpenBGI_t* o, Thread_t* t) // 90 19: dst, x, y, src, gray, param, level →
 {
 	uint32_t level = Thread_Pop(t);
@@ -480,6 +482,24 @@ static int Opcode_Gfx0_BmpBlitMask(OpenBGI_t* o, Thread_t* t) // 90 19: dst, x, 
 	int y = (int)Thread_Pop(t);
 	int x = (int)Thread_Pop(t);
 	int dst = (int)Thread_Pop(t);
+	return Gfx0_BlitMask(o, t, dst, x, y, src, gray, param, level);
+}
+
+/* 1.29 has no `param`: its blit through the gray map is the ramp of
+ * param 2 (v = (gray << 2) + 0x100 - 5 * level, read from its MMX loop) */
+static int Opcode_Gfx0_BmpBlitMask129(OpenBGI_t* o, Thread_t* t) // 90 19 of 1.29: dst, x, y, src, gray, level →
+{
+	uint32_t level = Thread_Pop(t);
+	int gray = (int)Thread_Pop(t);
+	int src = (int)Thread_Pop(t);
+	int y = (int)Thread_Pop(t);
+	int x = (int)Thread_Pop(t);
+	int dst = (int)Thread_Pop(t);
+	return Gfx0_BlitMask(o, t, dst, x, y, src, gray, 2, level);
+}
+
+static int Gfx0_BlitMask(OpenBGI_t* o, Thread_t* t, int dst, int x, int y, int src, int gray, int param, uint32_t level)
+{
 	CheckBitmapNo(o, dst, t);
 	CheckBitmapNo(o, src, t);
 	if(o->engine.profile->gen >= GEN_1_535)
@@ -1130,6 +1150,9 @@ static int Opcode_Gfx0_BgScroll(OpenBGI_t* o, Thread_t* t) // 90 42: b0, b1, b2,
  * sentinel) with a wipe between them through the screen-sized gray map
  * `gray` (-1 = a plain alpha blend) at `level`; `param` is the transition
  * curve of "90 19" */
+static int Gfx0_BgBlend(OpenBGI_t* o, Thread_t* t, int x1, int y1, int bmp1, int x2, int y2, int bmp2, int gray, int param,
+	uint32_t level);
+
 static int Opcode_Gfx0_BgBlend(OpenBGI_t* o, Thread_t* t) // 90 43: x1, y1, bmp1, x2, y2, bmp2, gray, param, level →
 {
 	uint32_t level = Thread_Pop(t);
@@ -1141,6 +1164,26 @@ static int Opcode_Gfx0_BgBlend(OpenBGI_t* o, Thread_t* t) // 90 43: x1, y1, bmp1
 	int bmp1 = (int)Thread_Pop(t);
 	int y1 = (int)Thread_Pop(t);
 	int x1 = (int)Thread_Pop(t);
+	return Gfx0_BgBlend(o, t, x1, y1, bmp1, x2, y2, bmp2, gray, param, level);
+}
+
+// 1.29 has no `param`: its wipe is the one of param 2 (as "90 19" of 1.29)
+static int Opcode_Gfx0_BgBlend129(OpenBGI_t* o, Thread_t* t) // 90 43 of 1.29: x1, y1, bmp1, x2, y2, bmp2, gray, level →
+{
+	uint32_t level = Thread_Pop(t);
+	int gray = (int)Thread_Pop(t);
+	int bmp2 = (int)Thread_Pop(t);
+	int y2 = (int)Thread_Pop(t);
+	int x2 = (int)Thread_Pop(t);
+	int bmp1 = (int)Thread_Pop(t);
+	int y1 = (int)Thread_Pop(t);
+	int x1 = (int)Thread_Pop(t);
+	return Gfx0_BgBlend(o, t, x1, y1, bmp1, x2, y2, bmp2, gray, 2, level);
+}
+
+static int Gfx0_BgBlend(OpenBGI_t* o, Thread_t* t, int x1, int y1, int bmp1, int x2, int y2, int bmp2, int gray, int param,
+	uint32_t level)
+{
 	CheckAlpha(o, level, t);
 	switch(GfxCall_BgSetBlend(o, x1, y1, bmp1, x2, y2, bmp2, gray, param, (int)level))
 	{
@@ -2038,6 +2081,19 @@ int Opcode_Gfx0_WindowSetPunch(OpenBGI_t* o, Thread_t* t) // 90 87: h, f →
 	int f = (int)Thread_Pop(t);
 	uint32_t h = Thread_Pop(t);
 	if(!GfxCall_WindowSetPunch(o, h, f))
+		ScriptError(o, MSG_BAD_WINDOW_HANDLE, t);
+	return 0;
+}
+
+/* 1.29's form of the punch (its 90 8B): the item shapes are cut out of
+ * the text layer with effect 0x40 at `level`, not at 1 (read from its
+ * window composition) */
+static int Opcode_Gfx0_WindowSetPunch129(OpenBGI_t* o, Thread_t* t) // 90 8B of 1.29: h, f, level →
+{
+	int level = (int)Thread_Pop(t);
+	int f = (int)Thread_Pop(t);
+	uint32_t h = Thread_Pop(t);
+	if(!GfxCall_WindowSetPunchLevel(o, h, f, level))
 		ScriptError(o, MSG_BAD_WINDOW_HANDLE, t);
 	return 0;
 }
@@ -3256,6 +3312,11 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x1D, Opcode_Gfx0_BmpRotate, GEN_FIRST, GEN_LAST},
 		{0x1E, Opcode_Gfx0_BmpCopyRect, GEN_FIRST, GEN_LAST},
 		{0x1D, Opcode_Gfx0_ToGray129, GEN_1_29, GEN_1_29},
+		/* the other forms of 1.29 (core-69): its own, or the instruction of a later number */
+		{0x19, Opcode_Gfx0_BmpBlitMask129, GEN_1_29, GEN_1_29},
+		{0x1A, Opcode_Gfx2_Text, GEN_1_29, GEN_1_29},
+		{0x1B, Opcode_Gfx2_TextEx, GEN_1_29, GEN_1_29},
+		{0x1C, Opcode_Gfx1_Resample, GEN_1_29, GEN_1_29},
 		{0x1E, Opcode_Gfx0_InvertGray129, GEN_1_29, GEN_1_29},
 		{0x1F, Opcode_Gfx0_BmpCloneRect, GEN_FIRST, GEN_LAST},
 		{0x20, Opcode_Gfx0_ObjFade, GEN_FIRST, GEN_LAST},
@@ -3284,6 +3345,8 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x41, Opcode_Gfx0_BgFade, GEN_FIRST, GEN_LAST},
 		{0x42, Opcode_Gfx0_BgScroll, GEN_FIRST, GEN_LAST},
 		{0x43, Opcode_Gfx0_BgBlend, GEN_FIRST, GEN_LAST},
+		{0x43, Opcode_Gfx0_BgBlend129, GEN_1_29, GEN_1_29},
+		{0x48, Opcode_Gfx0_BgShow, GEN_1_29, GEN_1_29},
 		{0x44, Opcode_Gfx0_BgFrames, GEN_FIRST, GEN_LAST},
 		{0x45, Opcode_Gfx0_BgDisplace, GEN_FIRST, GEN_LAST},
 		{0x46, Opcode_Gfx0_BgGradient, GEN_FIRST, GEN_LAST},
@@ -3299,6 +3362,8 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x54, Opcode_Gfx0_SpriteShow, GEN_FIRST, GEN_LAST},
 		{0x55, Opcode_Gfx0_SpriteSetMask, GEN_FIRST, GEN_LAST},
 		{0x56, Opcode_Gfx0_SpriteSet, GEN_FIRST, GEN_LAST},
+		{0x55, Opcode_Gfx0_SpriteSet, GEN_1_29, GEN_1_29},
+		{0x56, Opcode_Gfx0_SpriteSetBlend, GEN_1_29, GEN_1_29},
 		{0x57, Opcode_Gfx0_SpriteChangeBitmap, GEN_FIRST, GEN_LAST},
 		{0x58, Opcode_Gfx0_SpriteSetBlend, GEN_FIRST, GEN_LAST},
 		/* the sprite mode instructions were renumbered twice: 1.58 had "90 59"
@@ -3346,6 +3411,9 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x89, Opcode_Gfx0_WindowGetTextArea, GEN_FIRST, GEN_LAST},
 		{0x8A, Opcode_Gfx1_WindowSetSpacing, GEN_FIRST, GEN_1_64},
 		{0x8B, Opcode_Gfx0_WindowSetPunch, GEN_FIRST, GEN_1_64},
+		{0x8B, Opcode_Gfx0_WindowSetPunch129, GEN_1_29, GEN_1_29},
+		{0x8C, Opcode_Gfx2_WindowClear, GEN_1_29, GEN_1_29},
+		{0x8F, Opcode_Gfx1_WindowGetCursor, GEN_1_29, GEN_1_29},
 		{0x8C, Opcode_Gfx2_WindowShowFrame, GEN_FIRST, GEN_1_64},
 		{0x8D, Opcode_Gfx2_WindowDrawToFrame, GEN_FIRST, GEN_1_64},
 		{0x90, Opcode_Gfx0_TextOut, GEN_FIRST, GEN_LAST},

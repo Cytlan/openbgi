@@ -389,6 +389,14 @@ int Opcode_Gfx2_WindowShowText(OpenBGI_t* o, Thread_t* t);    // 92 8C, 1.58 .. 
 int Opcode_Gfx2_WindowDrawToText(OpenBGI_t* o, Thread_t* t);  // 92 8D, 1.58 .. 1.64: 91 8D
 int Opcode_Gfx2_WindowClear(OpenBGI_t* o, Thread_t* t);       // 92 8E, 1.58 .. 1.64: 91 8E
 
+/* Handlers that 1.29 has under other numbers (core-69, docs/dev/versions.md,
+ * "1.29"); shared between the tables */
+int Opcode_Gfx2_Text(OpenBGI_t* o, Thread_t* t);         // 92 1C, 1.29: 90 1A
+int Opcode_Gfx2_TextEx(OpenBGI_t* o, Thread_t* t);       // 92 1D, 1.29: 90 1B
+int Opcode_Gfx1_Resample(OpenBGI_t* o, Thread_t* t);     // 91 1C, 1.29: 90 1C
+int Opcode_Ext0_MsgBoxNotice(OpenBGI_t* o, Thread_t* t); // B0 80, 1.29: 80 FF
+int Opcode_Ext0_MsgBoxYesNo(OpenBGI_t* o, Thread_t* t);  // B0 81, 1.29: 80 FE
+
 /* the original's main loop, driven by the host (OpenBGI_RunFrame in
  * openbgi.h runs a frame): Vm_Start creates the root thread and boots;
  * Vm_Frame runs a pass and its services, or the rest of a pass that

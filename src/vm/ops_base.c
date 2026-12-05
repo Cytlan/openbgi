@@ -261,7 +261,7 @@ static int Opcode_SetFp(OpenBGI_t* o, Thread_t* t) // 11: v →
 static int Opcode_Jmp(OpenBGI_t* o, Thread_t* t) // 14: addr →
 {
 	uint32_t a = Thread_Pop(t);
-	if(a == 0)
+	if(a == 0 && o->engine.profile->gen >= GEN_1_58) // (1.29 and 1.52 jump there)
 		ScriptError(o, MSG_JUMP_TO_NULL, t);
 	if(a >= t->codeSize)
 	{
