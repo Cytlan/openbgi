@@ -2,7 +2,7 @@
 
     openbgi [OPTIONS] [GAME [the game's own arguments]]
 
-GAME is a game's folder, a `.zip` or `.iso` of one, or any file in the
+GAME is a game's folder, a `.zip`, `.chd` or `.iso` of one, or any file in the
 game's folder. Without GAME, OpenBGI plays the game in the current
 folder, or shows the launcher when there is none.
 
@@ -17,6 +17,7 @@ On Windows, use `openbgi.com` in a console to see the output.
 | `--threads=N` | Paint the picture on N threads. Without it: one for each processor. `--threads=1` is the way of version 1.0 |
 | `--simd=NAME` | The fast drawing loops to use: `none`, `sse2`, `neon` or `avx2`. Without it: the fastest your processor has (also `BGI_SIMD`) |
 | `--patch=FILE` | Lay a zip archive or a folder of files over the game; may be repeated, a later one wins |
+| `--disc=FILE` | The image of a further disc of a game on several discs (`.chd`, `.iso`, `.zip` or a folder); may be repeated. Its files are added to the game's; the game's own win. With it, the discs remembered for the game are not used |
 | `--lang=en` / `--lang=ja` | Language of OpenBGI's own messages (also `BGI_LANG`) |
 | `--no-disc-check` | Treat the game as registered; skips the disc check of older games |
 | `--disc-marker` | Let the game see the marker file of a disc copy (the original's behaviour: the game then refuses to run from a disc copy) |

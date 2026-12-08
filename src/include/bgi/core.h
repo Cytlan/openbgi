@@ -165,6 +165,10 @@ struct OpenBGI
 		char installName[0x104];
 		char installMsg[0x104];
 		char installTitle[0x104];
+		/* a game played from the image of a disc that asks for a file
+		 * the image does not hold (bgi/request.h, DiscAsk_t) */
+		char discWant[0x210];     // the file a load just missed, which a further disc may hold: its path (RetryPromptFor to Retry_Begin)
+		char discDeclined[0x210]; // the file the player was asked about last and added no disc for: not asked about again
 		uint32_t driveType[26]; // OPENBGI_DRIVE_* per letter, from Drives_Scan
 		int driveNotFixed[26];  // 1 unless the drive is a fixed disk: its medium is checked by DriveReady
 		// src/fs/fs.c
@@ -257,6 +261,8 @@ struct OpenBGI
 		int optOwnPadKeys;                    // --own-pad-keys=: 0 as openbgi.json says, 1 on, 2 off
 		char optPatch[ENGINE_PATCHES][0x400]; // --patch=, in the order given
 		int optPatchCount;
+		char optDisc[ENGINE_DISCS][0x400]; // --disc=: the images of a game's further discs
+		int optDiscCount;
 		int optStandIn;        // --stand-in-font=: 0 by the face's name, 1 gothic, 2 mincho
 		int optLauncherDialog; // --launcher=dialog: a start without a game asks the host for one, though there is a launcher
 		char gamesPath[0x408]; // the openbgi.json in use (Engine_LoadGames)

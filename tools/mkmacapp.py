@@ -165,6 +165,7 @@ def application(binary, directory, ver):
             "CFBundleTypeRole": "Viewer",
             "LSHandlerRank": "Alternate",
             "LSItemContentTypes": ["public.folder", "public.zip-archive", "public.iso-image"],
+            "CFBundleTypeExtensions": ["chd"],
         }],
         "NSHumanReadableCopyright": COPYRIGHT,
     }

@@ -15,7 +15,7 @@ openbgi \- play the games of the BGI/Ethornell visual-novel engine
 .SH DESCRIPTION
 OpenBGI is a reimplementation of Ethornell's Buriko General Interpreter.
 .I GAME
-is a game's folder, a zip archive or a disc image (.iso) of one, or a
+is a game's folder, a zip archive or a disc image (.chd, .iso) of one, or a
 file in its folder.
 Without it the game of the current folder is played, and where there is
 none the launcher is shown: a list of the games in the folders it was
@@ -43,6 +43,9 @@ Play a folder without writing into it.
 .TP
 .BI \-\-patch= FILE
 Lay a zip archive or a folder of files over the game; may be repeated.
+.TP
+.BI \-\-disc= FILE
+The image of a further disc of a game on several discs; may be repeated.
 .TP
 .BR \-\-lang=en | ja
 The language of OpenBGI's own messages.

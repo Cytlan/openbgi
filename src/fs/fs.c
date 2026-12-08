@@ -33,10 +33,11 @@ struct FsFile
 	HostFile_t* os;     // a file of the folder (or an extracted copy); NULL for an entry read from the archive
 	HostFile_t* stored; // a stored entry: the archive (a native stream), the entry's bytes at `base`
 	uint64_t base;
-	uint8_t* mem;    // a deflated entry, decompressed
-	uint32_t size;   // an entry's size
-	uint32_t pos;    // the position in it
-	uint32_t timeLo; // its time stamp, a FILETIME
+	VolStream_t* stream; // a streamed entry (a CHD's): its bytes unpacked as they are read
+	uint8_t* mem;        // a deflated entry, decompressed
+	uint32_t size;       // an entry's size
+	uint32_t pos;        // the position in it
+	uint32_t timeLo;     // its time stamp, a FILETIME
 	uint32_t timeHi;
 };
 
@@ -476,6 +477,12 @@ static FsFile_t* OpenEntry(OpenBGI_t* o, const VolEntry_t* e)
 		if(f->stored)
 			return f;
 	}
+	else if(e->streamed)
+	{
+		f->stream = Vol_OpenStream(o->files.fs.vol, e);
+		if(f->stream)
+			return f;
+	}
 	else if(e->size <= FS_INFLATE_MAX)
 	{
 		size_t n;
@@ -688,6 +695,7 @@ void Fs_FileClose(FsFile_t* f)
 	Host_FileClose(f->o, f->os);
 	if(f->stored)
 		Host_FileClose(f->o, f->stored);
+	VolStream_Close(f->stream);
 	free(f->mem);
 	free(f);
 }
@@ -702,6 +710,11 @@ uint32_t Fs_FileRead(FsFile_t* f, void* buf, uint32_t n)
 		n = f->size - f->pos;
 	if(f->mem)
 		memcpy(buf, f->mem + f->pos, n);
+	else if(f->stream)
+	{
+		if((n = VolStream_Read(f->stream, f->pos, buf, n)) == 0)
+			return 0;
+	}
 	else if(!Host_FileSeek(f->o, f->stored, f->base + f->pos) || (n = Host_FileRead(f->o, f->stored, buf, n)) == 0)
 		return 0;
 	f->pos += n;
@@ -1153,6 +1166,15 @@ int Fs_IsArchive(OpenBGI_t* o, const char* nativePath)
 	if(!is) // a disc image: the primary volume descriptor at sector 16
 		is = Host_FileSeek(o, f, 16 * 2048) && Host_FileRead(o, f, sig, 6) == 6 && sig[0] == 1 && memcmp(sig + 1, "CD001", 5) == 0;
 	Host_FileClose(o, f);
+	return is || Fs_IsChd(o, nativePath);
+}
+
+int Fs_IsChd(OpenBGI_t* o, const char* nativePath)
+{
+	HostFile_t* f = Host_NativeOpen(o, nativePath, OPENBGI_OPEN_READ);
+	uint8_t sig[8];
+	int is = f && Host_FileRead(o, f, sig, 8) == 8 && memcmp(sig, "MComprHD", 8) == 0;
+	Host_FileClose(o, f);
 	return is;
 }
 
@@ -1208,7 +1230,8 @@ int Fs_GameFolder(OpenBGI_t* o, const char* nativeZip, char* out, size_t n)
 	len = strlen(name);
 	if(len > 4 && name[len - 4] == '.' &&
 		(((name[len - 3] | 32) == 'z' && (name[len - 2] | 32) == 'i' && (name[len - 1] | 32) == 'p') ||
-			((name[len - 3] | 32) == 'i' && (name[len - 2] | 32) == 's' && (name[len - 1] | 32) == 'o')))
+			((name[len - 3] | 32) == 'i' && (name[len - 2] | 32) == 's' && (name[len - 1] | 32) == 'o') ||
+			((name[len - 3] | 32) == 'c' && (name[len - 2] | 32) == 'h' && (name[len - 1] | 32) == 'd')))
 		name[len - 4] = 0;
 	if(!name[0])
 		return 0;
@@ -1254,6 +1277,154 @@ int Fs_MountPatch(OpenBGI_t* o, const char* nativePath)
 		return -1;
 	}
 	return files;
+}
+
+// ---- the further discs of a game ---------------------------------------------------------------------
+
+// whether two native paths are spelled alike (the case of ASCII letters aside)
+static int SameNative(const char* a, const char* b)
+{
+	return strlen(a) == strlen(b) && SamePrefix(a, b, strlen(a));
+}
+
+int Fs_DiscKey(OpenBGI_t* o, const char* path, char* key, size_t n)
+{
+	return KeyOf(o, path, key, n) && key[0];
+}
+
+int Fs_DiscCount(OpenBGI_t* o)
+{
+	return o->files.fs.discCount;
+}
+
+const char* Fs_DiscPath(OpenBGI_t* o, int i)
+{
+	return i >= 0 && i < o->files.fs.discCount ? Vol_Path(o->files.fs.discs[i]) : "";
+}
+
+int Fs_AttachDisc(OpenBGI_t* o, const char* nativePath)
+{
+	Vol_t* d;
+	uint32_t i, n;
+	int files = 0, k;
+	if(!o->files.fs.vol || o->files.fs.discCount >= FS_DISCS || SameNative(nativePath, Vol_Path(o->files.fs.vol)))
+		return -1;
+	for(k = 0; k < o->files.fs.discCount; k++)
+		if(SameNative(nativePath, Vol_Path(o->files.fs.discs[k])))
+			return -1;
+	d = Vol_OpenPlain(o, nativePath);
+	if(!d)
+		return -1;
+	n = Vol_Count(d);
+	for(i = 0; i < n; i++)
+		files += !Vol_At(d, i)->isDir;
+	if(!Vol_Underlay(o->files.fs.vol, d, ""))
+	{
+		Vol_Close(d);
+		return -1;
+	}
+	o->files.fs.discs[o->files.fs.discCount++] = d;
+	return files;
+}
+
+int Fs_DiscHolds(OpenBGI_t* o, const char* nativePath, const char* key)
+{
+	Vol_t* d = Fs_IsArchive(o, nativePath) ? Vol_OpenPlain(o, nativePath) : NULL;
+	size_t dirLen;
+	int holds = d && Vol_FindNamed(d, key, &dirLen) != NULL;
+	Vol_Close(d);
+	return holds;
+}
+
+int Fs_DiscHas(OpenBGI_t* o, const char* key)
+{
+	const VolEntry_t* e = EntryOf(o, key);
+	int k;
+	for(k = 0; e && k < o->files.fs.discCount; k++)
+		if(e->from == o->files.fs.discs[k])
+			return 1;
+	return 0;
+}
+
+int Fs_DiscProvide(OpenBGI_t* o, const char* key)
+{
+	int k;
+	if(EntryOf(o, key))
+		return 1;
+	for(k = 0; k < o->files.fs.discCount; k++)
+	{
+		Vol_t* d = o->files.fs.discs[k];
+		size_t dirLen = 0;
+		const VolEntry_t* e = Vol_FindNamed(d, key, &dirLen);
+		char dir[FS_PATH];
+		if(!e || !dirLen || dirLen >= sizeof dir)
+			continue;
+		memcpy(dir, e->key, dirLen);
+		dir[dirLen] = 0;
+		if(Vol_Underlay(o->files.fs.vol, d, dir) && EntryOf(o, key))
+			return 1;
+	}
+	return 0;
+}
+
+// the files beside the game's image, for Fs_DiscFind
+typedef struct DiscScan
+{
+	OpenBGI_t* o;
+	const char* dir; // the folder, with its separator
+	const char* key;
+	char found[FS_PATH];
+	int looked;
+} DiscScan_t;
+
+static void DiscScanEntry(void* ctx, const char* name, int isDir)
+{
+	DiscScan_t* s = (DiscScan_t*)ctx;
+	char path[FS_PATH];
+	size_t len = strlen(name);
+	int k;
+	// an image by its name: looking into every file of a folder would take long
+	if(isDir || len < 5 || name[len - 4] != '.' || s->looked >= FS_DISC_LOOKS || (size_t)snprintf(path, sizeof path, "%s%s", s->dir, name) >= sizeof path)
+		return;
+	if(!(SamePrefix(name + len - 3, "chd", 3) || SamePrefix(name + len - 3, "iso", 3) || SamePrefix(name + len - 3, "zip", 3)))
+		return;
+	if(SameNative(path, Vol_Path(s->o->files.fs.vol)))
+		return;
+	for(k = 0; k < s->o->files.fs.discCount; k++)
+		if(SameNative(path, Vol_Path(s->o->files.fs.discs[k])))
+			return;
+	s->looked++;
+	// (of several that hold it the first by name, whatever order the host lists them in)
+	if(Fs_DiscHolds(s->o, path, s->key) && (!s->found[0] || strcmp(path, s->found) < 0))
+		snprintf(s->found, sizeof s->found, "%s", path);
+}
+
+int Fs_DiscFind(OpenBGI_t* o, const char* key, char* out, size_t n)
+{
+	DiscScan_t s;
+	char dir[FS_PATH];
+	size_t file;
+	if(!o->files.fs.vol || (size_t)snprintf(dir, sizeof dir, "%s", Vol_Path(o->files.fs.vol)) >= sizeof dir)
+		return 0;
+	file = (size_t)(Host_NativeFilePart(o, dir) - dir);
+	if(!file || !dir[file])
+		return 0; // (a folder played as an archive: nothing is beside it)
+	dir[file] = 0;
+	memset(&s, 0, sizeof s);
+	s.o = o;
+	s.dir = dir;
+	s.key = key;
+	{
+		char list[FS_PATH];
+		size_t len = (size_t)snprintf(list, sizeof list, "%s", dir);
+		while(len > 1 && (list[len - 1] == '/' || list[len - 1] == Host_NativeSep(o)) && !(len == 3 && list[1] == ':'))
+			list[--len] = 0;
+		Host_NativeList(o, list, DiscScanEntry, &s);
+	}
+	if(!s.found[0])
+		return 0;
+	snprintf(out, n, "%s", s.found);
+	return 1;
 }
 
 void Fs_Unmount(OpenBGI_t* o)

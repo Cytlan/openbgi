@@ -104,6 +104,7 @@ int VolDir_Read(OpenBGI_t* o, const char* native, VolList_t* l)
 static int OpenOwn(Vol_t* v, const VolEntry_t* e, VolIn_t* own)
 {
 	own->o = Vol_In(v)->o;
+	own->chd = NULL;
 	own->f = Host_NativeOpen(own->o, e->file, OPENBGI_OPEN_READ);
 	return own->f != NULL;
 }

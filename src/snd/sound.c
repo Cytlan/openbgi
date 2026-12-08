@@ -197,7 +197,7 @@ int Bgm_PlayArc(OpenBGI_t* o, int ch, const char* arc, const char* name, int vol
 			if(r != WM_FILE_NOT_FOUND)
 				return r;
 			sprintf(msg, MSG_FILE_NOT_FOUND, name);
-			RetryPrompt(o, msg);
+			RetryPromptFor(o, msg, NULL, name);
 		}
 	}
 	PathJoin(path, o->files.baseDir, arc);
@@ -220,7 +220,7 @@ int Bgm_PlayArc(OpenBGI_t* o, int ch, const char* arc, const char* name, int vol
 		if(r != WM_FILE_NOT_FOUND)
 			return r;
 		sprintf(msg, MSG_ARC_FILE_NOT_FOUND, arc, name);
-		RetryPrompt(o, msg);
+		RetryPromptFor(o, msg, arc, name);
 	}
 }
 
@@ -243,7 +243,7 @@ int Bgm_PlayArcPair(OpenBGI_t* o, int ch, const char* arc, const char* intro, co
 			if(r != WM_FILE_NOT_FOUND)
 				return r;
 			sprintf(msg, MSG_SND_PAIR_NOT_FOUND, intro, loop);
-			RetryPrompt(o, msg);
+			RetryPromptFor(o, msg, NULL, intro);
 		}
 	}
 	PathJoin(path, o->files.baseDir, arc);
@@ -266,7 +266,7 @@ int Bgm_PlayArcPair(OpenBGI_t* o, int ch, const char* arc, const char* intro, co
 		if(r != WM_FILE_NOT_FOUND)
 			return r;
 		sprintf(msg, MSG_SND_ARC_PAIR_NOT_FOUND, arc, intro, loop);
-		RetryPrompt(o, msg);
+		RetryPromptFor(o, msg, arc, intro);
 	}
 }
 

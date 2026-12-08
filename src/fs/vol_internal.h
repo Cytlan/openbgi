@@ -16,11 +16,15 @@
 #define VOL_MAX_ENTRIES 0x400000u // more entries than this are taken for a damaged directory
 #define VOL_NAME_MAX    0x400     // bytes of a path
 
-// the file a volume is read from: a native stream of the host's
+/* the file a volume is read from: a native stream of the host's - the
+ * bytes of the file itself, or with `chd` the bytes of the disc image a
+ * CHD file holds (chd.c), which the readers of an image then see in its
+ * place */
 typedef struct VolIn
 {
 	OpenBGI_t* o;
 	HostFile_t* f;
+	struct ChdReader* chd;
 } VolIn_t;
 
 int VolIn_ReadAt(const VolIn_t* f, uint64_t off, void* buf, size_t n); // `n` bytes at `off`; 1 when they were all read
@@ -75,10 +79,32 @@ int Iso_Read(const VolIn_t* f, uint64_t fileSize, VolList_t* l); // iso.c: a dis
 int Udf_Read(const VolIn_t* f, uint64_t fileSize, VolList_t* l);
 int VolDir_Read(OpenBGI_t* o, const char* native, VolList_t* l); // voldir.c: a folder (`native` without a separator at its end)
 
+/* chd.c: a CHD file.  Chd_Open reads its description - the header, the
+ * table of its hunks, a CD's tracks - from the plain file `in`; NULL when
+ * the file is no CHD (*why NULL) or one that cannot be used (*why says
+ * what it is, in words that follow "<file>: ").  The description is
+ * counted: Chd_Open's caller has one count, every reader one more.  A
+ * reader has a stream of the file of its own (`f`, its from then on, also
+ * when NULL comes back) and keeps the hunks it unpacked last;
+ * ChdReader_Read gives `n` bytes at `off` of the image (1 when all were
+ * read and their hunks' check values are right). */
+typedef struct Chd Chd_t;
+typedef struct ChdReader ChdReader_t;
+Chd_t* Chd_Open(const VolIn_t* in, uint64_t fileSize, const char** why);
+void Chd_Release(Chd_t* c);             // a count less; accepts NULL
+uint64_t Chd_ImageSize(const Chd_t* c); // bytes of the image: its data in sectors of 2048 bytes
+ChdReader_t* ChdReader_New(Chd_t* c, OpenBGI_t* o, HostFile_t* f);
+void ChdReader_Free(ChdReader_t* r); // accepts NULL
+int ChdReader_Read(ChdReader_t* r, uint64_t off, void* buf, size_t n);
+
 extern const VolOrigin_t kZipOrigin;    // zip.c: stored or deflated, checked
 extern const VolOrigin_t kVolDirOrigin; // voldir.c: every entry a file of its own
 /* vol.c: entries that are a run of bytes of the volume's file as they
  * are, `size` of them at `data` - what a disc image's files are */
 extern const VolOrigin_t kVolRangeOrigin;
+/* vol.c: the entries of the image a CHD file holds - runs of the image's
+ * bytes, read through the volume's reader (Vol_Load, Vol_Extract) or a
+ * stream's own (Vol_OpenStream) */
+extern const VolOrigin_t kVolChdOrigin;
 
 #endif // BGI_VOL_INTERNAL_H_

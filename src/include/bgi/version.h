@@ -148,6 +148,7 @@ typedef struct EngineProfile
 
 #define ENGINE_PROFILES_MAX     64 // profiles openbgi.json may list
 #define ENGINE_PATCHES          8  // patches a command line may name (--patch=)
+#define ENGINE_DISCS            8  // further discs a command line may name (--disc=; FS_DISCS of fs.h)
 #define ENGINE_PROFILE_NAME_MAX 32 // a profile name, NUL included
 
 /* The profiles in use: the built-in table (one per generation, named

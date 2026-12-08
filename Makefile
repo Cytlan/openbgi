@@ -1183,6 +1183,8 @@ $(OBJDIR)/tests/test_%$(EXE): tests/%.c $(TOOL_OBJ) | bin
 
 # (the table of the blitters' results is a file of its own)
 $(OBJDIR)/tests/test_blitgold$(EXE): tests/blitgold.inc
+# (the CHD files the test reads are a file of their own: tools/mkchdfix.py)
+$(OBJDIR)/tests/test_chd$(EXE): tests/chdfix.inc
 
 # src/base/ alone: the link fails when one of its files calls for anything of the engine
 $(OBJDIR)/tests/test_base$(EXE): tests/base.c $(patsubst src/%.c,$(OBJDIR)/%.o,$(BASE_SRC)) | bin

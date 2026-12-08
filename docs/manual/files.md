@@ -23,7 +23,7 @@ What OpenBGI writes, and where.
 | How the game is played | Where its saves go |
 |---|---|
 | From its folder, and the folder can be written | Into the game's folder, exactly as the original program does |
-| From a `.zip` or an `.iso` | `games/<name of the archive>/` in your data folder |
+| From a `.zip`, a `.chd` or an `.iso` | `games/<name of the archive>/` in your data folder |
 | From a folder that cannot be written, with `--overlay`, or with a patch | `games/<name of the folder>/` in your data folder |
 
 - A file in `games/<name>/` wins over the game's file of the same name.

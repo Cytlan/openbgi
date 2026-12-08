@@ -317,6 +317,27 @@ static int MediaSearch_Try(OpenBGI_t* o, MediaSearch_t* m)
 
 int MediaSearch_Step(OpenBGI_t* o, MediaSearch_t* m)
 {
+	if(!m->discDone)
+	{ // a game played from an image: a further disc of it that holds the file is the disc
+		char path[0x210], key[0x400];
+		int have = Fs_Mounted(o) && o->files.installName[0] &&
+			(size_t)snprintf(path, sizeof path, "%s%s", o->files.baseDir, o->files.installName) < sizeof path && Fs_DiscKey(o, path, key, sizeof key);
+		int r = DISC_DECLINED;
+		if(have && Fs_FileAttrs(o, path) == OPENBGI_INVALID_ATTRS)
+		{
+			r = DiscAsk_Step(o, &m->disc, path);
+			m->idleMs = 0;
+			if(r == DISC_WAIT)
+				return 0;
+		}
+		m->discDone = 1;
+		if(have && (r == DISC_PROVIDED || Fs_DiscHas(o, key)) && strlen(o->files.baseDir) + strlen(m->file) < sizeof o->files.altDir)
+		{
+			sprintf(o->files.altDir, "%s%s", o->files.baseDir, m->file);
+			return 1;
+		}
+		m->next = Clock_HostMs(o);
+	}
 	for(;;)
 	{
 		int32_t left;
@@ -372,6 +393,26 @@ void SetInstallPaths(OpenBGI_t* o, const char* name, const char* msg, const char
  * again, the loader queues the job (src/vm/sched.c, src/fs/loader.c).
  * Anywhere else - a wait's poll, the frame's services - there is no one
  * to try again, and the file counts as missing for good. */
+void RetryPromptFor(OpenBGI_t* o, const char* msg, const char* arc, const char* name)
+{
+	const char* want = arc ? arc : name;
+	char path[0x210];
+	if(Fs_Mounted(o) && want && want[0] && strlen(o->files.baseDir) + strlen(want) < sizeof path)
+	{
+		char key[0x400];
+		snprintf(path, sizeof path, "%s%s", o->files.baseDir, want);
+		/* (an archive that is there misses the file itself: no disc changes
+		 * that; and what cannot be tried again is not asked for) */
+		if(Fs_FileAttrs(o, path) == OPENBGI_INVALID_ATTRS && Fs_DiscKey(o, path, key, sizeof key) && strcmp(key, o->files.discDeclined) != 0 &&
+			(o->files.inLoad || o->vm.booting || (o->vm.sched.cur && !o->vm.inPoll)))
+		{
+			snprintf(o->files.discWant, sizeof o->files.discWant, "%s", path);
+			BGI_ThrowInt(o, BGI_RETRY_VALUE);
+		}
+	}
+	RetryPrompt(o, msg);
+}
+
 void RetryPrompt(OpenBGI_t* o, const char* msg)
 {
 	if(!o->files.altDir[0])

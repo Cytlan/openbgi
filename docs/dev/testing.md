@@ -14,6 +14,7 @@ What checks a change, and how to watch a game without a desktop.
 | `make check-libretro` | The core exports exactly libretro's functions and plays a small game in a frontend without a window (`tools/retrofront.c`) |
 | `make check-win`, `check-macos`, `check-wasm` | The platform back ends compile against stand-in headers (`tools/win32stub/`, `macstub/`, `wasmstub/`); the macOS one's Objective-C with clang |
 | `make test SAN=address` | The unit tests under the address sanitizer |
+| `python3 tools/mkchdfix.py obj/<platform>-<arch>/tests/test_chd` | Not a check: makes `tests/chdfix.inc`, the CHD files `tests/chd.c` reads, again with MAME's `chdman` (after the image the test writes changed) |
 
 A change should pass `make test`, `make check`, `make check-core` and
 `make check-lib` at least, with no compiler warning.

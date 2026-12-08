@@ -22,6 +22,10 @@
  * of its waits share: the message with OK / Cancel, and on Cancel "abort?"
  * with Yes / No.  Retry_t adds the 200 ms pause the loader's prompt makes
  * before it tries again (RetryPrompt, src/fs/paths.c).
+ *
+ * DiscAsk is OpenBGI's own, for a game played from the image of a disc:
+ * a file the game asks for that the image does not hold may be on
+ * another of the game's discs, and the player is asked for its image.
  */
 #ifndef BGI_REQUEST_H_
 #define BGI_REQUEST_H_
@@ -68,10 +72,10 @@ uint32_t Request_Box(OpenBGI_t* o, const char* text, const char* caption, uint32
 /* 1 and *result when request `id` was answered (it is gone then); 0 while
  * it is not.  An id the queue does not know (0, or dropped) answers 0. */
 int Request_Take(OpenBGI_t* o, uint32_t id, int* result);
-void Request_Forget(OpenBGI_t* o, uint32_t id); // the answer is not wanted: the request goes when it arrives
-int Request_Pending(OpenBGI_t* o);              // requests made and not yet answered
-void Request_Clear(OpenBGI_t* o);               // the engine's shutdown: every request goes, answered or not
-uint32_t Request_Mark(OpenBGI_t* o);            // a mark for Request_DropSince: the requests made so far are before it
+void Request_Forget(OpenBGI_t* o, uint32_t id);     // the answer is not wanted: the request goes when it arrives
+int Request_Pending(OpenBGI_t* o);                  // requests made and not yet answered
+void Request_Clear(OpenBGI_t* o);                   // the engine's shutdown: every request goes, answered or not
+uint32_t Request_Mark(OpenBGI_t* o);                // a mark for Request_DropSince: the requests made so far are before it
 int Request_DropSince(OpenBGI_t* o, uint32_t mark); // the requests made since the mark go unasked; how many there were
 /* The oldest request drawn in the frame that is not up yet: it is up
  * then (answered with OpenBGI_Answer), *out its description; 0 when there
@@ -97,16 +101,54 @@ typedef struct AskRetry
  * after which it starts over. */
 int AskRetry_Step(OpenBGI_t* o, AskRetry_t* a, const char* text, const char* caption, const char* abortCaption, int strictCancel);
 
+// what DiscAsk_Step reports
+#define DISC_WAIT     0 // a box is up
+#define DISC_PROVIDED 1 // the file is the game directory's now
+#define DISC_DECLINED 2 // it is not: no disc holds it, or the player added none
+
+typedef struct DiscAsk
+{
+	int state;         // 0 nothing asked, 1 "use the disc found?" is up, 2 "put the image there" is up, 3 "could not be added" is up
+	uint32_t req;      // the box that is up
+	char found[0x400]; // the image the question is about (native)
+} DiscAsk_t;
+
+/* One step of the search for the file at the engine path `path` (in the
+ * game directory) on the game's further discs (bgi/fs.h), for a game
+ * played from an archive; DISC_DECLINED at once for any other.
+ *
+ *   * A disc laid under the game already that holds a file of that name
+ *     in a folder of its own gives it (Fs_DiscProvide): nothing is asked.
+ *   * Else the images beside the game's are looked into (Fs_DiscFind).
+ *     One that holds the file is offered to the player, Yes / No; with
+ *     Yes it is laid under the game - at once, the game goes on - and
+ *     kept in the game's settings in openbgi.json ("discs"), so that the
+ *     next start has it.
+ *   * With none the player is told where to put the image: OK looks
+ *     again, Cancel gives up.
+ *
+ * A file the player gave up on is not asked about again (the caller goes
+ * on as the original engine does: its own prompt, or the script error).
+ * A run nobody sees (--preview) asks nothing: it takes a disc found, and
+ * keeps nothing.  Called again until it reports something else than
+ * DISC_WAIT, after which it starts over. */
+int DiscAsk_Step(OpenBGI_t* o, DiscAsk_t* a, const char* path);
+
 typedef struct Retry
 {
 	int active;     // a retry is under way
 	AskRetry_t ask; // the boxes
 	int pausing;    // OK was chosen: the 200 ms before the next try
 	uint32_t until; // the end of the pause (host clock)
+	int disc;       // the file may be on a further disc of the game: that is asked first
+	DiscAsk_t discAsk;
+	char want[0x210]; // .. the file's path
 } Retry_t;
 
-/* The loader's disc prompt (RetryPrompt): the strings "80 3F" kept, then
- * 200 ms before the next try.  ASK_WAIT while a box is up or the pause
+/* The loader's disc prompt (RetryPrompt): for a game played from an image
+ * that misses a file first the search of its further discs (DiscAsk_Step;
+ * found there the next try follows at once); then the strings "80 3F"
+ * kept, and 200 ms before the next try.  ASK_WAIT while a box is up or the pause
  * runs, then ASK_RETRY or ASK_ABORT (the retry is over then). */
 void Retry_Begin(OpenBGI_t* o, Retry_t* r);
 int Retry_Step(OpenBGI_t* o, Retry_t* r);

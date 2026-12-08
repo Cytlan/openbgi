@@ -113,7 +113,8 @@ uint32_t LoadFile_CacheMb(OpenBGI_t* o)
 	}
 	Host_MemoryStatusEx(o, &total, &avail);
 	mb = (total / 64 < avail / 8 ? total / 64 : avail / 8) >> 20;
-	return mb < UNPACK_CACHE_MIN_MB ? UNPACK_CACHE_MIN_MB : mb > UNPACK_CACHE_MAX_MB ? UNPACK_CACHE_MAX_MB : (uint32_t)mb;
+	return mb < UNPACK_CACHE_MIN_MB ? UNPACK_CACHE_MIN_MB : mb > UNPACK_CACHE_MAX_MB ? UNPACK_CACHE_MAX_MB
+																					 : (uint32_t)mb;
 }
 
 void LoadFile_CacheUsage(OpenBGI_t* o, uint32_t* used, uint32_t* capacity)
@@ -182,7 +183,7 @@ static uint32_t LoadFileNow(OpenBGI_t* o, void* buf, const char* arc, const char
 			if(n)
 				break;
 			sprintf(msg, MSG_FILE_NOT_FOUND, name);
-			RetryPrompt(o, msg);
+			RetryPromptFor(o, msg, NULL, name);
 		}
 	}
 	else if(!n)
@@ -200,7 +201,7 @@ static uint32_t LoadFileNow(OpenBGI_t* o, void* buf, const char* arc, const char
 			if(n == ARC_ERR_OPEN || n == ARC_ERR_NOT_FOUND)
 			{
 				sprintf(msg, MSG_ARC_FILE_NOT_FOUND, arc, name);
-				RetryPrompt(o, msg);
+				RetryPromptFor(o, msg, arc, name);
 			}
 		}
 	}
@@ -532,7 +533,7 @@ static uint32_t LoadFileDecoded(OpenBGI_t* o, void* buf, const char* arc, const 
 			if(n)
 				break;
 			sprintf(msg, MSG_FILE_NOT_FOUND, name);
-			RetryPrompt(o, msg);
+			RetryPromptFor(o, msg, NULL, name);
 		}
 		return n;
 	}
@@ -550,7 +551,7 @@ static uint32_t LoadFileDecoded(OpenBGI_t* o, void* buf, const char* arc, const 
 		if(n == ARC_ERR_OPEN || n == ARC_ERR_NOT_FOUND)
 		{
 			sprintf(msg, MSG_ARC_FILE_NOT_FOUND, arc, name);
-			RetryPrompt(o, msg);
+			RetryPromptFor(o, msg, arc, name);
 		}
 	}
 	return n >= 0x80000000u ? 0 : n;
@@ -777,7 +778,8 @@ int FindMoviePath(OpenBGI_t* o, char* dst, const char* name)
 /* "80 3C": the prompt (OK looks again, Cancel asks whether to give up)
  * until `name` exists as a file in the base directory (DiskPrompt_t,
  * bgi/file.h), a step per frame: 0 while a box is up, 1 once the file is
- * there, -1 when the user gave up. */
+ * there, -1 when the user gave up.  (Before the prompt a game played from
+ * an image is asked for its further discs, DiscAsk_Step.) */
 int DiskPrompt_Step(OpenBGI_t* o, DiskPrompt_t* d)
 {
 	for(;;)
@@ -790,6 +792,14 @@ int DiskPrompt_Step(OpenBGI_t* o, DiskPrompt_t* d)
 			a = Fs_FileAttrs(o, path);
 			if(a != OPENBGI_INVALID_ATTRS && ((~a) >> 4) & 1) // a file, not a directory
 				return 1;
+			if(a == OPENBGI_INVALID_ATTRS)
+			{ // a game played from an image: a further disc of it may hold the file
+				int r = DiscAsk_Step(o, &d->disc, path);
+				if(r == DISC_WAIT)
+					return 0;
+				if(r == DISC_PROVIDED)
+					continue;
+			}
 		}
 		switch(AskRetry_Step(o, &d->ask, d->msg, d->title, d->title, 1))
 		{

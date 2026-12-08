@@ -127,7 +127,7 @@ int FileSetList_SetList(OpenBGI_t* o, FileSet_t* s, char** names);     // NULL-t
 typedef struct FileCache FileCache_t;
 FileCache_t* FileCache_New(uint32_t capacity); // capacity in bytes
 void FileCache_Delete(FileCache_t* c);
-void FileCache_Usage(const FileCache_t* c, uint32_t* used, uint32_t* capacity); // bytes held, and the most it may hold (the performance log)
+void FileCache_Usage(const FileCache_t* c, uint32_t* used, uint32_t* capacity);                                      // bytes held, and the most it may hold (the performance log)
 int FileCache_Add(OpenBGI_t* o, FileCache_t* c, const char* arc, const char* name, const void* data, uint32_t size); // 1 stored, 0 too large or empty
 int FileCache_Lookup(OpenBGI_t* o, FileCache_t* c, void* dst, uint32_t* size, const char* arc, const char* name);    // 1 on a hit (data copied to dst)
 
@@ -182,13 +182,18 @@ typedef struct DiskPrompt
 	const char* title;
 	const char* msg;
 	AskRetry_t ask;
+	DiscAsk_t disc; // a game played from an image: its further discs are asked for first
 } DiskPrompt_t;
 int DiskPrompt_Step(OpenBGI_t* o, DiskPrompt_t* d);
 
 /* "80 3F": the search for the disc holding the file SetInstallPaths kept
  * (paths.c), a step per frame.  MediaSearch_Step returns 0 while it goes
  * on (a box is up, or `idleMs` until the next try), 1 found (the disc is
- * the alternative directory), -1 not found. */
+ * the alternative directory), -1 not found.  For a game played from an
+ * image the disc is one of the game's further discs first (bgi/fs.h):
+ * when one of them holds the file - laid under the game already, or
+ * added by the player now (DiscAsk_t) - the game directory is the
+ * alternative directory, since the disc's files are there. */
 typedef struct MediaSearch
 {
 	char drives[0x400]; // the drive roots
@@ -201,6 +206,8 @@ typedef struct MediaSearch
 	int asking;       // the boxes are up
 	AskRetry_t ask;
 	uint32_t idleMs; // the wait the step asks for
+	DiscAsk_t disc;  // a game played from an image: the disc is first looked for among the images of its further discs ..
+	int discDone;    // .. which is over
 } MediaSearch_t;
 void MediaSearch_Begin(OpenBGI_t* o, MediaSearch_t* m, int askAbort);
 int MediaSearch_Step(OpenBGI_t* o, MediaSearch_t* m);
@@ -241,7 +248,7 @@ uint32_t LoadFile(OpenBGI_t* o, void* buf, const char* arc, const char* name);
 #define UNPACK_CACHE_MIN_MB 32
 #define UNPACK_CACHE_MAX_MB 512
 void LoadFile_FreeCache(OpenBGI_t* o);
-uint32_t LoadFile_CacheMb(OpenBGI_t* o);                                // the megabytes it would be given now: the option's, else the machine's
+uint32_t LoadFile_CacheMb(OpenBGI_t* o);                                    // the megabytes it would be given now: the option's, else the machine's
 void LoadFile_CacheUsage(OpenBGI_t* o, uint32_t* used, uint32_t* capacity); // bytes held and the most it may hold; 0, 0 when there is none
 /* A background load's split of LoadFile (src/wait/wait_load.c): while
  * o->files.defer points at one of these, a LoadFile that finds the file
@@ -291,7 +298,7 @@ int Sys_RegisterFilelist(OpenBGI_t* o, const char* name, char** list);          
 int FileDialog_Ask(OpenBGI_t* o, uint32_t* req, char* filter, char* path, const char* desc, const char* ext, const char* title,
 	const char* initialDir, int mode); // 4 bad mode
 int FileDialogN_Ask(OpenBGI_t* o, uint32_t* req, char* path, int count, const char* const* descs, const char* const* pats,
-	const char* title, const char* initialDir, int kind);                                               // 4 bad kind, 7 no filter
+	const char* title, const char* initialDir, int kind); // 4 bad kind, 7 no filter
 /* "80 24" (`list` 0) and "80 25" of the builds up to 1.573: only the
  * folders the pattern matches are entered; the count, -1 when the names do
  * not fit buf; *fault where the original faults.  The rules are at the
@@ -304,6 +311,13 @@ int FindFilesOld(OpenBGI_t* o, int list, char* buf, uint32_t room, const char* p
  * names take.  The rules are at the function. */
 int FindFiles(OpenBGI_t* o, char* buf, uint32_t room, uint32_t* bytes, const char* pattern, int recurse, const char* prefix, uint32_t max, int* fault);
 
+/* RetryPrompt for a load that missed `name`, of the archive `arc` or
+ * (NULL) a loose file: in a game played from the image of a disc, a
+ * missing archive or loose file is first looked for on the game's
+ * further discs (bgi/request.h, DiscAsk_t), by whoever tries the load
+ * again; a file the player was asked about and gave up on is the
+ * original's case again. */
+void RetryPromptFor(OpenBGI_t* o, const char* msg, const char* arc, const char* name);
 void RetryPrompt(OpenBGI_t* o, const char* msg);                                   // the loader's "insert the disc" prompt; throws when there is no disc or the user aborts
 uint32_t Arc_Read(OpenBGI_t* o, void* dst, const char* arcPath, const char* name); // ArcMgr_Read on o->files.arcMgr after the name-length check
 int Arc_Exists(OpenBGI_t* o, const char* arcPath, const char* name);               // ArcMgr_Exists on o->files.arcMgr after the name-length check

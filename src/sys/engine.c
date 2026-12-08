@@ -134,6 +134,46 @@ static int CmdLine_Split(char** bufs, const char* s)
  * game needs a place for its settings and saved games.  0 when the path
  * names no existing directory; it is then used as the original uses it. */
 
+/* The further discs of the game just mounted, laid under it
+ * (Fs_AttachDisc): the ones the command line names (--disc=). */
+static void Boot_Discs(OpenBGI_t* o)
+{
+	char native[0x400];
+	int i, files;
+	for(i = 0; i < o->engine.optDiscCount; i++)
+	{
+		Host_NativeAbsolute(o, o->engine.optDisc[i], native, sizeof native);
+		files = Fs_AttachDisc(o, native);
+		if(files < 0)
+			fprintf(stderr, "openbgi: %s: not a disc image, zip archive or folder that can be read; played without it\n", o->engine.optDisc[i]);
+		else if(!o->engine.optPreview)
+			fprintf(stderr, "openbgi: disc %s: %d file%s more for the game\n", o->engine.optDisc[i], files, files == 1 ? "" : "s");
+	}
+}
+
+/* .. and, when the command line names none, the ones the game's settings
+ * keep: "discs" in openbgi.json, where the player's answer to the
+ * question for a disc put them (DiscAsk_Step, bgi/request.h), under the
+ * path the game was started by.  (After the games are read, which is
+ * after the game is mounted: its folder may hold an openbgi.json.) */
+static void Boot_SavedDiscs(OpenBGI_t* o)
+{
+	char game[0x800], disc[0x800], native[0x400];
+	int i, files;
+	if(!Fs_Mounted(o) || o->engine.optDiscCount)
+		return;
+	Host_NativeToUtf8(o, Fs_MountedPath(o), game, sizeof game);
+	for(i = 0; game[0] && Engine_CfgGet(o, game, "discs", i, disc, sizeof disc) > 0; i++)
+	{
+		Host_Utf8ToNative(o, disc, native, sizeof native);
+		files = Fs_AttachDisc(o, native);
+		if(files < 0)
+			fprintf(stderr, "openbgi: %s: the disc the game's settings name cannot be read; played without it\n", native);
+		else if(!o->engine.optPreview)
+			fprintf(stderr, "openbgi: disc %s: %d file%s more for the game\n", native, files, files == 1 ? "" : "s");
+	}
+}
+
 // the archive - or the folder - at the native path `full` mounted over its game folder in the user's data; 1 when it is
 static int Boot_Mount(OpenBGI_t* o, const char* path, const char* full)
 {
@@ -151,6 +191,7 @@ static int Boot_Mount(OpenBGI_t* o, const char* path, const char* full)
 	}
 	if(!o->engine.optPreview)
 		fprintf(stderr, "openbgi: playing %s; what the game writes goes to %s\n", path, folder);
+	Boot_Discs(o);
 	for(i = 0; i < o->engine.optPatchCount; i++)
 	{ // the patches over it, the later over the earlier
 		char patch[0x400];
@@ -168,7 +209,7 @@ static int Boot_Mount(OpenBGI_t* o, const char* path, const char* full)
 // a game folder is played as an archive is: --overlay, or a patch to lay over it
 static int Boot_Overlaid(OpenBGI_t* o)
 {
-	return o->engine.optOverlay || o->engine.optPreview || o->engine.optPatchCount > 0;
+	return o->engine.optOverlay || o->engine.optPreview || o->engine.optPatchCount > 0 || o->engine.optDiscCount > 0;
 }
 
 /* 1 when the folder at the native path `dir` can be written to: a file is
@@ -268,8 +309,8 @@ void Boot_ParseCmdLine(OpenBGI_t* o, const char* cmdLine)
 	char* bufs[3] = {a, b, NULL};
 	int n = CmdLine_Split(bufs, cmdLine);
 	o->engine.bootDefault = n == 0 || strcmp(a, ".") == 0; // where the engine runs, as the original's "." means
-	if(o->engine.bootDefault && !Boot_DefaultFolder(o) && o->engine.optPatchCount)
-		fprintf(stderr, "openbgi: --patch= needs the game's path on the command line; played without\n");
+	if(o->engine.bootDefault && !Boot_DefaultFolder(o) && (o->engine.optPatchCount || o->engine.optDiscCount))
+		fprintf(stderr, "openbgi: --patch= and --disc= need the game's path on the command line; played without\n");
 	if(n == 0)
 	{
 		SetBootProgram(o, ".", "ipl._bp");
@@ -347,7 +388,7 @@ static void Engine_CreateCore(OpenBGI_t* o)
 			band = 0x2ee0;
 	}
 	if(band == 0xffffffffu && threads > 1)
-		band = 0x8000; // no cache size is known (no CPUID: an ARM machine): bands for the threads to share, 128 KB of the picture each
+		band = 0x8000;            // no cache size is known (no CPUID: an ARM machine): bands for the threads to share, 128 KB of the picture each
 	Gfx_Create(o, band, threads); // o->gfx.gfx, o->gfx.bmpMgr
 	o->files.arcMgr = FileSet_New();
 }
@@ -497,6 +538,11 @@ void Engine_Shutdown(OpenBGI_t* o)
 //                      games that were never played ("preview": "none"
 //                      among the launcher's settings says the same for
 //                      every start)
+//   --disc=FILE        the image (or zip archive, or folder) of a further
+//                      disc of a game that came on several: its files are
+//                      the game's where the game's own image has none
+//                      (fs.h, Fs_AttachDisc); may be repeated.  Without it
+//                      the discs the game's settings keep are used
 //   --patch=FILE       lay a zip archive (or a folder) of files over the
 //                      game: its files take the place of the game's of
 //                      the same path, its root being the game's folder;
@@ -524,7 +570,7 @@ void Engine_PrintUsage(FILE* out)
 {
 	fputs("usage: openbgi [OPTIONS] [GAME [the game's own arguments]]\n"
 		  "\n"
-		  "GAME is a game's folder, a zip archive or a disc image (.iso) of one, or a file in its folder.\n"
+		  "GAME is a game's folder, a zip archive or a disc image (.chd, .iso) of one, or a file in its folder.\n"
 		  "Without it the game of the current folder is played, and where there is none the launcher is shown.\n"
 		  "\n"
 		  "  --engine=NAME          the engine profile, instead of detecting the game (--list-engines)\n"
@@ -532,6 +578,7 @@ void Engine_PrintUsage(FILE* out)
 		  "  --productname=NAME     the product name the game's scripts ask for\n"
 		  "  --overlay              play a folder without writing into it (saves go to the user's data)\n"
 		  "  --patch=FILE           lay a zip archive or a folder of files over the game; may be repeated\n"
+		  "  --disc=FILE            the image of a further disc of a game on several discs; may be repeated\n"
 		  "  --lang=en|ja           the language of OpenBGI's own messages\n"
 		  "  --launcher=dialog      without a game, ask with the system's dialog (=program: the launcher)\n"
 		  "  --preview=none         the launcher makes no first pictures of games that were never played\n"
@@ -666,6 +713,13 @@ static void Engine_ParseOptions(OpenBGI_t* o, char* cmd)
 				fprintf(stderr, "openbgi: %s: a file or a folder is needed, %d patches at most\n", opt, ENGINE_PATCHES);
 			else
 				snprintf(o->engine.optPatch[o->engine.optPatchCount++], sizeof o->engine.optPatch[0], "%s", opt + 8);
+		}
+		else if(strncmp(opt, "--disc=", 7) == 0)
+		{
+			if(!opt[7] || o->engine.optDiscCount >= ENGINE_DISCS)
+				fprintf(stderr, "openbgi: %s: a disc image is needed, %d further discs at most\n", opt, ENGINE_DISCS);
+			else
+				snprintf(o->engine.optDisc[o->engine.optDiscCount++], sizeof o->engine.optDisc[0], "%s", opt + 7);
 		}
 		else if(strcmp(opt, "--launcher=dialog") == 0 || strcmp(opt, "--launcher=program") == 0)
 			o->engine.optLauncherDialog = opt[11] == 'd';
@@ -1276,6 +1330,7 @@ int OpenBGI_Start(OpenBGI_t* o, const char* cmdLine)
 	}
 	Boot_ParseCmdLine(o, cmd);
 	Engine_LoadGames(o);
+	Boot_SavedDiscs(o);
 	if(o->engine.optDetect)
 		return Engine_Done(o, Engine_PrintDetection(o));
 	o->engine.phase = START_CHOOSE;

@@ -3120,7 +3120,7 @@ static int Opcode_Gfx0_MoviePlay(OpenBGI_t* o, Thread_t* t) // 90 F0: file, x, y
 	{
 		char msg[0x100];
 		sprintf(msg, MSG_MOVIE_NOT_FOUND, file);
-		RetryPrompt(o, msg);
+		RetryPromptFor(o, msg, NULL, file);
 	}
 	FindMoviePath(o, path, file);
 	Thread_Push(t, Movie_Play(o, &length, path, x, y, w, h) ? (uint32_t)length : 0u);

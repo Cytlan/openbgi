@@ -123,7 +123,7 @@ typedef struct LauncherGame
 
 #define LAUNCHER_GAME_FOLDER  1
 #define LAUNCHER_GAME_ZIP     2
-#define LAUNCHER_GAME_ISO     3
+#define LAUNCHER_GAME_ISO     3 // a disc image: plain, or a CHD file
 
 #define LAUNCHER_ENTRY_FILE   1
 #define LAUNCHER_ENTRY_FOLDER 2

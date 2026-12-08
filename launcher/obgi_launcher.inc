@@ -13,7 +13,7 @@
 #define OBGI_DIR_CLOSE      obgi.dir_close      // h ->                        forget the listing
 
 // ---- games ------------------------------------------------------------------------------
-#define OBGI_GAME_PROBE     obgi.game_probe     // path, info -> found         is there a game (folder, .zip, .iso)? fills a GameInfo
+#define OBGI_GAME_PROBE     obgi.game_probe     // path, info -> found         is there a game (folder, .zip, .iso, .chd)? fills a GameInfo
 #define OBGI_LAUNCH_GAME    obgi.launch_game    // path, profile, patches, options -> ok   does not return when the game starts
 
 // ---- the settings (openbgi.json) --------------------------------------------------------
@@ -52,4 +52,4 @@ struct GameInfo {
 
 #define GAME_FOLDER         1
 #define GAME_ZIP            2
-#define GAME_ISO            3
+#define GAME_ISO            3           // a disc image: an .iso, or a .chd

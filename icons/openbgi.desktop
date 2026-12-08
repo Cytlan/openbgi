@@ -7,5 +7,5 @@ Exec=openbgi %f
 Icon=openbgi
 Terminal=false
 Categories=Game;
-MimeType=application/x-cd-image;application/zip;inode/directory;
+MimeType=application/x-cd-image;application/x-mame-chd;application/zip;inode/directory;
 StartupWMClass=OpenBGI

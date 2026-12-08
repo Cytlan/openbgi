@@ -225,6 +225,7 @@ Drives and roots are known at once; no job is made for them.
 | `launcher.touchPad`, `touchThrough` | The on-screen controls | Whether the pad is shown, and whether touches beside it reach the picture ([input.md](input.md#on-screen-controls)) |
 | `launcher.preview` | By hand | `"none"`: no first pictures |
 | game `name`, `profile`, `options`, `patches`, `removed` | Launcher | What "Edit game" sets |
+| game `discs` | Engine | The images of the game's further discs, added when the player agreed to the one found for a file the game asked for (`DiscAsk_Step`, `src/sys/request.c`). The launcher starts the game with a `--disc=` for each; a game started without the launcher has them in the entry of its image |
 | game `played`, `seconds`, `picture`, `icon`, `preview` | Engine | Last start, total run time, file names, `"none"` after a failed first picture |
 | game `filter`, `filterQuality`, `wholeSteps` | Engine | The display settings (F9) of that game: `"bicubic"`, `"bilinear"`, `"nearest"` or the name of a filter of the host's (`"Anime4K A"`; kept while the host has none of that name, and used again when it has); `"high"`; `"true"`. A game started without the launcher has them in the entry of its folder or archive; the launcher's own are `launcher.filter`, `launcher.filterQuality` and `launcher.wholeSteps` |
 

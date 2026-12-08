@@ -2,7 +2,7 @@
 # its "info" directory).  See docs/dev/libretro.md.
 display_name = "BGI / Ethornell (OpenBGI)"
 authors = "OpenBGI"
-supported_extensions = "zip|iso|exe|gdb|arc|_bp"
+supported_extensions = "zip|iso|chd|exe|gdb|arc|_bp"
 corename = "OpenBGI"
 categories = "Game"
 license = "GPLv2"

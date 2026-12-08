@@ -72,7 +72,7 @@ the tools rely on that.
 | `include/` | The public API: `openbgi.h` (the engine as a host drives it), `openbgi_ffmovie.h` (the movie decoder) |
 | `src/include/bgi/` | The core's own headers, one per part; `core.h` is `OpenBGI_t` |
 | `src/base/` | Memory, Shift-JIS (CP932) and bidirectional text, JSON, zlib, PNG / JPEG / BMP / GIF, CompressedBG and BF_Movie with their encoders, font-file names, Windows icons |
-| `src/fs/` | The game directory as the game sees it (`fs.c`) over a volume: folder (`voldir.c`), zip (`zip.c`), disc image (`iso.c`); the engine's archives (`arc.c`); loading (`loadfile.c`); save files; listing and extracting |
+| `src/fs/` | The game directory as the game sees it (`fs.c`) over a volume: folder (`voldir.c`), zip (`zip.c`), disc image (`iso.c`, `udf.c`; a CHD file through `chd.c`), the further discs of a game laid under the first; the engine's archives (`arc.c`); loading (`loadfile.c`); save files; listing and extracting |
 | `src/core/` | `openbgi.c` (the API), calls of the host (`host*.c`), errors, clocks, script memory, profiles and `openbgi.json` (`version.c`), game detection (`detect.c`), DSC and SDC, the FreeType rasteriser (`ftfont.c`) |
 | `src/vm/` | Threads, the scheduler, the opcode families (`ops_*.c`), tracing, followed values |
 | `src/wait/` | Wait objects: text output, tweens, menus, loads; `wait_step.c` for waits taken a step per frame |

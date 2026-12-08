@@ -186,6 +186,9 @@ int X11Gl_Attach(Window win)
 	XSync(gX11Dpy, False);
 	ok = ok && !gTrapped;
 	XSetErrorHandler(old);
+	if(!ok) // (said like every other reason: a driver installed while the session runs refuses it until the restart)
+		fprintf(stderr, "openbgi: OpenGL: the X server refused a context for the window (after a change of the graphics driver the session "
+						"has to be started again): the picture is scaled by the processor\n");
 	if(ok)
 	{
 		gWin = win;

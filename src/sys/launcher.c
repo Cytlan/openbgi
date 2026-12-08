@@ -506,6 +506,23 @@ static int CmdAdd(char* cmd, size_t n, const char* fmt, const char* text)
 	return w >= 0 && (size_t)w < n - len;
 }
 
+/* the options that name the further discs the settings of the game at
+ * `path` keep ("discs": the images the player added when the game asked
+ * for a file of another disc), to the end of a command line */
+static int CmdDiscs(OpenBGI_t* o, const char* path, char* cmd, size_t n)
+{
+	char value[LAUNCHER_PATH], native[LAUNCHER_PATH];
+	int ok = 1, i;
+	for(i = 0; Engine_CfgGet(o, path, "discs", i, value, sizeof value) > 0; i++)
+	{
+		if(strchr(value, '"'))
+			continue;
+		Host_Utf8ToNative(o, value, native, sizeof native);
+		ok &= CmdAdd(cmd, n, "--disc=\"%s\" ", native);
+	}
+	return ok;
+}
+
 int Launcher_Launch(OpenBGI_t* o, const char* path, const char* profile, const char* patches, const char* options)
 {
 	char cmd[0x1800], native[LAUNCHER_PATH], when[32];
@@ -528,6 +545,7 @@ int Launcher_Launch(OpenBGI_t* o, const char* path, const char* profile, const c
 		Host_Utf8ToNative(o, p, native, sizeof native);
 		ok &= CmdAdd(cmd, sizeof cmd, "--patch=\"%s\" ", native);
 	}
+	ok &= CmdDiscs(o, path, cmd, sizeof cmd);
 	if(options && options[0])
 		ok &= CmdAdd(cmd, sizeof cmd, "%s ", options);
 	Host_Utf8ToNative(o, path, native, sizeof native);
@@ -935,6 +953,7 @@ static int PreviewCmd(OpenBGI_t* o, const char* path, char* cmd, size_t n)
 		Host_Utf8ToNative(o, value, native, sizeof native);
 		ok &= CmdAdd(cmd, n, "--patch=\"%s\" ", native);
 	}
+	ok &= CmdDiscs(o, path, cmd, n);
 	if(Engine_CfgGet(o, path, "options", 0, value, sizeof value) > 0)
 		ok &= CmdAdd(cmd, n, "%s ", value);
 	Host_Utf8ToNative(o, path, native, sizeof native);
@@ -1195,7 +1214,7 @@ static void JobsAhead(OpenBGI_t* o, const struct OpenBGI_Job* list)
 				!JobFind(o, LAUNCHER_JOB_LIST, path, list->flags))
 				JobAdd(o, LAUNCHER_JOB_LIST, path, (list->flags & LAUNCHER_DIR_HIDDEN) | LAUNCHER_DIR_GAMES, 1);
 		}
-		else if(EndsNoCase(e->name, ".zip") || EndsNoCase(e->name, ".iso"))
+		else if(EndsNoCase(e->name, ".zip") || EndsNoCase(e->name, ".iso") || EndsNoCase(e->name, ".chd"))
 		{
 			if(JobJoin(o, list->path, e->name, path, sizeof path) && !JobFind(o, LAUNCHER_JOB_PROBE, path, 0))
 				JobAdd(o, LAUNCHER_JOB_PROBE, path, 0, 1);

@@ -6,8 +6,9 @@
  *          (src/include/bgi/vol.h)
  *
  * Vol_Open asks the reader of the origin - a folder's (voldir.c), a zip
- * archive's (zip.c), a disc image's (iso.c) - for the list of what is
- * there, with names as clean UTF-8 paths.  The rest is the same for all:
+ * archive's (zip.c), a disc image's (iso.c; for a CHD file through
+ * chd.c, which unpacks the image) - for the list of what is there, with
+ * names as clean UTF-8 paths.  The rest is the same for all:
  * in a game's archive or image the common top-level folder is taken off
  * and the game's folder found when the root is not it; the folders the
  * paths imply are added; the list is sorted by key and the last of equal
@@ -40,21 +41,35 @@ struct Vol
 	char** strings;            // the allocated paths, one per entry (path, key and name share it)
 	VolEntry_t* merged;        // with volumes laid over it (Vol_Overlay): the entries of all of them, sorted by key; else NULL
 	uint32_t mergedCount;
-	struct Vol** over; // the volumes laid over it, in the order they came
+	struct Vol** over; // the volumes laid over or under it, in the order they came
 	uint32_t overCount;
+	Chd_t* chd;       // a CHD file's description (its image is read through in.chd)
+	VolEntry_t** old; // the merged lists before the one in use: a reader that looked one up before a disc was added may still hold it
+	uint32_t oldCount;
+};
+
+// an entry's bytes read at any place (Vol_OpenStream)
+struct VolStream
+{
+	VolIn_t in;
+	uint64_t base, size;
+	char* path; // the volume's file, for what is said when a read fails
+	int said;
 };
 
 // ---- the volume's file -----------------------------------------------------------------------------
 
 int VolIn_ReadAt(const VolIn_t* f, uint64_t off, void* buf, size_t n)
 {
+	if(f->chd)
+		return ChdReader_Read(f->chd, off, buf, n);
 	return Host_FileSeek(f->o, f->f, off) && Host_FileRead(f->o, f->f, buf, (uint32_t)n) == n;
 }
 
 uint8_t* VolIn_Load(const VolIn_t* f, uint64_t off, uint64_t n)
 {
 	uint8_t* d;
-	if(!f->f || n > 0x7fffffffu || !(d = (uint8_t*)malloc((size_t)n + 1)))
+	if((!f->f && !f->chd) || n > 0x7fffffffu || !(d = (uint8_t*)malloc((size_t)n + 1)))
 		return NULL;
 	if(!VolIn_ReadAt(f, off, d, (size_t)n))
 	{
@@ -69,15 +84,15 @@ int VolIn_Copy(const VolIn_t* f, uint64_t off, uint64_t n, VolWrite_t write, voi
 {
 	uint8_t* buf;
 	int ok;
-	if(!f->f || !Host_FileSeek(f->o, f->f, off) || !(buf = (uint8_t*)malloc(0x10000)))
+	if((!f->f && !f->chd) || !(buf = (uint8_t*)malloc(0x10000)))
 		return 0;
 	ok = 1;
 	while(ok && n)
 	{
 		uint32_t want = n > 0x10000 ? 0x10000 : (uint32_t)n;
-		uint32_t got = Host_FileRead(f->o, f->f, buf, want);
-		ok = got == want && write(ctx, buf, got);
-		n -= got;
+		ok = VolIn_ReadAt(f, off, buf, want) && write(ctx, buf, want);
+		off += want;
+		n -= want;
 	}
 	free(buf);
 	return ok;
@@ -397,8 +412,11 @@ static Vol_t* Open(OpenBGI_t* o, const char* nativePath, int plain)
 	Vol_t* v;
 	uint32_t i, kept = 0, real;
 	int ok, kind;
+	Chd_t* chd = NULL;
+	const char* why = NULL;
 	in.o = o;
 	in.f = NULL;
+	in.chd = NULL;
 	kind = Host_NativeStat(o, nativePath, &st);
 	if(kind != OPENBGI_NATIVE_DIR && (kind != OPENBGI_NATIVE_FILE || !(in.f = Host_NativeOpen(o, nativePath, OPENBGI_OPEN_READ))))
 		return NULL;
@@ -418,6 +436,24 @@ static Vol_t* Open(OpenBGI_t* o, const char* nativePath, int plain)
 		ok = ok > 0;
 		origin = &kZipOrigin;
 	}
+	else if((chd = Chd_Open(&in, st.size, &why)) != NULL)
+	{ // a CHD file: the disc image in it, unpacked as it is read (the reader has the stream from here on)
+		in.chd = ChdReader_New(chd, o, in.f);
+		in.f = NULL;
+		ok = in.chd && Iso_Read(&in, Chd_ImageSize(chd), &l);
+		origin = &kVolChdOrigin;
+		for(i = 0; i < l.count; i++)
+		{ // its files do not lie in the file as they are: read through a stream of their own
+			l.items[i].e.stored = 0;
+			l.items[i].e.streamed = l.items[i].e.readable;
+		}
+	}
+	else if(why)
+	{
+		fprintf(stderr, "openbgi: %s: %s\n", nativePath, why);
+		ok = 0;
+		origin = NULL;
+	}
 	else
 	{ // a disc image: its files are runs of the image's bytes
 		ok = Iso_Read(&in, st.size, &l);
@@ -427,6 +463,8 @@ static Vol_t* Open(OpenBGI_t* o, const char* nativePath, int plain)
 	{
 		RawFree(&l);
 		Host_FileClose(o, in.f);
+		ChdReader_Free(in.chd);
+		Chd_Release(chd);
 		return NULL;
 	}
 	if(kind != OPENBGI_NATIVE_DIR && !plain)
@@ -441,6 +479,8 @@ static Vol_t* Open(OpenBGI_t* o, const char* nativePath, int plain)
 	{
 		RawFree(&l);
 		Host_FileClose(o, in.f);
+		ChdReader_Free(in.chd);
+		Chd_Release(chd);
 		return NULL;
 	}
 	qsort(l.items, l.count, sizeof *l.items, CompareRaw);
@@ -462,9 +502,12 @@ static Vol_t* Open(OpenBGI_t* o, const char* nativePath, int plain)
 		}
 		RawFree(&l);
 		Host_FileClose(o, in.f);
+		ChdReader_Free(in.chd);
+		Chd_Release(chd);
 		return NULL;
 	}
 	strcpy(v->path, nativePath);
+	v->chd = chd;
 	v->in = in;
 	v->origin = origin;
 	for(i = 0; i < l.count;)
@@ -567,22 +610,27 @@ static size_t LeftOut(const VolEntry_t* a, uint32_t na, const VolEntry_t* b, uin
 	return !asIs && inside ? len + 1 : 0;
 }
 
-int Vol_Overlay(Vol_t* v, Vol_t* over)
+/* The entries v lists merged with `nb` of another volume's (`b`, of
+ * `from`, each with `skip` bytes left out at the start of its path):
+ * where both have a file of a key it is the other's - or, with `under`,
+ * v's - and a folder of v's stays a folder.  The other volume is v's
+ * from then on.  0 when memory ran out. */
+static int Merge(Vol_t* v, Vol_t* from, const VolEntry_t* b, uint32_t nb, size_t skip, int under)
 {
-	uint32_t na, nb, i = 0, j = 0, n = 0;
-	const VolEntry_t *a = Listed(v, &na), *b = Listed(over, &nb);
-	size_t skip = LeftOut(a, na, b, nb);
+	uint32_t na, i = 0, j = 0, n = 0, k;
+	const VolEntry_t* a = Listed(v, &na);
 	VolEntry_t* m = (VolEntry_t*)calloc((size_t)na + nb + 1, sizeof *m);
+	VolEntry_t** old = (VolEntry_t**)realloc(v->old, ((size_t)v->oldCount + 1) * sizeof *old);
 	Vol_t** list = (Vol_t**)realloc(v->over, ((size_t)v->overCount + 1) * sizeof *list);
 	if(list)
 		v->over = list;
-	if(!m || !list)
+	if(old)
+		v->old = old;
+	if(!m || !list || !old)
 	{
 		free(m);
 		return 0;
 	}
-	if(skip)
-		j = 1; // (the folder itself)
 	while(i < na || j < nb)
 	{
 		VolEntry_t e;
@@ -591,7 +639,7 @@ int Vol_Overlay(Vol_t* v, Vol_t* over)
 		{
 			e = b[j];
 			if(!e.from)
-				e.from = over;
+				e.from = from;
 			e.path += skip;
 			e.key += skip;
 		}
@@ -601,16 +649,68 @@ int Vol_Overlay(Vol_t* v, Vol_t* over)
 			m[n++] = a[i++];
 		else
 		{
-			m[n++] = c == 0 && a[i].isDir ? a[i] : e;
+			m[n++] = c == 0 && (under || a[i].isDir) ? a[i] : e;
 			i += c == 0;
 			j++;
 		}
 	}
-	free(v->merged);
+	if(v->merged)
+		v->old[v->oldCount++] = v->merged;
 	v->merged = m;
 	v->mergedCount = n;
-	v->over[v->overCount++] = over;
+	for(k = 0; k < v->overCount; k++)
+		if(v->over[k] == from)
+			return 1; // (its already)
+	v->over[v->overCount++] = from;
 	return 1;
+}
+
+int Vol_Overlay(Vol_t* v, Vol_t* over)
+{
+	uint32_t na, nb;
+	const VolEntry_t *a = Listed(v, &na), *b = Listed(over, &nb);
+	size_t skip = LeftOut(a, na, b, nb);
+	return Merge(v, over, b + (skip ? 1 : 0), nb - (skip ? 1 : 0), skip, 0); // (without the folder itself)
+}
+
+int Vol_Underlay(Vol_t* v, Vol_t* under, const char* dir)
+{
+	size_t len = strlen(dir);
+	uint32_t from = 0, to = under->count;
+	char prefix[VOL_NAME_MAX];
+	if(v == under || len + 2 > sizeof prefix)
+		return 0;
+	if(len)
+	{ // the entries below that folder: a run of the sorted list
+		snprintf(prefix, sizeof prefix, "%s/", dir);
+		from = Lower(under->entries, under->count, prefix);
+		for(to = from; to < under->count && strncmp(under->entries[to].key, prefix, len + 1) == 0;)
+			to++;
+		len++;
+	}
+	return Merge(v, under, under->entries + from, to - from, len, 1);
+}
+
+const VolEntry_t* Vol_FindNamed(const Vol_t* v, const char* key, size_t* dirLen)
+{
+	size_t len = strlen(key), bestDepth = 0;
+	const VolEntry_t* best = NULL;
+	uint32_t i;
+	for(i = 0; len && i < v->count; i++)
+	{
+		const VolEntry_t* e = &v->entries[i];
+		size_t n = strlen(e->key), depth = 0, k;
+		if(e->isDir || n < len || strcmp(e->key + n - len, key) != 0 || (n > len && e->key[n - len - 1] != '/'))
+			continue;
+		for(k = 0; k + len < n; k++)
+			depth += e->key[k] == '/';
+		if(best && depth >= bestDepth)
+			continue; // (the entries come in the keys' order: the first of a depth stays)
+		best = e;
+		bestDepth = depth;
+		*dirLen = n > len ? n - len - 1 : 0;
+	}
+	return best;
 }
 
 void Vol_Close(Vol_t* v)
@@ -622,6 +722,11 @@ void Vol_Close(Vol_t* v)
 		Vol_Close(v->over[i]);
 	free(v->over);
 	free(v->merged);
+	for(i = 0; i < v->oldCount; i++)
+		free(v->old[i]);
+	free(v->old);
+	ChdReader_Free(v->in.chd);
+	Chd_Release(v->chd);
 	for(i = 0; i < v->count; i++)
 	{
 		free(v->strings[i]);
@@ -695,6 +800,14 @@ static HostFile_t* RangeOpenStored(Vol_t* v, const VolEntry_t* e, uint64_t* offs
 
 const VolOrigin_t kVolRangeOrigin = {RangeLoad, RangeExtract, RangeOpenStored};
 
+static HostFile_t* NoOpenStored(Vol_t* v, const VolEntry_t* e, uint64_t* offset)
+{
+	return NULL;
+}
+
+// a CHD's entries: runs of the image's bytes too, but the image is unpacked as it is read
+const VolOrigin_t kVolChdOrigin = {RangeLoad, RangeExtract, NoOpenStored};
+
 uint8_t* Vol_Load(Vol_t* v, const VolEntry_t* e, size_t* size)
 {
 	if(e->from)
@@ -717,4 +830,49 @@ HostFile_t* Vol_OpenStored(Vol_t* v, const VolEntry_t* e, uint64_t* offset)
 	if(e->from)
 		v = e->from; // an entry of a volume laid over this one
 	return e->readable && e->stored ? v->origin->openStored(v, e, offset) : NULL;
+}
+
+VolStream_t* Vol_OpenStream(Vol_t* v, const VolEntry_t* e)
+{
+	VolStream_t* s;
+	if(e->from)
+		v = e->from; // an entry of a volume laid over or under this one
+	if(!e->readable || !e->streamed || !v->chd || !(s = (VolStream_t*)calloc(1, sizeof *s)))
+		return NULL;
+	s->in.o = v->in.o;
+	s->in.chd = ChdReader_New(v->chd, v->in.o, Vol_Reopen(v));
+	s->path = (char*)malloc(strlen(v->path) + 1);
+	if(!s->in.chd || !s->path)
+	{
+		ChdReader_Free(s->in.chd);
+		free(s->path);
+		free(s);
+		return NULL;
+	}
+	strcpy(s->path, v->path);
+	s->base = e->data;
+	s->size = e->size;
+	return s;
+}
+
+uint32_t VolStream_Read(VolStream_t* s, uint64_t pos, void* buf, uint32_t n)
+{
+	if(pos >= s->size)
+		return 0;
+	if(n > s->size - pos)
+		n = (uint32_t)(s->size - pos);
+	if(VolIn_ReadAt(&s->in, s->base + pos, buf, n))
+		return n;
+	if(!s->said++)
+		fprintf(stderr, "openbgi: %s cannot be read where a file of it lies (damaged?)\n", s->path);
+	return 0;
+}
+
+void VolStream_Close(VolStream_t* s)
+{
+	if(!s)
+		return;
+	ChdReader_Free(s->in.chd);
+	free(s->path);
+	free(s);
 }

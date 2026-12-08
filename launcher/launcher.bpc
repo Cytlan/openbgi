@@ -4,8 +4,8 @@
 // launcher.bpc - OpenBGI's launcher, a Buriko program.
 //
 // The engine runs it when it is started without a game (docs/dev/launcher.md).  It lists the
-// games in the folders the player added - a folder of games, a game's own folder, a .zip or
-// an .iso - with a picture of each from the last time it was played, when that was and for
+// games in the folders the player added - a folder of games, a game's own folder, a .zip, an
+// .iso or a .chd - with a picture of each from the last time it was played, when that was and for
 // how long, and starts the one chosen.  Everything on the screen is made by the program
 // itself - out of gray patterns (paint.inc) and the engine's built-in font - and laid out
 // again whenever the window changes its size, over a stage of moving light (stage.inc).
@@ -24,7 +24,7 @@
 //
 // Input: the mouse (a double click opens a row), a touch screen (taps; a double tap opens),
 // the keyboard (arrows, Enter, Escape, Tab, Page Up / Down, Home, End, Backspace, F5) and a
-// pad, whose controls the program gives the same keys (pad_keys).  A folder, a .zip, an .iso
+// pad, whose controls the program gives the same keys (pad_keys).  A folder, a .zip, an .iso, a .chd
 // or one of a game's .arc files dropped on the window is added to the places (drops).
 //
 // Build: none.  OpenBGI compiles this file itself, from the folder "launcher" of the user's
@@ -196,7 +196,7 @@
 // ---- the records --------------------------------------------------------------------------
 
 struct Game {
-    char path[1024];        // where it is: a folder, a .zip or an .iso (native, UTF-8)
+    char path[1024];        // where it is: a folder, a .zip, an .iso or a .chd (native, UTF-8)
     char name[128];         // the name shown: the player's, else probed
     char probed[128];       // the name the engine found for it, else its file name
     char label[320];        // the row's text: name, or "name (n : file)" when several share it
@@ -633,11 +633,14 @@ ends_ci(char* s, char* suffix) { int n; int m;
     return str_cmp_ci(s + n - m, suffix) == 0;
 }
 
-// Whether a file of that name can be a game by itself: a zip archive or a disc image.
+// Whether a file of that name can be a game by itself: a zip archive or a disc image (plain,
+// or a CHD file).
 is_archive(char* name) { int r;
     r = ends_ci(name, ".zip");
     if (r) return 1;
     r = ends_ci(name, ".iso");
+    if (r) return 1;
+    r = ends_ci(name, ".chd");
     return r;
 }
 
@@ -775,7 +778,7 @@ path_join(char* dst, char* dir, char* name) { int n; int r;
     strcpy(dst + n, name);
 }
 
-// s without its extension (".zip", ".iso").
+// s without its extension (".zip", ".iso", ".chd").
 strip_ext(char* s) { int n;
     n = strlen(s);
     while (n > 1) {
@@ -2456,9 +2459,9 @@ launch(item) { Game* g; int n; int i; int len; int used;
 
 // ---- looking for games -------------------------------------------------------------------
 
-// The games: what the added places hold.  A place is a folder - its games are the .zip and
-// .iso files in it, itself when it has system.arc (or ipl._bp), and the same one level
-// below - or a single .zip or .iso.
+// The games: what the added places hold.  A place is a folder - its games are the .zip,
+// .iso and .chd files in it, itself when it has system.arc (or ipl._bp), and the same one
+// level below - or a single .zip, .iso or .chd.
 //
 // Reading a folder and looking at a game can take a while - a disk that has to spin up
 // first, a share - and where the host does that reading beside the frames, the thread that
@@ -2829,8 +2832,8 @@ folder_remove_selected() { int i; int sel;
 // ---- what is dropped on the window -------------------------------------------------------
 
 // The place the dropped path gDrop stands for, into gPathBuf: 1 when it joined the places.
-// A folder is a place to search, whatever is in it.  A .zip or an .iso is a place when the
-// engine finds a game in it; an .arc file stands for the folder it is in, which is a place
+// A folder is a place to search, whatever is in it.  A .zip, an .iso or a .chd is a place when
+// the engine finds a game in it; an .arc file stands for the folder it is in, which is a place
 // when that folder is a game's (system.arc with its ipl._bp).  Anything else is nothing.
 drop_place() { int h; int a;
     h = dir_open_wait(gDrop, 0);
@@ -2975,8 +2978,8 @@ br_close() {
     gBrHandle = 0;
 }
 
-// Open a row: "../" goes up, a folder opens; a .zip or an .iso is added as a game by itself
-// (Add folder), a .zip becomes a patch (Add patch).
+// Open a row: "../" goes up, a folder opens; a .zip, an .iso or a .chd is added as a game by
+// itself (Add folder), a .zip becomes a patch (Add patch).
 br_activate(item) { int k; int a;
     if (gBrHasUp && item == 0) {
         br_up();

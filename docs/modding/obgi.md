@@ -31,7 +31,7 @@ calls them from a program of its own, `obgi._bp`
 | `C8 21` | `obgi.dir_count` | h -> n | Number of entries |
 | `C8 22` | `obgi.dir_entry` | h, i, dst, size -> kind | Name of entry i; 1 file, 2 folder, 0 none |
 | `C8 23` | `obgi.dir_close` | h | Free the listing |
-| `C8 28` | `obgi.game_probe` | path, info -> found | Is this folder, `.zip` or `.iso` a game |
+| `C8 28` | `obgi.game_probe` | path, info -> found | Is this folder, `.zip`, `.chd` or `.iso` a game |
 | `C8 29` | `obgi.launch_game` | path, profile, patches, options -> ok | Start that game in place of this program |
 | `C8 2C` | `obgi.cfg_get` | path, key, i, dst, size -> len | Read a setting of `openbgi.json` |
 | `C8 2D` | `obgi.cfg_set` | path, key, i, value -> ok | Change, add or delete one |

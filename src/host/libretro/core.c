@@ -6,7 +6,7 @@
  *          libretro.h, for RetroArch and the other frontends that load
  *          such cores (docs/dev/libretro.md); not part of the original engine
  *
- * The content is a game: a zip archive or a disc image (".zip", ".iso"),
+ * The content is a game: a zip archive or a disc image (".zip", ".iso", ".chd"),
  * or any file of an unpacked game - its program, its BGI.gdb, one of its
  * archives - which stands for the folder it is in.  Nothing is written
  * into any of them: a game's own files go to
@@ -1479,7 +1479,7 @@ RETRO_API void retro_get_system_info(struct retro_system_info* info)
 	memset(info, 0, sizeof *info);
 	info->library_name = "OpenBGI";
 	info->library_version = OPENBGI_VERSION;
-	info->valid_extensions = "zip|iso|exe|gdb|arc|_bp";
+	info->valid_extensions = "zip|iso|chd|exe|gdb|arc|_bp";
 	info->need_fullpath = true; // the game is played from its file, not from a copy in memory
 	info->block_extract = true; // a zip archive is the game: the frontend is not to unpack it
 }
@@ -1517,11 +1517,11 @@ RETRO_API void retro_reset(void)
 	gRunning = 0; // (retro_run tells the frontend)
 }
 
-// the last component of a path's extension, lower case, is one of the two archives'
+// the last component of a path's extension, lower case, is one of the archives'
 static int IsArchiveName(const char* path)
 {
 	const char* dot = strrchr(path, '.');
-	return dot && (SameName(dot, ".zip") || SameName(dot, ".iso"));
+	return dot && (SameName(dot, ".zip") || SameName(dot, ".iso") || SameName(dot, ".chd"));
 }
 
 RETRO_API bool retro_load_game(const struct retro_game_info* game)

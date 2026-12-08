@@ -3,7 +3,7 @@
 Downloads: <https://github.com/Cytlan/openbgi/releases>
 
 OpenBGI contains no games. You need the files of a game you own: its
-installed folder, a zip archive of that folder, or an image (`.iso`) of
+installed folder, a zip archive of that folder, or an image (`.chd`, `.iso`) of
 its disc.
 
 | System | File to download |
