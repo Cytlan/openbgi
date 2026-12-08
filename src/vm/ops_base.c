@@ -956,8 +956,8 @@ static int Opcode_Getchar_653(OpenBGI_t* o, Thread_t* t) // 6C (1.653 on): s →
 static int Opcode_Strlwr(OpenBGI_t* o, Thread_t* t) // 6D: s →
 {
 	char* s = (char*)PopMem(o, t);
-	if(o->engine.profile->gen == GEN_1_29)
-	{ // 1.29: the C library's strlwr, byte by byte - the second byte of a two-byte character is lowered like a letter
+	if(o->engine.profile->gen <= GEN_1_29)
+	{ // 1.00 .. 1.29: the C library's strlwr, byte by byte - the second byte of a two-byte character is lowered like a letter
 		uint8_t* p = (uint8_t*)s;
 		for(; *p; p++)
 			if(*p >= 'A' && *p <= 'Z')
@@ -1262,8 +1262,8 @@ static void VmSprintf(OpenBGI_t* o, Thread_t* t, char* dstOut, const char* fmt)
 			p = q + 1;
 		}
 	}
-	if(gen == GEN_1_29 && count == 0)
-		return; // 1.29 formats nothing when the format has no conversion: the target keeps what it had
+	if(gen >= GEN_1_08 && gen <= GEN_1_29 && count == 0)
+		return; // 1.08 and 1.29 format nothing when the format has no conversion: the target keeps what it had (1.00 copies the format)
 	memcpy(dstOut, out, (size_t)(dst - out) + 1);
 }
 
@@ -1581,6 +1581,35 @@ static int Opcode_DebugNum(OpenBGI_t* o, Thread_t* t) // 7A: v →
 	return 0;
 }
 
+/* 1.00: the text alone, under "Assertion" (the later builds add the
+ * thread's context and say "Display") */
+static int Opcode_DebugMsg100(OpenBGI_t* o, Thread_t* t) // 79 (1.00): text →
+{
+	char* text = (char*)PopPtr(o, t);
+	MsgBoxScript(o, text, "Assertion", OPENBGI_MB_SYSTEMMODAL);
+	return 0;
+}
+
+// 1.00: the value in decimal and hexadecimal, without the thread's context
+static int Opcode_DebugNum100(OpenBGI_t* o, Thread_t* t) // 7A (1.00): v →
+{
+	uint32_t v = Thread_Pop(t);
+	char body[0x100];
+	sprintf(body, "%d ( $%.8x )", (int)v, (unsigned)v);
+	MsgBoxScript(o, body, "Assertion", OPENBGI_MB_SYSTEMMODAL);
+	return 0;
+}
+
+/* 1.00 and 1.08: the debugging overlay on or off.  The originals then draw
+ * the number of threads over the screen, and the position of each while
+ * F11 is held.  OpenBGI draws no overlay: the value is dropped. */
+static int Opcode_DebugOverlay100(OpenBGI_t* o, Thread_t* t) // 7C (1.00, 1.08): on →
+{
+	BGI_UNUSED(o);
+	Thread_Pop(t);
+	return 0;
+}
+
 /* a message box with a hex and ASCII dump of `size` bytes at `mem` under
  * `title`, 16 bytes per line with control bytes shown as spaces; a size
  * outside 1 .. 0x400 is a script error */
@@ -1618,7 +1647,7 @@ static int Opcode_DebugDump(OpenBGI_t* o, Thread_t* t) // 7B: title, mem, size �
 		strcpy(dump, text);
 	}
 	sprintf(text, "%s\n\n%s", title, dump);
-	MsgBoxScript(o, text, "memory dump", OPENBGI_MB_SYSTEMMODAL);
+	MsgBoxScript(o, text, o->engine.profile->gen <= GEN_1_00 ? "Assertion" : "memory dump", OPENBGI_MB_SYSTEMMODAL);
 	return 0;
 }
 
@@ -2000,6 +2029,12 @@ void Vm_OptableMainInit(OpenBGI_t* o)
 		{0x23, Opcode_Div_685, GEN_1_678, GEN_LAST},
 		{0x24, Opcode_Mod_685, GEN_1_678, GEN_LAST},
 		{OBGI_BYTE, Opcode_Obgi, GEN_FIRST, GEN_LAST},
+		// 1.00 and 1.08: the instructions under other numbers, and their own forms (docs/dev/versions.md)
+		{0x40, Opcode_Sin, GEN_1_00, GEN_1_00},
+		{0x41, Opcode_Cos, GEN_1_00, GEN_1_00},
+		{0x79, Opcode_DebugMsg100, GEN_1_00, GEN_1_00},
+		{0x7a, Opcode_DebugNum100, GEN_1_00, GEN_1_00},
+		{0x7c, Opcode_DebugOverlay100, GEN_1_00, GEN_1_08},
 	};
 	Vm_FillTable(o, o->vm.optablemain, OPFAM_MAIN, ops, BGI_COUNTOF(ops));
 	{ // OpenBGI's own family: at the byte the generation gives it (OBGI_BYTE in every one so far)

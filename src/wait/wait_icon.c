@@ -415,6 +415,13 @@ static int WaitIconSelect_Poll(OpenBGI_t* o, Wait_t* base)
 	Wait_Flush(o, base);
 	if(!done && Wait_IsBlocking(o, base))
 		return 0;
+	if(o->engine.profile->gen <= GEN_1_00)
+	{ // 1.00: the choice first, the click's position on top
+		Thread_Push(base->thread, Wait_IsBlocking(o, base) ? (uint32_t)w->focus : 0xffffffffu);
+		Thread_Push(base->thread, (uint32_t)w->clickX);
+		Thread_Push(base->thread, (uint32_t)w->clickY);
+		return 1;
+	}
 	Thread_Push(base->thread, (uint32_t)w->clickX);
 	Thread_Push(base->thread, (uint32_t)w->clickY);
 	Thread_Push(base->thread, Wait_IsBlocking(o, base) ? (uint32_t)w->focus : 0xffffffffu);

@@ -347,7 +347,7 @@ static int Opcode_Ext0_EditFontWidth(OpenBGI_t* o, Thread_t* t) // B0 22 (1.529 
  * selected; `focus` gives it the keyboard.  A size outside 8 .. the picture
  * size, an unknown font number, a font size outside 8 .. 0x40 and a maxLen
  * outside 1 .. 0x100 are script errors. */
-static int Opcode_Ext0_EditSetup(OpenBGI_t* o, Thread_t* t) // B0 20: x, y, w, h, fontNo, size, maxLen, focus →
+int Opcode_Ext0_EditSetup(OpenBGI_t* o, Thread_t* t) // B0 20 (1.08: 80 7C): x, y, w, h, fontNo, size, maxLen, focus →
 {
 	int focus = (int)Thread_Pop(t);
 	int maxLen = (int)Thread_Pop(t);
@@ -368,7 +368,7 @@ static int Opcode_Ext0_EditSetup(OpenBGI_t* o, Thread_t* t) // B0 20: x, y, w, h
 	return 0;
 }
 
-static int Opcode_Ext0_EditShow(OpenBGI_t* o, Thread_t* t) // B0 24: show →
+int Opcode_Ext0_EditShow(OpenBGI_t* o, Thread_t* t) // B0 24 (1.08: 80 7D): show →
 {
 	Edit_Show(o, (int)Thread_Pop(t));
 	return 0;
@@ -382,14 +382,14 @@ static int Opcode_Ext0_EditSetColour(OpenBGI_t* o, Thread_t* t) // B0 25: colour
 }
 
 // the text the next "B0 20" puts into the control
-static int Opcode_Ext0_EditSetText(OpenBGI_t* o, Thread_t* t) // B0 26: str →
+int Opcode_Ext0_EditSetText(OpenBGI_t* o, Thread_t* t) // B0 26 (1.08: 80 7E): str →
 {
 	Edit_SetText(o, (const char*)PopPtr(o, t));
 	return 0;
 }
 
 // the control's current text into buf (0x100 bytes); pushes its length
-static int Opcode_Ext0_EditGetText(OpenBGI_t* o, Thread_t* t) // B0 27: buf → length
+int Opcode_Ext0_EditGetText(OpenBGI_t* o, Thread_t* t) // B0 27 (1.08: 80 7F): buf → length
 {
 	Thread_Push(t, (uint32_t)Edit_GetText(o, (char*)PopPtr(o, t)));
 	return 0;
@@ -686,6 +686,15 @@ void Vm_OptableB0Init(OpenBGI_t* o)
 		{0x8C, Opcode_Ext0_DialogSelect, GEN_1_610, GEN_LAST},
 		{0x8F, Opcode_Ext0_DialogProfile, GEN_FIRST, GEN_LAST},
 		{0xF0, Opcode_Ext0_SetWallpaper, GEN_FIRST, GEN_LAST},
+		// 1.00 and 1.08: the instructions under other numbers, and their own forms (docs/dev/versions.md)
+		{0x00, Opcode_Ext0_ChildCreate, GEN_1_08, GEN_1_08},
+		{0x01, Opcode_Ext0_ChildDestroy, GEN_1_08, GEN_1_08},
+		{0x04, Opcode_Ext0_ChildShow, GEN_1_08, GEN_1_08},
+		{0x05, Opcode_Ext0_ChildMove, GEN_1_08, GEN_1_08},
+		{0x06, Opcode_Ext0_ChildSetTitle, GEN_1_08, GEN_1_08},
+		{0x08, Opcode_Ext0_ChildGetPos, GEN_1_08, GEN_1_08},
+		{0x11, Opcode_Ext0_ChildDrawBitmap, GEN_1_08, GEN_1_08},
+		{0x12, Opcode_Ext0_ChildDrawText, GEN_1_08, GEN_1_08},
 	};
 	Vm_FillTable(o, o->vm.optableB0, OPFAM_B0, ops, BGI_COUNTOF(ops));
 }

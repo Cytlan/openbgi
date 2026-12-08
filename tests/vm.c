@@ -1098,6 +1098,7 @@ static VmHandler_t* TableSlot(OpenBGI_t* o, int fam, int op)
 {
 	switch(fam)
 	{
+		case 0x00: return &o->vm.optablemain[op];
 		case 0x80: return &o->vm.optable80[op];
 		case 0x90: return &o->vm.optable90[op];
 		case 0x91: return &o->vm.optable91[op];
@@ -1288,6 +1289,87 @@ static int Concat(OpenBGI_t* o, const char* was, int dstOff, int aOff, int bOff)
 	return Raises(o, &a);
 }
 
+/* 1.00 and 1.08 (docs/dev/versions.md): each instruction below runs the
+ * handler that a later profile has under the number given; the forms of
+ * their own have a handler; what no game of theirs uses has none.  1.00's
+ * "6F" copies a format without a conversion, 1.08 leaves the target alone.
+ * A window of 1.00 and 1.08 is sized in 32-pixel cells only. */
+static void TestForms100(OpenBGI_t* o)
+{
+	static const struct
+	{
+		const char* old; // the profile of the old number
+		int fam, op;
+		const char* gen; // the profile of the later number
+		int fam2, op2;
+	} kSame[] = {
+		{"1.00", 0x90, 0x44, "1.29", 0x90, 0x48},
+		{"1.08", 0x90, 0x44, "1.29", 0x90, 0x48},
+		{"1.00", 0x80, 0x4c, "1.29", 0x80, 0x46},
+		{"1.00", 0x80, 0x11, "1.29", 0x80, 0x15},
+		{"1.00", 0x90, 0x8d, "1.58", 0x91, 0x8d},
+		{"1.08", 0x90, 0x8d, "1.58", 0x91, 0x8d},
+		{"1.29", 0x90, 0x8e, "1.58", 0x91, 0x8d},
+		{"1.08", 0x90, 0x1f, "1.29", 0x90, 0x0f},
+		{"1.08", 0x90, 0x8f, "1.58", 0x90, 0x8b},
+		{"1.08", 0x80, 0x7d, "1.29", 0xb0, 0x24},
+		{"1.08", 0xb0, 0x04, "1.29", 0xb0, 0x14},
+		{"1.00", 0x80, 0x94, "1.58", 0x80, 0x94},
+		{"1.08", 0x90, 0x90, "1.58", 0x90, 0x90},
+	};
+	static const struct
+	{
+		const char* old;
+		int fam, op;
+	} kOwn[] = {
+		{"1.00", 0x00, 0x79}, {"1.00", 0x00, 0x7a}, {"1.00", 0x00, 0x7c}, {"1.08", 0x00, 0x7c}, {"1.00", 0x80, 0x18},
+		{"1.00", 0x80, 0x3f}, {"1.00", 0x80, 0x59}, {"1.00", 0x90, 0x17}, {"1.00", 0x90, 0x9a}, {"1.29", 0x90, 0x9a},
+		{"1.00", 0x90, 0xf1}, {"1.08", 0xa0, 0x21},
+	}, kNone[] = {{"1.00", 0x80, 0x12}, {"1.00", 0x90, 0x70}, {"1.08", 0x80, 0xf2}, {"1.08", 0xb0, 0x10}};
+	static const int32_t zero[1] = {0};
+	const char* was = o->engine.profile->name;
+	const char* r;
+	size_t i;
+	printf("forms of 1.00 and 1.08\n");
+	for(i = 0; i < BGI_COUNTOF(kSame); i++)
+	{
+		VmHandler_t later;
+		CHECK(Engine_SelectProfile(o, kSame[i].gen));
+		Vm_TablesInit(o);
+		later = *TableSlot(o, kSame[i].fam2, kSame[i].op2);
+		CHECK(later != NULL && later != Opcode_NotImplemented);
+		CHECK(Engine_SelectProfile(o, kSame[i].old));
+		Vm_TablesInit(o);
+		CHECK(*TableSlot(o, kSame[i].fam, kSame[i].op) == later);
+	}
+	for(i = 0; i < BGI_COUNTOF(kOwn); i++)
+	{
+		VmHandler_t h;
+		CHECK(Engine_SelectProfile(o, kOwn[i].old));
+		Vm_TablesInit(o);
+		h = *TableSlot(o, kOwn[i].fam, kOwn[i].op);
+		CHECK(h != NULL && h != Opcode_NotImplemented);
+	}
+	for(i = 0; i < BGI_COUNTOF(kNone); i++)
+	{
+		CHECK(Engine_SelectProfile(o, kNone[i].old));
+		Vm_TablesInit(o);
+		CHECK(*TableSlot(o, kNone[i].fam, kNone[i].op) == Opcode_NotImplemented);
+	}
+	CHECK(Engine_OtherFormUpTo(OPFAM_80, 0x12) == GEN_1_00 && Engine_OtherFormUpTo(OPFAM_90, 0x70) == GEN_1_08);
+	CHECK(Engine_SelectProfile(o, "1.00"));
+	CHECK(o->engine.profile->gen == GEN_1_00);
+	Vm_TablesInit(o);
+	r = Format(o, "100%%", "", "100%%", zero);
+	CHECK(r && strcmp(r, "100%") == 0);
+	CHECK(Engine_SelectProfile(o, "1.08"));
+	Vm_TablesInit(o);
+	r = Format(o, "100%%", "", "100%%", zero);
+	CHECK(r && r[0] == 0);
+	CHECK(Engine_SelectProfile(o, was));
+	Vm_TablesInit(o);
+}
+
 /* The string instructions that changed with the builds, as the probe found
  * them on the originals.  A failure means a text a script puts together
  * comes out differently than under the original of that build.
@@ -1360,7 +1442,7 @@ static void TestStringsByBuild(OpenBGI_t* o)
 		// the opcodes these builds lack, and those they have in another form: no handler of the later form
 		CHECK(!OpSet_Has(OPFAM_MAIN, 0x63, o->engine.profile->gen) && !OpSet_Has(OPFAM_80, 0x2f, o->engine.profile->gen));
 		CHECK(OpSet_Has(OPFAM_MAIN, 0x6e, o->engine.profile->gen) == i && OpSet_Has(OPFAM_80, 0x98, o->engine.profile->gen) == !i);
-		CHECK((o->vm.optable90[0x9a] == Opcode_NotImplemented) == !i && (o->vm.optableA0[0x12] == Opcode_NotImplemented) == i);
+		CHECK(o->vm.optable90[0x9a] != Opcode_NotImplemented && (o->vm.optableA0[0x12] == Opcode_NotImplemented) == i); // 1.29 has a "90 9A" of its own
 		CHECK(o->vm.optable90[0x99] != Opcode_NotImplemented && o->vm.optable90[0x99] != NULL);
 	}
 	CHECK(Engine_OtherFormUpTo(OPFAM_90, 0x9a) == GEN_1_29 && Engine_OtherFormUpTo(OPFAM_92, 0x1f) == GEN_1_52 && Engine_OtherFormUpTo(OPFAM_90, 0x99) == -1);
@@ -3155,6 +3237,7 @@ int main(void)
 	TestLaterBuilds(o);
 	TestCombined(o);
 	TestStringsByBuild(o);
+	TestForms100(o);
 	TestBorrower(o);
 	TestFiles(o);
 	TestLauncher(o);

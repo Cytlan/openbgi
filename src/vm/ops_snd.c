@@ -292,6 +292,20 @@ static int Opcode_Snd_SeUnload(OpenBGI_t* o, Thread_t* t) // A0 22: slot →
 	return 0;
 }
 
+// 1.08 at A0 21: only the slots 0 .. 31 can be named
+static int Opcode_Snd_SeUnload108(OpenBGI_t* o, Thread_t* t) // A0 21 (1.08): slot →
+{
+	uint32_t slot = Thread_Pop(t);
+	if(slot >= 0x20)
+	{
+		char msg[0x100];
+		sprintf(msg, MSG_BAD_SE_SLOT, (int)slot);
+		ScriptError(o, msg, t);
+	}
+	Se_Unload(o, (int)slot);
+	return 0;
+}
+
 /* A0 24: slot, vol, pan → length
  * Start the effect in the slot at `vol` and `pan`.  The effect's length
  * in milliseconds (from its descriptor) is pushed when it started - or
@@ -415,6 +429,10 @@ void Vm_OptableA0Init(OpenBGI_t* o)
 		{0x85, Opcode_Snd_CdStop, GEN_FIRST, GEN_LAST},
 		{0x86, Opcode_Snd_CdStatus, GEN_FIRST, GEN_LAST},
 		{0xC0, Opcode_Snd_PlayWave, GEN_FIRST, GEN_LAST},
+		// 1.00 and 1.08: the instructions under other numbers, and their own forms (docs/dev/versions.md)
+		{0x11, Opcode_Snd_BgmPause, GEN_1_00, GEN_1_08},
+		{0x14, Opcode_Snd_BgmFadeVolume, GEN_1_00, GEN_1_08},
+		{0x21, Opcode_Snd_SeUnload108, GEN_1_08, GEN_1_08},
 	};
 	Vm_FillTable(o, o->vm.optableA0, OPFAM_A0, ops, BGI_COUNTOF(ops));
 }

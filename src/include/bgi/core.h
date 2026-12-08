@@ -761,7 +761,7 @@ struct OpenBGI
 		int32_t scrollSteps, scrollInterval;  // a line scroll: steps and ms per step ("90 95")
 		int32_t fadeSteps, fadeInterval;      // a page-break fade: steps and ms per step ("90 96")
 		int32_t textStyle[5];                 // {shadowOn, dx%, dy%, shadowColour, density 0..0x100} ("90 9C" / "90 9D")
-		int32_t cursorPosMode;                // 1 = the cursor picture at the fixed position ("90 9A")
+		int32_t cursorPosMode;                // 1 = the cursor picture at the fixed position, 2 = at the text area's corner ("90 9A")
 		int32_t cursorX, cursorY;             // that position, in text-layer pixels
 		int32_t startDelayOn, startDelayMs;   // "90 9B": the end-of-text wait starts after `ms`
 		int32_t autoAdvanceOn, autoAdvanceMs; // "90 97": the end-of-text wait ends by itself after `ms`

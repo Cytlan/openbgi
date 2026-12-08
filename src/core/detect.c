@@ -41,9 +41,13 @@ void DetectSet_Free(DetectSet_t* s)
 static int IsProgram(const uint8_t* d, uint32_t n)
 {
 	uint32_t size;
-	if(n < 16 || d[0] != 0x10 || d[1] || d[2] || d[3] || memcmp(d + 8, "\0\0\0\0\0\0\0\0", 8) != 0)
+	if(n < 16 || d[0] != 0x10 || d[1] || d[2] || d[3] || memcmp(d + 8, "\0\0\0\0", 4) != 0)
 		return 0;
 	size = d[4] | (d[5] << 8) | (d[6] << 16) | ((uint32_t)d[7] << 24);
+	/* bytes 12 .. 15: 0, or (the compiler of the 1.00 games) the code part
+	 * and the data part of the code bytes as two 16-bit sizes */
+	if((d[12] | d[13] | d[14] | d[15]) && (uint32_t)(d[12] | (d[13] << 8)) + (uint32_t)(d[14] | (d[15] << 8)) != size)
+		return 0;
 	return size <= n - 16;
 }
 

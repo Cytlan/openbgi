@@ -139,14 +139,22 @@ static void Window_Draw(OpenBGI_t* o, DispObj_t* obj, Bmp_t* dst, const Rect_t* 
 
 /* "90 80": allocate the composite, frame and text layers at cw x ch
  * pixels (a width below 0x20 or a height below 0x14 counts 32-pixel
- * cells), clear the frame and the text, reset the text area to the whole
- * layer and size the display object.  Returns `ready` (the setSize
- * result, 1), 0 when the size is 0 or above the build's limit. */
+ * cells; 1.00 and 1.08 take cells only), clear the frame and the text,
+ * reset the text area to the whole layer and size the display object.
+ * Returns `ready` (the setSize result, 1), 0 when the size is 0 or above
+ * the build's limit. */
 int Window_CreateSurfaces(OpenBGI_t* o, Window_t* w, int cw, int ch)
 {
 	uint32_t uw = (uint32_t)cw, uh = (uint32_t)ch;
 
 	w->ready = 0;
+	if(o->engine.profile->gen <= GEN_1_08)
+	{ // 1.00 and 1.08 count 32-pixel cells only: 1 .. 32 across, 1 .. 24 down
+		if(uw - 1 >= 0x20 || uh - 1 >= 0x18)
+			return w->ready;
+		uw <<= 5;
+		uh <<= 5;
+	}
 	if(uw < 0x20)
 		uw <<= 5; // small numbers are counts of 32-pixel cells
 	if(uh < 0x14)

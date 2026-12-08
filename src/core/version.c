@@ -29,7 +29,7 @@
 
 /* The tagged-pointer layouts (docs/dev/vm.md, "Tagged pointers"), as the
  * tagShift .. heapLimit members of EngineProfile_t:
- *   A  1.58 .. 1.66          24-bit offsets, tags 0x11 code / 0x10 data / 0x12 heap, dynamic from 0x40
+ *   A  1.00 .. 1.66          24-bit offsets, tags 0x11 code / 0x10 data / 0x12 heap, dynamic from 0x40
  *   B  1.69 builds 444, 451  25-bit offsets, tags 8 / 9 / 0xA, dynamic 0x10 .. 0x3F
  *   C  1.69 build 472 ..     26-bit offsets, tags 1 / 2 / 3, dynamic 16 .. 63
  *   E  1.685                 28-bit offsets, tags 1 / 2 / 3, dynamic 4 .. 15 */
@@ -49,6 +49,8 @@
 // the built-in profiles: one per generation, named after it
 static const EngineProfile_t kDefaultProfiles[GEN_COUNT] = {
 	// name        generation    compat layout    boot areas
+	{"1.00", GEN_1_00, 100, LAYOUT_A, BOOT_A},
+	{"1.08", GEN_1_08, 108, LAYOUT_A, BOOT_A},
 	{"1.29", GEN_1_29, 129, LAYOUT_A, BOOT_A},
 	{"1.52", GEN_1_52, 152, LAYOUT_A, BOOT_A},
 	{"1.58", GEN_1_58, 158, LAYOUT_A, BOOT_A},
@@ -137,13 +139,24 @@ int Engine_SelectProfile(OpenBGI_t* o, const char* name)
  * compared with 1.58, opcode by opcode (the calls of each handler to the
  * routines that pop a value, pop a pointer and push).  These differ.  The
  * ring opcodes of 1.29 ("80 98" .. "80 9D") and the "92 1F" of 1.52 are gone
- * in 1.58 and come back in 1.66 in another form. */
+ * in 1.58 and come back in 1.66 in another form.  The handlers of 1.00 and
+ * 1.08 were compared with those of 1.29 (their code and what they call):
+ * the ones listed for them have another form or another meaning, and are
+ * not implemented for them unless their file registers a form of their
+ * own (docs/dev/versions.md, "1.00 and 1.08"). */
 int Engine_OtherFormUpTo(OpFamily_t fam, int op)
 {
 	static const struct
 	{
 		uint8_t fam, op, upTo;
 	} kOther[] = {
+		// 1.00 only: 1.08 has the form of the builds after it, or not the opcode
+		{OPFAM_80, 0x12, GEN_1_00}, {OPFAM_80, 0x13, GEN_1_00}, {OPFAM_80, 0x31, GEN_1_00}, {OPFAM_80, 0x54, GEN_1_00},
+		{OPFAM_80, 0xb4, GEN_1_00}, {OPFAM_80, 0xf0, GEN_1_00}, {OPFAM_80, 0xf1, GEN_1_00},
+		// 1.00 and 1.08 (or 1.08 alone)
+		{OPFAM_80, 0xf2, GEN_1_08}, {OPFAM_80, 0xf8, GEN_1_08}, {OPFAM_90, 0x04, GEN_1_08}, {OPFAM_90, 0x70, GEN_1_08},
+		{OPFAM_90, 0x71, GEN_1_08}, {OPFAM_90, 0x74, GEN_1_08}, {OPFAM_90, 0x75, GEN_1_08}, {OPFAM_90, 0x76, GEN_1_08},
+		{OPFAM_B0, 0x10, GEN_1_08},
 		// 1.29 only: 1.52 has the form of 1.58, or not the opcode
 		{OPFAM_80, 0x1a, GEN_1_29}, {OPFAM_80, 0x1b, GEN_1_29}, {OPFAM_80, 0x1c, GEN_1_29}, {OPFAM_80, 0x38, GEN_1_29},
 		{OPFAM_80, 0x98, GEN_1_29}, {OPFAM_80, 0x99, GEN_1_29}, {OPFAM_80, 0x9c, GEN_1_29}, {OPFAM_80, 0x9d, GEN_1_29},
@@ -244,6 +257,12 @@ static const struct
 	const char* hash; // NULL when no copy of the game was at hand
 	const char* name; // NULL: the product name
 } kDefaultGames[] = {
+	/* 1.00 and 1.08 carry no product name: these are the names of the
+	 * games' disc marker files without "Disc1" / "Disc2" (the marker is
+	 * then hidden from the scripts as the product's own, src/vm/ops_sys.c) */
+	{"Platinum", "1.00", "b4089e45fc06e8c6", "Platinum Wind"},
+	{"Sayorana", "1.00", "2254e3363c94e4ae", NULL},
+	{"Lamb", "1.08", "18a91da756a80f03", NULL},
 	{"PurismEgoist", "1.29", "6a29687766780f00", NULL},
 	{"XPlayer", "1.52", NULL, NULL},
 	{"NurseryRhyme", "1.58", NULL, "NurseryRhyme (trial)"},

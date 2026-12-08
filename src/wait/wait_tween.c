@@ -257,8 +257,8 @@ static int WaitTween_Poll(OpenBGI_t* o, Wait_t* base)
 	WaitTween_t* w = (WaitTween_t*)base;
 	int blocking;
 	w->obj = Gfx_FindObject(o->text.textGfx, w->handle);
-	if(!w->obj)
-		ScriptError(o, MSG_OBJ_HANDLE_DELETED, base->thread);
+	if(!w->obj && o->engine.profile->gen >= GEN_1_08)
+		ScriptError(o, MSG_OBJ_HANDLE_DELETED, base->thread); // 1.00 does not look: the steps run on, and change nothing (w->obj NULL)
 	Wait_Tick(o, base);
 	w->breakReason = 0;
 	if(w->skipOn)
@@ -420,11 +420,14 @@ static int WaitTween_Step(OpenBGI_t* o, WaitTween_t* w)
 		w->lastY = y;
 		w->lastLevel = level;
 		w->lastProg = prog;
-		w->obj->vt->invalidate(o, w->obj);
-		w->obj->vt->setPos(o, w->obj, x, y);
-		w->obj->vt->setLevel(o, w->obj, level);
-		w->obj->vt->setProgress(o, w->obj, 1, prog);
-		w->obj->vt->invalidate(o, w->obj);
+		if(w->obj)
+		{
+			w->obj->vt->invalidate(o, w->obj);
+			w->obj->vt->setPos(o, w->obj, x, y);
+			w->obj->vt->setLevel(o, w->obj, level);
+			w->obj->vt->setProgress(o, w->obj, 1, prog);
+			w->obj->vt->invalidate(o, w->obj);
+		}
 		Wait_MarkDirty(&w->w);
 	}
 	TweenRearm(o, w, done);
@@ -500,11 +503,14 @@ static int WaitPath_Step(OpenBGI_t* o, WaitTween_t* base)
 		w->lastFz = p[2];
 		base->lastLevel = level;
 		base->lastProg = prog;
-		base->obj->vt->invalidate(o, base->obj);
-		base->obj->vt->setFixedPos(o, base->obj, p[0], p[1], p[2]);
-		base->obj->vt->setLevel(o, base->obj, level);
-		base->obj->vt->setProgress(o, base->obj, 1, prog);
-		base->obj->vt->invalidate(o, base->obj);
+		if(base->obj)
+		{
+			base->obj->vt->invalidate(o, base->obj);
+			base->obj->vt->setFixedPos(o, base->obj, p[0], p[1], p[2]);
+			base->obj->vt->setLevel(o, base->obj, level);
+			base->obj->vt->setProgress(o, base->obj, 1, prog);
+			base->obj->vt->invalidate(o, base->obj);
+		}
 		Gfx_Resort(o, o->text.textGfx, base->obj); // the depth may have changed
 		Wait_MarkDirty(&base->w);
 	}
@@ -660,10 +666,13 @@ static int WaitMove2_Step(OpenBGI_t* o, WaitTween_t* base)
 		base->lastX = x;
 		base->lastY = y;
 		base->lastLevel = level;
-		base->obj->vt->invalidate(o, base->obj);
-		base->obj->vt->setPos(o, base->obj, x, y);
-		base->obj->vt->setLevel(o, base->obj, level);
-		base->obj->vt->invalidate(o, base->obj);
+		if(base->obj)
+		{
+			base->obj->vt->invalidate(o, base->obj);
+			base->obj->vt->setPos(o, base->obj, x, y);
+			base->obj->vt->setLevel(o, base->obj, level);
+			base->obj->vt->invalidate(o, base->obj);
+		}
 		Wait_MarkDirty(&base->w);
 	}
 	return done;
@@ -789,9 +798,12 @@ static int WaitObjQuake_Step(OpenBGI_t* o, WaitTween_t* base)
 	{
 		base->lastX = x;
 		base->lastY = y;
-		base->obj->vt->invalidate(o, base->obj);
-		base->obj->vt->setPos(o, base->obj, x, y);
-		base->obj->vt->invalidate(o, base->obj);
+		if(base->obj)
+		{
+			base->obj->vt->invalidate(o, base->obj);
+			base->obj->vt->setPos(o, base->obj, x, y);
+			base->obj->vt->invalidate(o, base->obj);
+		}
 		Wait_MarkDirty(&base->w);
 	}
 	return done;

@@ -1,6 +1,6 @@
 # Engine versions and profiles
 
-The games use builds of the same engine from 1.29 (2004) to 1.685
+The games use builds of the same engine from 1.00 (2002) to 1.685
 (2025). One OpenBGI binary runs all of them. What differs between
 builds is kept in an engine profile (`src/include/bgi/version.h`,
 `o->engine.profile`), selected once at start.
@@ -9,6 +9,9 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 
 | Executable | Product name ("80 E8") | Linked | Engine version (build) | Compat | Compiler |
 |---|---|---|---|---|---|
+| BGI.exe (Platinum Wind) | - (marker file `PlatinumDisc1`) | 2002-11-19 | 1.00/265.5 | - | VC6 |
+| BGI.exe (Sayorana Etranger) | - (marker file `SayoranaDisc1`) | 2002-11-23 | 1.00/266.1 | - | VC6 |
+| BGI.exe (Lamb) | - (marker file `LambDisc1`) | 2003-07-01 | 1.08/297.25 | - | VC6 |
 | (Purism Egoist) | PurismEgoist | 2004-04-04 | 1.29/337.2 | - | VC6 |
 | (XPlayer) | XPlayer | 2005-05-09 | 1.52/377.9a | - | VC6 |
 | NurseryRhymeTrial.exe | NurseryRhyme (trial) | 2005-08-02 | 1.58/389.2 | - | VC6 |
@@ -50,9 +53,12 @@ builds is kept in an engine profile (`src/include/bgi/version.h`,
 - "Compat" is the `Compatibility` of the executable's version resource.
 - Profile names (`--engine=`, `--list-engines`) are the version without
   the minor build number: `1.69/444`, `1.69/451`, `1.69/472`, `1.529`.
-- `1.29` and `1.52` are the two oldest builds at hand (1.29/337.2 and
-  1.52/377.9a). Each has opcodes in another form than the build after
-  it, and opcodes the build after it drops.
+- `1.00` and `1.08` are the oldest builds at hand (1.00/265.5 and
+  266.1, 1.08/297.25). The two builds of 1.00 have the same opcodes and
+  run on one profile. Their section below lists what differs.
+- `1.29` and `1.52` are the next two (1.29/337.2 and 1.52/377.9a). Each
+  has opcodes in another form than the build after it, and opcodes the
+  build after it drops.
 - A profile has the opcodes of its build and of every build that runs
   on it. A build that only adds opcodes to the one before it runs on
   that build's profile: 1.69/453 and 457 on `1.69/451`, 1.530 on
@@ -99,7 +105,7 @@ OpenBGI lacks gets "not implemented", naming it.
 
 | Builds | Offset bits | Heap limit |
 |---|---|---|
-| 1.29 .. 1.66 | 24 | 16 MB |
+| 1.00 .. 1.66 | 24 | 16 MB |
 | 1.69 builds 438 .. 451 | 25 | 32 MB |
 | 1.69 build 461 .. 1.669 | 26 | 64 MB |
 | 1.678, 1.685 | 28 | 256 MB |
@@ -143,7 +149,8 @@ programs of `sysprg.arc`. The first step that decides wins.
 2. **Hash.** FNV-1a (64 bits) over `ipl._bp`, then the programs of
    `sysprg.arc` in order of their lower-cased names; each contributes
    its name, size and DSC-decoded bytes. The launcher records the hash
-   of every game it starts.
+   of every game it starts. 1.00 and 1.08 have no product name: the
+   games table knows their three games by this hash.
 3. **Opcodes.** The programs are read as the disassembler reads them,
    and every build is scored: opcodes it lacks, arguments it would
    reject ("90 38", "91 38", "91 9A", "C0 1F" constants), the 1.667
@@ -158,8 +165,10 @@ hash to the table when it is wrong.
 
 | Build | Change |
 |---|---|
-| 1.29 | The oldest build at hand. `6F` takes the letter right behind the `%` (`d x X c s`), or a `.` and two characters for a number (`%.2d`); eight conversions; a format without a conversion writes nothing. `6D` lowers every byte, the second of a two-byte character too. `80 02` takes its limit modulo 0x8000, and a 0 there is a script error. `90 11` knows the pixel modes 0 to 3 only |
-| 1.52 | 70 more opcodes (`6E`, `7F`, `92`, the `92` family, 22 of `91`); 12 dropped (`80 38`, `80 98`, `99`, `9C`, `9D`, `80 FE`, `80 FF`, `90 55`, `90 8E`, `90 8F`, `C0 14`, `C0 15`); 18 take or leave something else. `6F` also takes a space (`% 5d`) and formats a text without a conversion; `6D` knows the two-byte characters; `80 02` is 0 for a limit that is not positive |
+| 1.00 | The oldest build at hand. A program's header word at 0x0C holds two 16-bit sizes, the code part and the data part (0 from 1.08 on). Its handlers tell the scheduler 1 (the thread ends), 3 (restart) and 4 (quit); 1.08 has the later numbers, which OpenBGI's handlers use for every build. `6F` formats a text without a conversion. The background takes 0x7FFF (black) and 0x7FFE (white) where 1.08 on take 0x7000 and 0x7001. The icon selection leaves its choice under the click's x and y; 1.08 on leave it on top |
+| 1.08 | A window is still sized in 32-pixel cells only (1 .. 32 across, 1 .. 24 down), as in 1.00; OpenBGI takes the later rule from 1.29 on. `90 1F` sets the matte colour that pictures loaded into 32-bit bitmaps were laid on; 1.29 has it at `90 0F` |
+| 1.29 | `6F` takes the letter right behind the `%` (`d x X c s`), or a `.` and two characters for a number (`%.2d`); eight conversions; a format without a conversion writes nothing. `6D` lowers every byte, the second of a two-byte character too. `80 02` takes its limit modulo 0x8000, and a 0 there is a script error. `90 11` knows the pixel modes 0 to 3 only |
+| 1.52 | 70 more opcodes (`6E`, `7F`, `92`, the `92` family, 22 of `91`); 12 dropped (`80 38`, `80 98`, `99`, `9C`, `9D`, `80 FE`, `80 FF`, `90 55`, `90 8E`, `90 8F`, `C0 14`, `C0 15`); 18 take or leave something else. `6F` also takes a space (`% 5d`) and formats a text without a conversion; `6D` knows the two-byte characters; `80 02` is 0 for a limit that is not positive ; a bitmap number may be up to 0xFFF (0x3FF up to 1.40) |
 | 1.58 | `63`, `80 2D`, `80 2F` and 15 more opcodes; `92 1F` and `A0 13` dropped; 9 take or leave something else. `6F` takes one flag and a width (`%-5d`), and sixteen conversions |
 | 1.64 | CompressedBG pictures (1.58 has none) |
 | 1.66 | `67`, `FF`; `BGI.hvl`; `6F` takes `0` as a flag (`%05d`); `80 70` takes the size number 12 (0 to 11 before); the boot thread has the id 1 (2 before) |
@@ -388,6 +397,8 @@ compilers know the 1.29 names (`src/asm/opnames.c`).
 | `90 55`, `90 56` | `sprite_set`, `sprite_set_blend` | `90 56`, `90 58` |
 | `90 8B` | `window_set_punch` with a third value: the level the items are cut out at (later always 1) | `90 8B` (1.58), `90 87` |
 | `90 8C`, `90 8F` | `window_clear`, `window_get_cursor` | `91 8E`, `91 8F` (1.58) |
+| `90 8E` | Draws a bitmap into the window's text layer (1.00 and 1.08: `90 8D`) | `91 8D` (1.58) |
+| `90 9A` | The place of the cursor picture, one value: 0 the bottom right corner of the text area, else after the text | `90 9A` takes a mode and a place |
 | `91 98` | `set_rich_params` without the character pitch (4 values) | `91 98` |
 | `A0 12` .. `A0 15` | `bgm_pause`, `bgm_position`, `bgm_fade_volume`, `bgm_pan` | `A0 14` .. `A0 17` |
 | `C0 10`, `C0 14`, `C0 15` | The particles of type A: `ptcl_group_a`, `ptcl_bitmap_a`, `ptcl_param_a`. 1.29 has no type B | `C0 20`, `C0 24`, `C0 25` |
@@ -401,6 +412,62 @@ compilers know the 1.29 names (`src/asm/opnames.c`).
   form (`gfx0.bmp_stretch` is `90 1C` there) is reported as not defined
   by `bpasm` and `bpc`.
 
+## 1.00 and 1.08: the instructions under other numbers
+
+1.00 (Platinum Wind, Sayorana Etranger) and 1.08 (Lamb) were read the
+same way as 1.29: each handler, and its routines, matched with the
+handler of a later build. The rows `GEN_1_00, GEN_1_08` in `ops_*.c`
+give the later handler. `kOther` in `src/core/version.c` keeps the
+later form away from a number these builds have in another form.
+
+| 1.00 / 1.08 | Is | Later |
+|---|---|---|
+| `79`, `7A` (1.00) | The text or the number in a box, under "Assertion", without the thread's context | `79`, `7A` |
+| `7C` | The debugging overlay on or off (threads over the screen, F11 for their positions). OpenBGI draws none | - |
+| `80 11` (1.00) | The skip held on without a key | `80 15` |
+| `80 18`, `80 19` | `input_layer_push`, `pop` without the input swallow | `80 18`, `80 19` |
+| `80 3F` (1.00) | Sets the install paths, then searches for the disc and asks for it until found or abandoned | - |
+| `80 4C` (1.00) | `get_thread_id` | `80 46` |
+| `80 59` | Adds to the thread's timer instead of setting it | - |
+| `80 7C` .. `80 7F` (1.08) | The edit box | `B0 20`, `B0 24`, `B0 26`, `B0 27` |
+| `80 94`, `80 95` | The message history: as later | `80 94`, `80 95` |
+| `80 98`, `99`, `9C`, `9D` | The string tables, as 1.29 | `80 D8`, `D9`, `DC`, `DD` |
+| `80 FF` | The notice box | `B0 80` |
+| `90 17` (1.00) | `bmp_info`: an empty slot is a script error | `90 16` |
+| `90 1F` | The matte colour of the loaded pictures | `90 0F` |
+| `90 44` | `bg_show` | `90 4C` |
+| `90 8D` | Draws a bitmap into the window's text layer (1.29: `90 8E`) | `91 8D` (1.58), `92 8D` |
+| `90 8E` | `window_get_cursor` | `91 8F` (1.58) |
+| `90 8F` (1.08) | `window_set_punch` | `90 8B` (1.58) |
+| `90 90` | `text_out` without the rich text | `90 90` |
+| `90 9A` | The place of the cursor picture: 0 the bottom right corner of the text area, else after the text (1.29 too) | `90 9A` takes a mode and a place |
+| `90 B1` (1.00) | Draws the icons without waiting | `90 B4` |
+| `90 F1` | Stops the movie without repainting | `90 F1` |
+| `A0 21` (1.08) | Frees a sound effect; only the slots 0 .. 31 | `A0 22` |
+| `B0 00` .. `B0 12` (1.08) | The child windows | `B0 10` .. `B0 22` (1.29) |
+
+- Where 1.00 and 1.08 have an instruction in the form 1.29 has (`80 1A`,
+  `80 1B`, `80 62`, `80 6C`, `90 43`, `90 55`, `90 8C` and more), they
+  run 1.29's handler.
+- A group of 1.00 and 1.08 only lists its objects; an object has no
+  owner. `90 51` and `90 81` delete an object that is in a group, and
+  `90 D0` makes a knob for one, where the later builds give a script
+  error. `90 E8` takes an object that is in another group: OpenBGI moves
+  it, the original lists it in both.
+- A move or fade of 1.00 (`90 20` and its kin) runs to its end when its
+  object is deleted meanwhile; it changes nothing more. 1.08 on stop
+  with a script error.
+- The installer's instructions of the launcher program (`80 F0`, `F1`,
+  `F2`, `F8` of 1.00; `80 F2`, `F8` of 1.08) take other operands than
+  the later ones and have no handler. Only `launcher._bp` holds them;
+  it runs when the engine starts as the disc's launcher.
+- `6F` of 1.00 pops every argument as a pointer, so a number prints as
+  an address there. OpenBGI prints the number.
+- The disassembler and the compilers use the later names
+  (`src/asm/opnames.c` has no 1.00 or 1.08 names yet).
+- The boot areas of 1.00 are smaller (stack 0x2000, code and data
+  0x10000). OpenBGI gives 1.00 and 1.08 the larger areas of 1.29.
+
 ## Not implemented, or placeholders
 
 `openbgi --list-missing GAME` prints the opcodes of a game's profile
@@ -408,7 +475,9 @@ that have no handler.
 
 | Opcode | State |
 |---|---|
-| 1.29 | 4 opcodes have no handler: `80 38`, `90 66`, `90 9A` (another form than 1.58's) and `90 8E` (in no later build). No program of Purism Egoist holds them |
+| 1.00 | 18 opcodes have no handler: `80 12`, `13`, `31`, `38`, `39`, `54`, `B4`, the installer's `80 F0`, `F1`, `F2`, `F8`, and `90 04`, `70`, `71`, `74` .. `77`. No program of the two games uses them, `launcher._bp` aside |
+| 1.08 | 12 opcodes have no handler: `80 38`, `80 FE`, the installer's `80 F2`, `F8`, `90 04`, `70`, `71`, `74` .. `77` and `B0 10`. No program of Lamb uses them, `launcher._bp` aside |
+| 1.29 | 2 opcodes have no handler: `80 38` and `90 66`. No program of Purism Egoist holds them |
 | 1.52 | 11 opcodes have no handler. 10 take or leave something else than in 1.58 (`80 62`, `80 F7`, `91 98`, `92 1C 1D 1E 1F`, `A0 12 14 15`); `A0 13` is in no later build |
 | `81 B0`, `81 B7` (1.573 on) | Missing; used by `recoveryrip._bp` of one game |
 | `5D`, `80 26`, `81 2C`, `81 2D`, `81 39`, `81 B8`, `81 E0`, `91 0A`, `91 69`, `91 BB`, `92 94`, `92 95`, `92 F6`, `C0 06` | Missing; system programs of some games from 1.573 on hold them |

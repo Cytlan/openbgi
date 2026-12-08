@@ -35,7 +35,7 @@ void Text_SetCursorInterval(OpenBGI_t* o, int ms) // "90 99"
 	o->text.cursorInterval = ms;
 }
 
-void Text_SetCursorPos(OpenBGI_t* o, int mode, int x, int y) // "90 9A": mode 1 = draw the cursor picture at (x, y)
+void Text_SetCursorPos(OpenBGI_t* o, int mode, int x, int y) // "90 9A": mode 1 = draw the cursor picture at (x, y), 2 = at the bottom right of the text area (up to 1.29)
 {
 	o->text.cursorPosMode = mode;
 	o->text.cursorX = x;

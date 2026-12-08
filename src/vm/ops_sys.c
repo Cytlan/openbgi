@@ -84,7 +84,7 @@ static int Opcode_Sys_Random(OpenBGI_t* o, Thread_t* t) // 80 02: n → v
 {
 	int32_t n = (int32_t)Thread_Pop(t);
 	int32_t v = 0;
-	if(o->engine.profile->gen == GEN_1_29)
+	if(o->engine.profile->gen <= GEN_1_29) // 1.00 .. 1.29
 	{
 		n &= 0x7fff;
 		if(!n)
@@ -274,6 +274,24 @@ static int Opcode_Sys_InputLayerPop(OpenBGI_t* o, Thread_t* t) // 80 19: prio �
 {
 	uint32_t key = (Thread_Pop(t) << 20) | 0xfffff;
 	Input_Poll(o, key, key);
+	KeyLayer_Pop(o, key);
+	MouseLayer_Pop(o, key);
+	return 0;
+}
+
+/* 1.00 and 1.08 open and close a layer without swallowing the input
+ * pending for it: what was pressed before still counts afterwards */
+static int Opcode_Sys_InputLayerPush100(OpenBGI_t* o, Thread_t* t) // 80 18 (1.00, 1.08): prio →
+{
+	uint32_t key = (Thread_Pop(t) << 20) | 0xfffff;
+	KeyLayer_Push(o, key);
+	MouseLayer_Push(o, key);
+	return 0;
+}
+
+static int Opcode_Sys_InputLayerPop100(OpenBGI_t* o, Thread_t* t) // 80 19 (1.00, 1.08): prio →
+{
+	uint32_t key = (Thread_Pop(t) << 20) | 0xfffff;
 	KeyLayer_Pop(o, key);
 	MouseLayer_Pop(o, key);
 	return 0;
@@ -931,6 +949,19 @@ static int Opcode_Sys_SetInstallPaths(OpenBGI_t* o, Thread_t* t) // 80 3F: p1, p
 	return WaitStep_Begin(o, &w->s);
 }
 
+/* 1.00 takes no fourth value: a search that finds nothing always asks
+ * whether to give up (the later builds' a4 = 1) */
+static int Opcode_Sys_SetInstallPaths100(OpenBGI_t* o, Thread_t* t) // 80 3F (1.00): p1, p2, p3 → r
+{
+	const char* p3 = (const char*)PopPtr(o, t);
+	const char* p2 = (const char*)PopPtr(o, t);
+	const char* p1 = (const char*)PopPtr(o, t);
+	WaitMedia_t* w = (WaitMedia_t*)WaitStep_New(o, t, sizeof(WaitMedia_t), "WaitMedia", WaitMedia_Step, WaitMedia_Release);
+	SetInstallPaths(o, p1, p2, p3);
+	MediaSearch_Begin(o, &w->m, 1);
+	return WaitStep_Begin(o, &w->s);
+}
+
 // -------------------------------------------------------------------------
 // 80 40 .. 80 5F : programs, threads, waiting
 // -------------------------------------------------------------------------
@@ -1120,6 +1151,14 @@ static int Opcode_Sys_TimerAdd(OpenBGI_t* o, Thread_t* t) // 80 59: ms → f
 {
 	Thread_TimerAdd(t, Thread_Pop(t));
 	Thread_Push(t, Thread_TimerRemaining(o, t) != 0);
+	return 0;
+}
+
+// 1.00 and 1.08 push nothing
+static int Opcode_Sys_TimerAdd100(OpenBGI_t* o, Thread_t* t) // 80 59 (1.00, 1.08): ms →
+{
+	BGI_UNUSED(o);
+	Thread_TimerAdd(t, Thread_Pop(t));
 	return 0;
 }
 
@@ -2818,6 +2857,34 @@ void Vm_Optable80Init(OpenBGI_t* o)
 		{0xFC, Opcode_Sys_GetLauncherMode, GEN_1_29, GEN_1_29},
 		{0xFE, Opcode_Ext0_MsgBoxYesNo, GEN_1_29, GEN_1_29},
 		{0xFF, Opcode_Ext0_MsgBoxNotice, GEN_1_29, GEN_1_29},
+		// 1.00 and 1.08: the instructions under other numbers, and their own forms (docs/dev/versions.md)
+		{0x11, Opcode_Sys_SetSkipLatch, GEN_1_00, GEN_1_00},
+		{0x14, Opcode_Sys_KeyCounterSum, GEN_1_00, GEN_1_00},
+		{0x18, Opcode_Sys_InputLayerPush100, GEN_1_00, GEN_1_08},
+		{0x19, Opcode_Sys_InputLayerPop100, GEN_1_00, GEN_1_08},
+		{0x1a, Opcode_Sys_KeyTrigger, GEN_1_00, GEN_1_08},
+		{0x1b, Opcode_Sys_InputPoll129, GEN_1_00, GEN_1_08},
+		{0x1c, Opcode_Sys_KeyDown, GEN_1_00, GEN_1_00},
+		{0x32, Opcode_Sys_DeleteFile, GEN_1_00, GEN_1_00},
+		{0x3f, Opcode_Sys_SetInstallPaths100, GEN_1_00, GEN_1_00},
+		{0x4c, Opcode_Sys_GetThreadId, GEN_1_00, GEN_1_00},
+		{0x4d, Opcode_Sys_ThreadNotify_Old, GEN_1_00, GEN_1_00},
+		{0x59, Opcode_Sys_TimerAdd100, GEN_1_00, GEN_1_08},
+		{0x62, Opcode_Sys_SetCursorShape, GEN_1_00, GEN_1_08},
+		{0x6c, Opcode_Sys_StyleToggle129, GEN_1_00, GEN_1_08},
+		{0x70, Opcode_Sys_ClearGmem, GEN_1_00, GEN_1_00},
+		{0x7c, Opcode_Ext0_EditSetup, GEN_1_08, GEN_1_08},
+		{0x7d, Opcode_Ext0_EditShow, GEN_1_08, GEN_1_08},
+		{0x7e, Opcode_Ext0_EditSetText, GEN_1_08, GEN_1_08},
+		{0x7f, Opcode_Ext0_EditGetText, GEN_1_08, GEN_1_08},
+		{0x98, Opcode_Sys_StrtabClear, GEN_1_00, GEN_1_08},
+		{0x99, Opcode_Sys_StrtabCount, GEN_1_00, GEN_1_08},
+		{0x9c, Opcode_Sys_StrtabAdd, GEN_1_00, GEN_1_08},
+		{0x9d, Opcode_Sys_StrtabGet, GEN_1_00, GEN_1_08},
+		{0xf7, Opcode_Sys_CheckCom, GEN_1_00, GEN_1_08},
+		{0xf9, Opcode_Sys_GetWindowsDir, GEN_1_00, GEN_1_08},
+		{0xfc, Opcode_Sys_GetLauncherMode, GEN_1_00, GEN_1_08},
+		{0xff, Opcode_Ext0_MsgBoxNotice, GEN_1_00, GEN_1_08},
 	};
 	Vm_FillTable(o, o->vm.optable80, OPFAM_80, ops, BGI_COUNTOF(ops));
 }

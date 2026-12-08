@@ -63,7 +63,7 @@ void CheckFontNo(OpenBGI_t* o, int32_t no, Thread_t* t) // a font number FontNam
 		CHECK_ERROR(o, t, MSG_BAD_FONT_NO, no);
 }
 
-void CheckBitmapNo(OpenBGI_t* o, int32_t no, Thread_t* t) // 0.. 4095; 0.. 16383 from 1.69 build 472 on (BMP_NO_LIMIT)
+void CheckBitmapNo(OpenBGI_t* o, int32_t no, Thread_t* t) // 0.. 1023 up to 1.29 (1.40 too); 0.. 4095; 0.. 16383 from 1.69 build 472 on (BMP_NO_LIMIT)
 {
 	if(no < 0 || no >= BMP_NO_LIMIT(o))
 		CHECK_ERROR(o, t, MSG_BAD_BITMAP_NO, no);
@@ -97,7 +97,7 @@ uint32_t CheckEffectMode(OpenBGI_t* o, uint32_t mode, Thread_t* t)
 		ok = mode == 0x80 || mode == 0xc0 || mode == 0xc1 || mode == 0xf0 || mode == 0xff;
 	if(!ok)
 		CHECK_ERROR(o, t, MSG_BAD_EFFECT_MODE, (int)mode);
-	if(gen == GEN_1_29 && mode == 3)
+	if(gen <= GEN_1_29 && mode == 3) // 1.00 .. 1.29
 		return 5;
 	if(gen == GEN_1_52 && (mode == 3 || mode == 4))
 		return mode + 1;

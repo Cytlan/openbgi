@@ -594,6 +594,13 @@ int WaitTextOut_CursorAnim(OpenBGI_t* o, WaitTextOut_t* w)
 					x = o->text.cursorX;
 					y = o->text.cursorY;
 				}
+				else if(o->text.cursorPosMode == 2)
+				{ // up to 1.29 ("90 9A" with 0): the bottom right corner of the text area
+					Rect_t area;
+					Window_GetTextArea(w->win, &area);
+					x = area.r - item->w + 1;
+					y = area.b - item->h + 1;
+				}
 				else
 				{
 					int32_t cur[2], off[2];

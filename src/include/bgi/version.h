@@ -5,8 +5,8 @@
  * version.h - the engine version profile and the per-version opcode sets
  *             (src/core/version.c, src/vm/opset.c)
  *
- * The games run the same engine in different builds (ver 1.58 of 2005 to
- * 1.669 of 2023, see docs/dev/versions.md).  Most differences are additional
+ * The games run the same engine in different builds (ver 1.00 of 2002 to
+ * 1.685, see docs/dev/versions.md).  Most differences are additional
  * opcodes, but a few are parameters of the virtual machine itself that
  * every pointer-handling service depends on: the layout of the tagged
  * script pointers and the size of the thread-local heap.  They are kept
@@ -38,7 +38,9 @@
 // the builds in the order they were released (docs/dev/versions.md)
 typedef enum EngineGen
 {
-	GEN_1_29,     // PurismEgoist, 2004-04: the oldest build at hand (1.29/337.2)
+	GEN_1_00,     // PlatinumWind (1.00/265.5), Sayorana (1.00/266.1), 2002-11: the oldest builds at hand
+	GEN_1_08,     // Lamb (1.08/297.25), 2003-07
+	GEN_1_29,     // PurismEgoist, 2004-04 (1.29/337.2)
 	GEN_1_52,     // XPlayer, 2005-05 (1.52/377.9a)
 	GEN_1_58,     // NurseryRhymeTrial, 2005-08
 	GEN_1_64,     // NurseryRhyme
@@ -83,7 +85,7 @@ typedef enum EngineGen
 	GEN_1_685,    // Subarashikihibi15th: the 64-bit build
 	GEN_COUNT
 } EngineGen_t;
-#define GEN_FIRST GEN_1_29
+#define GEN_FIRST GEN_1_00
 #define GEN_LAST  (GEN_COUNT - 1)
 
 // the opcode families (the index into kOpSet)
@@ -120,8 +122,9 @@ typedef enum OpFamily
 #define OBGI_BYTE 0xc8
 uint8_t Engine_ObgiByte(EngineGen_t gen);
 
-/* The two oldest builds have some opcodes in another form than 1.58 and
- * every build after it: they take or leave something else on the stack.
+/* The oldest builds (1.00 to 1.52) have some opcodes in another form than
+ * 1.58 and every build after it: they take or leave something else on the
+ * stack, or the number belongs to another instruction.
  * The last generation that has opcode `op` of family `fam` in such a form,
  * or -1.  A handler (and a name) that also serves later generations is not
  * for that form: Vm_FillTable leaves the opcode "not implemented" there. */

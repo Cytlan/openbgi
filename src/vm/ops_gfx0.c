@@ -75,8 +75,12 @@ static int Opcode_Gfx0_DisplayEnable(OpenBGI_t* o, Thread_t* t) // 90 01: f →
 static int Opcode_Gfx0_SetFps(OpenBGI_t* o, Thread_t* t) // 90 02: fps →
 {
 	uint32_t fps = Thread_Pop(t);
-	// 1.58 accepted 0 .. 1000 as a signed value; from 1.64 the rate must be at least 1
-	if(o->engine.profile->gen <= GEN_1_58 ? (int)fps < 0 || (int)fps > 1000 : fps < 1 || fps > 1000)
+	/* 1.00 and 1.08 take any rate from 1 on (the frame time is 1000 / fps ms),
+	 * 1.29 .. 1.58 accepted 0 .. 1000 as a signed value; from 1.64 the rate
+	 * must be at least 1 */
+	if(o->engine.profile->gen <= GEN_1_08 ? (int)fps < 1
+	   : o->engine.profile->gen <= GEN_1_58 ? (int)fps < 0 || (int)fps > 1000
+	                                         : fps < 1 || fps > 1000)
 		GFX_ERROR(o, t, MSG_BAD_FRAME_RATE, (int)fps);
 	Present_SetRate(o, (int)fps);
 	return 0;
@@ -333,7 +337,7 @@ static int Opcode_Gfx0_BmpCreate(OpenBGI_t* o, Thread_t* t) // 90 11: bmp, w, h,
 	int w = (int)Thread_Pop(t);
 	int bmp = (int)Thread_Pop(t);
 	CheckBitmapNo(o, bmp, t);
-	if(o->engine.profile->gen == GEN_1_29 && (uint32_t)mode > 3u) // 1.29 has the pixel modes 0 .. 3 only
+	if(o->engine.profile->gen <= GEN_1_29 && (uint32_t)mode > 3u) // 1.00 .. 1.29 have the pixel modes 0 .. 3 only
 		GFX_ERROR(o, t, MSG_BAD_PIXEL_MODE_NO, mode);
 	if(o->engine.profile->gen >= GEN_1_640 && (w <= 0 || h <= 0)) // 1.640 on: a bitmap of no size is refused
 		GFX_ERROR(o, t, MSG_BAD_BITMAP_SIZE, w, h);
@@ -409,10 +413,8 @@ static int Opcode_Gfx0_BmpGet(OpenBGI_t* o, Thread_t* t) // 90 15: dst, outCount
  * layout (a 32-bit pixel pointer, always written as 0, then pitch, w, h,
  * mode, bpp); the result is 1 when the slot holds a bitmap.  The host Bmp_t
  * has a wider pointer, so the fields are written one by one. */
-static int Opcode_Gfx0_BmpInfo(OpenBGI_t* o, Thread_t* t) // 90 16: out, bmp → ok
+static int BmpInfoFill(OpenBGI_t* o, int32_t* out, int bmp)
 {
-	int bmp = (int)Thread_Pop(t);
-	int32_t* out = (int32_t*)PopPtr(o, t);
 	Bmp_t b;
 	int ok = BmpOp_GetInfo(o, &b, bmp);
 	if(ok) // a failed lookup leaves the descriptor alone, except for the pointer
@@ -429,7 +431,27 @@ static int Opcode_Gfx0_BmpInfo(OpenBGI_t* o, Thread_t* t) // 90 16: out, bmp →
 		}
 	}
 	out[0] = 0; // the pixel pointer
-	Thread_Push(t, (uint32_t)ok);
+	return ok;
+}
+
+static int Opcode_Gfx0_BmpInfo(OpenBGI_t* o, Thread_t* t) // 90 16: out, bmp → ok
+{
+	int bmp = (int)Thread_Pop(t);
+	int32_t* out = (int32_t*)PopPtr(o, t);
+	Thread_Push(t, (uint32_t)BmpInfoFill(o, out, bmp));
+	return 0;
+}
+
+/* "90 16" as 1.00 has it at 17: the number must be below 0x400 and the
+ * slot must hold a bitmap, else a script error */
+static int Opcode_Gfx0_BmpInfo100(OpenBGI_t* o, Thread_t* t) // 90 17 (1.00): out, bmp → ok
+{
+	int bmp = (int)Thread_Pop(t);
+	int32_t* out = (int32_t*)PopPtr(o, t);
+	CheckBitmapNo(o, bmp, t);
+	if(!BmpInfoFill(o, out, bmp))
+		ErrBitmapNotRegistered(o, bmp, t);
+	Thread_Push(t, 1);
 	return 0;
 }
 
@@ -1115,6 +1137,15 @@ static int Opcode_Gfx0_BgBitmap(OpenBGI_t* o, Thread_t* t) // 90 40: bmp →
 	return 0;
 }
 
+/* 1.00 names the solid pictures behind a background 0x7fff (black) and
+ * 0x7ffe (white); 1.08 on, BG_BLACK and BG_WHITE */
+static int BgSolid100(OpenBGI_t* o, int no)
+{
+	if(o->engine.profile->gen <= GEN_1_00 && (no == 0x7fff || no == 0x7ffe))
+		return no == 0x7fff ? BG_BLACK : BG_WHITE;
+	return no;
+}
+
 // type 2: a cross fade from `bmp` to `second` (a bitmap, black or white) at `level`
 static int Opcode_Gfx0_BgFade(OpenBGI_t* o, Thread_t* t) // 90 41: bmp, second, level →
 {
@@ -1122,7 +1153,7 @@ static int Opcode_Gfx0_BgFade(OpenBGI_t* o, Thread_t* t) // 90 41: bmp, second, 
 	int second = (int)Thread_Pop(t);
 	int bmp = (int)Thread_Pop(t);
 	CheckAlpha(o, level, t);
-	if(!GfxCall_BgSetFade(o, bmp, second, (int)level))
+	if(!GfxCall_BgSetFade(o, bmp, BgSolid100(o, second), (int)level))
 		GFX_ERROR(o, t, MSG_BG_BMP2_UNUSABLE, bmp, second);
 	return 0;
 }
@@ -1185,7 +1216,7 @@ static int Gfx0_BgBlend(OpenBGI_t* o, Thread_t* t, int x1, int y1, int bmp1, int
 	uint32_t level)
 {
 	CheckAlpha(o, level, t);
-	switch(GfxCall_BgSetBlend(o, x1, y1, bmp1, x2, y2, bmp2, gray, param, (int)level))
+	switch(GfxCall_BgSetBlend(o, x1, y1, bmp1, x2, y2, BgSolid100(o, bmp2), gray, param, (int)level))
 	{
 		case 1: GFX_ERROR(o, t, MSG_BMP_NOT_EXIST, bmp1); break;
 		case 2: GFX_ERROR(o, t, MSG_BMP_NOT_EXIST, bmp2); break;
@@ -1392,8 +1423,8 @@ static int Opcode_Gfx0_SpriteDelete(OpenBGI_t* o, Thread_t* t) // 90 51: h →
 	Target_Remove(o, h);
 	if(Gfx_ObjHasProc(o, h))
 		ScriptError(o, MSG_SPRITE_HAS_PROC, t);
-	if(GfxCall_ObjHasOwner(o, h))
-		ScriptError(o, MSG_SPRITE_HAS_OWNER, t);
+	if(o->engine.profile->gen >= GEN_1_29 && GfxCall_ObjHasOwner(o, h))
+		ScriptError(o, MSG_SPRITE_HAS_OWNER, t); // 1.00 and 1.08 delete it out of its group
 	if(!GfxCall_SpriteDelete(o, h))
 		ScriptError(o, MSG_BAD_SPRITE_HANDLE, t);
 	return 0;
@@ -2005,8 +2036,8 @@ static int Opcode_Gfx0_WindowDelete(OpenBGI_t* o, Thread_t* t) // 90 81: h →
 	uint32_t h = Thread_Pop(t);
 	if(Gfx_ObjHasProc(o, h))
 		ScriptError(o, MSG_WINDOW_HAS_PROC, t);
-	if(GfxCall_ObjHasOwner(o, h))
-		ScriptError(o, MSG_WINDOW_HAS_OWNER, t);
+	if(o->engine.profile->gen >= GEN_1_29 && GfxCall_ObjHasOwner(o, h))
+		ScriptError(o, MSG_WINDOW_HAS_OWNER, t); // 1.00 and 1.08 delete it out of its group
 	if(!GfxCall_WindowDelete(o, h))
 		ScriptError(o, MSG_BAD_WINDOW_HANDLE, t);
 	return 0;
@@ -2253,6 +2284,14 @@ static int Opcode_Gfx0_TextSetCursorPos(OpenBGI_t* o, Thread_t* t) // 90 9A: mod
 	int x = (int)Thread_Pop(t);
 	int mode = (int)Thread_Pop(t);
 	Text_SetCursorPos(o, mode, x, y);
+	return 0;
+}
+
+/* up to 1.29 the operand is the mode alone: 0 puts the cursor picture at
+ * the bottom right of the text area, anything else after the text */
+static int Opcode_Gfx0_TextSetCursorPos129(OpenBGI_t* o, Thread_t* t) // 90 9A (1.00 .. 1.29): mode →
+{
+	Text_SetCursorPos(o, Thread_Pop(t) ? 0 : 2, 0, 0);
 	return 0;
 }
 
@@ -2694,8 +2733,8 @@ static int Opcode_Gfx0_KnobCreate(OpenBGI_t* o, Thread_t* t) // 90 D0: target �
 {
 	uint32_t target = Thread_Pop(t);
 	uint32_t h;
-	if(GfxCall_ObjHasOwner(o, target))
-		ScriptError(o, MSG_OBJ_HAS_OWNER, t);
+	if(o->engine.profile->gen >= GEN_1_29 && GfxCall_ObjHasOwner(o, target))
+		ScriptError(o, MSG_OBJ_HAS_OWNER, t); // 1.00 and 1.08 do not ask
 	switch(GfxCall_KnobCreate(o, &h, target))
 	{
 		case 1: ScriptError(o, MSG_NO_MORE_KNOBS, t); break;
@@ -3096,6 +3135,14 @@ static int Opcode_Gfx0_MovieStop(OpenBGI_t* o, Thread_t* t) // 90 F1: →
 	return 0;
 }
 
+// 1.00 and 1.08: the movie stops, and the screen is not repainted
+static int Opcode_Gfx0_MovieStop108(OpenBGI_t* o, Thread_t* t) // 90 F1 (1.00, 1.08): →
+{
+	BGI_UNUSED(t);
+	Movie_Stop(o);
+	return 0;
+}
+
 // whether a movie is still playing
 static int Opcode_Gfx0_MoviePlaying(OpenBGI_t* o, Thread_t* t) // 90 F2: → f
 {
@@ -3414,6 +3461,8 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0x8B, Opcode_Gfx0_WindowSetPunch129, GEN_1_29, GEN_1_29},
 		{0x8C, Opcode_Gfx2_WindowClear, GEN_1_29, GEN_1_29},
 		{0x8F, Opcode_Gfx1_WindowGetCursor, GEN_1_29, GEN_1_29},
+		{0x8E, Opcode_Gfx2_WindowDrawToText, GEN_1_29, GEN_1_29}, // as 1.00 and 1.08 have it at 8D
+		{0x9A, Opcode_Gfx0_TextSetCursorPos129, GEN_1_29, GEN_1_29},
 		{0x8C, Opcode_Gfx2_WindowShowFrame, GEN_FIRST, GEN_1_64},
 		{0x8D, Opcode_Gfx2_WindowDrawToFrame, GEN_FIRST, GEN_1_64},
 		{0x90, Opcode_Gfx0_TextOut, GEN_FIRST, GEN_LAST},
@@ -3494,6 +3543,29 @@ void Vm_Optable90Init(OpenBGI_t* o)
 		{0xFB, Opcode_Gfx0_TargetRemove, GEN_FIRST, GEN_LAST},
 		{0xFC, Opcode_Gfx0_TargetHit, GEN_FIRST, GEN_LAST},
 		{0xFD, Opcode_Gfx0_TargetGet, GEN_FIRST, GEN_LAST},
+		// 1.00 and 1.08: the instructions under other numbers, and their own forms (docs/dev/versions.md)
+		{0x17, Opcode_Gfx0_BmpInfo100, GEN_1_00, GEN_1_00},
+		{0x17, Opcode_Gfx0_BmpInfo, GEN_1_08, GEN_1_08},
+		{0x19, Opcode_Gfx2_Text, GEN_1_00, GEN_1_00},
+		{0x19, Opcode_Gfx0_BmpBlitMask129, GEN_1_08, GEN_1_08},
+		{0x1a, Opcode_Gfx2_Text, GEN_1_08, GEN_1_08},
+		{0x1b, Opcode_Gfx2_TextEx, GEN_1_08, GEN_1_08},
+		{0x1c, Opcode_Gfx0_ToGray129, GEN_1_00, GEN_1_08},
+		{0x1d, Opcode_Gfx0_InvertGray129, GEN_1_08, GEN_1_08},
+		{0x1f, Opcode_Gfx0_BmpOption, GEN_1_00, GEN_1_08},
+		{0x43, Opcode_Gfx0_BgBlend129, GEN_1_00, GEN_1_08},
+		{0x44, Opcode_Gfx0_BgShow, GEN_1_00, GEN_1_08},
+		{0x55, Opcode_Gfx0_SpriteSet, GEN_1_00, GEN_1_08},
+		{0x56, Opcode_Gfx0_SpriteChangeBitmap, GEN_1_00, GEN_1_00},
+		{0x56, Opcode_Gfx0_SpriteSetBlend, GEN_1_08, GEN_1_08},
+		{0x8c, Opcode_Gfx2_WindowClear, GEN_1_00, GEN_1_08},
+		{0x8d, Opcode_Gfx2_WindowDrawToText, GEN_1_00, GEN_1_08},
+		{0x8e, Opcode_Gfx1_WindowGetCursor, GEN_1_00, GEN_1_08},
+		{0x8f, Opcode_Gfx0_WindowSetPunch, GEN_1_08, GEN_1_08},
+		{0x9a, Opcode_Gfx0_TextSetCursorPos129, GEN_1_00, GEN_1_08},
+		{0xa6, Opcode_Gfx0_WindowSetTable, GEN_1_08, GEN_1_08},
+		{0xb1, Opcode_Gfx0_IconDraw, GEN_1_00, GEN_1_00},
+		{0xf1, Opcode_Gfx0_MovieStop108, GEN_1_00, GEN_1_08},
 	};
 	Vm_FillTable(o, o->vm.optable90, OPFAM_90, ops, BGI_COUNTOF(ops));
 }

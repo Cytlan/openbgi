@@ -395,6 +395,10 @@ int Opcode_Gfx2_Text(OpenBGI_t* o, Thread_t* t);         // 92 1C, 1.29: 90 1A
 int Opcode_Gfx2_TextEx(OpenBGI_t* o, Thread_t* t);       // 92 1D, 1.29: 90 1B
 int Opcode_Gfx1_Resample(OpenBGI_t* o, Thread_t* t);     // 91 1C, 1.29: 90 1C
 int Opcode_Ext0_MsgBoxNotice(OpenBGI_t* o, Thread_t* t); // B0 80, 1.29: 80 FF
+int Opcode_Ext0_EditSetup(OpenBGI_t* o, Thread_t* t);   // B0 20, 1.08: 80 7C
+int Opcode_Ext0_EditShow(OpenBGI_t* o, Thread_t* t);    // B0 24, 1.08: 80 7D
+int Opcode_Ext0_EditSetText(OpenBGI_t* o, Thread_t* t); // B0 26, 1.08: 80 7E
+int Opcode_Ext0_EditGetText(OpenBGI_t* o, Thread_t* t); // B0 27, 1.08: 80 7F
 int Opcode_Ext0_MsgBoxYesNo(OpenBGI_t* o, Thread_t* t);  // B0 81, 1.29: 80 FE
 
 /* the original's main loop, driven by the host (OpenBGI_RunFrame in
@@ -436,7 +440,7 @@ void CheckBgmChannel(OpenBGI_t* o, uint32_t channel, Thread_t* t); // 0.. 15
 void CheckDivCount(OpenBGI_t* o, int32_t n, Thread_t* t);          // 1.. 256
 void CheckFontNo(OpenBGI_t* o, int32_t no, Thread_t* t);           // a number FontNameByNo knows
 // the bitmap table: 4096 entries, 16384 from 1.69 build 472 on (the manager always has 16384 here)
-#define BMP_NO_LIMIT(o) (o->engine.profile->gen >= GEN_1_69_461 ? 0x4000 : 0x1000)
+#define BMP_NO_LIMIT(o) (o->engine.profile->gen >= GEN_1_69_461 ? 0x4000 : o->engine.profile->gen >= GEN_1_52 ? 0x1000 : 0x400)
 void CheckBitmapNo(OpenBGI_t* o, int32_t no, Thread_t* t);          // 0.. BMP_NO_LIMIT - 1
 void CheckPriority(OpenBGI_t* o, uint32_t prio, Thread_t* t);       // 0.. 4095; 0 .. 65535 from 1.529 on
 void ErrBitmapNotRegistered(OpenBGI_t* o, int32_t no, Thread_t* t); // always raises

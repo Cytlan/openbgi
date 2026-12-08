@@ -13,6 +13,7 @@
  * (Gfx_ObjAttach), which uses the same child mechanism.
  */
 #include "mgr_internal.h"
+#include "bgi/core.h"
 
 void Gfx_DeleteAllGroups(OpenBGI_t* o, Gfx_t* g)
 {
@@ -74,7 +75,9 @@ int Gfx_GroupSet(OpenBGI_t* o, Gfx_t* g, uint32_t h, int x, int y, int level)
 
 /* "90 E8": attach hObj to the group at offset (dx, dy).  0 ok, 1 the
  * object does not resolve, 3 the object is the group itself, 4 the attach
- * failed (the object already has an owner), 0xFF unknown group. */
+ * failed (the object already has an owner), 0xFF unknown group.  1.00 and
+ * 1.08 keep no owner: a group only lists its objects, and an object may
+ * be in two lists.  Here it leaves the group it was in. */
 int Gfx_GroupAdd(OpenBGI_t* o, Gfx_t* g, uint32_t hGroup, uint32_t hObj, int dx, int dy)
 {
 	DispObj_t* grp = Gfx_FindGroup(g, hGroup);
@@ -87,6 +90,8 @@ int Gfx_GroupAdd(OpenBGI_t* o, Gfx_t* g, uint32_t hGroup, uint32_t hObj, int dx,
 		return 1;
 	if(obj == grp)
 		return 3;
+	if(o->engine.profile->gen <= GEN_1_08 && obj->owner)
+		DispObj_DetachChild(obj->owner, obj);
 	return DispObj_AttachChild(o, grp, obj, dx, dy) ? 0 : 4;
 }
 
